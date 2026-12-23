@@ -1,5 +1,46 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# escherworlds
+# Impossibilia
 
-Created in [T3 Code](https://t3.codes).
+A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. An eleventh place opens when all ten are finished.
+
+The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
+
+## Playing
+
+| Key | |
+| --- | --- |
+| W A S D | walk |
+| Shift | run |
+| Space | jump |
+| Drag, or Q E R F | look around |
+| Scroll | step back until the whole structure is in view |
+| 1 to 0 | go to another place |
+| Tab | the folio: what was found, and hints for what was not |
+| P | show a finished place as a print |
+| M | silence |
+
+Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
+
+## Running
+
+```sh
+npm ci
+npm run dev      # development server
+npm run build    # writes dist/, which any static file server can host
+```
+
+## Checking
+
+The tools drive the real game through Playwright. They expect a server at `BASE` (default `http://127.0.0.1:5260/`).
+
+| Tool | What it answers |
+| --- | --- |
+| `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
+| `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
+| `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
+| `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
+| `tools/hitch.mjs`, `tools/alloc.mjs`, `tools/cpu.mjs` | Which frames are late, and why? |
+| `tools/adapt.mjs` | How does the resolution settle on slow, fast and busy machines? |
+| `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |
+| `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |
