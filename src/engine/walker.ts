@@ -12,6 +12,10 @@ export interface Footing {
   edge: 'hold' | 'fall';
   /** Smooth surface normal, when the world knows it better than its triangles do. */
   normal?: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Vector3;
+  /** The normal always points out of the solid, so it is never turned over to agree with the walker. For closed solids. */
+  sided?: boolean;
+  /** Walking straight at something waist-high turns the walker along it instead of stopping them. */
+  skirt?: boolean;
   /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
   climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
 }
@@ -54,11 +58,12 @@ export class Walker {
     if (L > 1e-6) {
       const dir = c.copy(mv).divideScalar(L);
       for (let it = 0; it < 2; it++) {
-        let hit = null as ReturnType<Collider['cast']>;
-        for (const y of [.42, 1.15]) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) hit = t; }
+        let hit = null as ReturnType<Collider['cast']>, low = false;
+        for (const y of [.42, 1.15]) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) { hit = t; low = y < 1; } else if (t && hit && t.n.dot(up) < .55) low = false; }
         if (!hit) break;
         if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
         const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
+        if (this.footing.skirt && low && !it && into < 0 && mv.lengthSq() < L * L * .3) { const side = mv.dot(e.crossVectors(up, n)) < 0 ? -1 : 1; mv.copy(e).multiplyScalar(side * L * .55); }
         const gap = hit.dist - R; if (gap < 0) this.pos.addScaledVector(n, Math.min(-gap, .06 * s) * Math.abs(dir.dot(n)));
         const l = mv.length(); if (l < 1e-6) { mv.set(0, 0, 0); break; } dir.copy(mv).divideScalar(l);
       }
@@ -74,10 +79,10 @@ export class Walker {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
     if (!h || h.n.dot(this.up) < .5) return false;
     this.pos.copy(h.p); this.body = h.body;
-    if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
+    if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
     return true;
   }
-  private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
+  private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
   private wrapEdge(col: Collider, mv: THREE.Vector3): boolean {
     const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L);
     const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, b.copy(dir).negate(), .9 * s);
