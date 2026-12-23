@@ -14,7 +14,7 @@ export class Carrier {
   get start() { return this.track(this.end).p; }
   waits(last = false) { return this.dir === 0 && Math.abs(this.s - (last ? this.len - this.end : this.end)) < 1; }
   forget() { this.aboard = 0; this.rode = false; }
-  /** True in the frame in which it sets a walker down at the other end. */
+  /** True once a walker who stepped on has come four fifths of the way: whoever hops off just before the buffer has had the ride. */
   update(k: Walker, dt: number) {
     const { len, end } = this, on = k.body === this.body && k.grounded; let arrived = false; this.aboard = on ? this.aboard + dt : 0; if (!on) this.rode = false;
     if (this.dir === 0) {
@@ -23,7 +23,8 @@ export class Carrier {
     }
     if (this.dir) {
       const e = this.dir > 0 ? len - end - this.s : this.s - end; this.s += this.dir * dt * Math.min(this.speed, .35 + Math.max(0, e) * 1.3, .4 + Math.abs(this.s - this.from) * 1.6 + (this.rode ? 0 : 2));
-      if (e <= .02) { this.s = this.dir > 0 ? len - end : end; this.dir = 0; this.aboard = -1.6; arrived = this.rode && on; this.rode = false; }
+      if (this.rode && on && e < (len - 2 * end) * .2) arrived = true;
+      if (e <= .02) { this.s = this.dir > 0 ? len - end : end; this.dir = 0; this.aboard = -1.6; this.rode = false; }
     }
     this.body.move(this.at()); this.place(); return arrived;
   }

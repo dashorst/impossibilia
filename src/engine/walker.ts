@@ -105,7 +105,7 @@ export class Walker {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
     if (!h || h.n.dot(this.up) < .5) return false;
     // before a post, half a step up, one stays where one is
-    if (this.footing.mode === 'cling' && h.dist < .32 * s && !this.broad(col, h.p, h.n, this.fwd)) return true;
+    if (this.footing.mode === 'cling' && h.dist < .32 * s && !this.broad(col, h.p, h.n, this.fwd) && !this.broad(col, h.p.clone().addScaledVector(this.fwd, .3 * s), h.n, this.fwd)) return true;
     this.pos.copy(h.p); this.body = h.body;
     if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
     return true;

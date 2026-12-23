@@ -13,6 +13,7 @@ import type { Game } from '../engine/game';
 import { tessera, toward, wait } from '../engine/route';
 import type { Lamp, Leg, World } from '../engine/world';
 import { FRAME, floorAt, GARDEN, GATE, GATES, clearance, corner as octant, lift, LIP, MAPS, on, overlooks, pipe, R, READING, sheet, skin, T, through, TURNED as TURN, upAt, UPS, V, W, WINTER, YARD, ROOF, type V3 } from './house/shell';
+import { Tome } from './house/tome';
 import { Carrier } from './house/carrier';
 import { MOON, MOON_SKY, OUTSIDE_FILL, OUTSIDE_LIGHT } from './house/ground';
 import { neighbours } from './house/neighbours';
@@ -289,9 +290,8 @@ export function houseWorld(game: Game): World {
   const ct = new Geo(28); ct.paint({ color: '#7a2c22', vary: .02, collide: false }); ct.box(1.5, .1, 1.42, 0, .24, 0, .03); ct.with({ color: BRASS, rough: .35 }, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) ct.at(a * .48, .2, b * .62, () => ct.lathe([[0, -.04], [.13, -.04], [.16, 0], [.13, .04], [0, .04]], 18), 0, 1, Math.PI / 2); for (const s of [-1, 1]) { ct.box(1.4, .04, .04, 0, .92, s * .68, .012); for (const a of [-1, 0, 1]) ct.box(.035, .6, .035, a * .66, .33, s * .68, .01); } }); ct.with({ color: '#d9b777' }, () => ct.box(1.2, .02, 1.05, 0, .34, 0, .005)); const cart = add(ct); const ctCol = new Geo(29); ctCol.hull(1.5, .34, 1.42, 0, 0, 0);
 
   // ---- the volume that falls off one floor onto another ------------------------------------------------------------------
-  const DROP = on(MAPS, 18.8, 1.28, 11.6); inFrame(MAPS, 18.8, 11.6, () => { g.with({ color: WALNUT }, () => { g.lathe([[.36, 0], [.36, .07], [.1, .16], [.08, 1.05], [.16, 1.1]], 14, { collide: false }); g.box(.8, .06, .62, 0, 1.14, 0, .02, false); g.box(.8, .1, .05, 0, 1.18, .3, .015, false); }); });
+  inFrame(MAPS, 18.8, 11.6, () => { g.with({ color: WALNUT }, () => { g.lathe([[.36, 0], [.36, .07], [.1, .16], [.08, 1.05], [.16, 1.1]], 14, { collide: false }); g.box(.8, .06, .62, 0, 1.14, 0, .02, false); g.box(.8, .1, .05, 0, 1.18, .3, .015, false); }); });
   { const q = new Geo(30); q.paint({ color: WALNUT, pattern: 4 }); q.mat4(FRAME[MAPS], () => q.at(18.8, 0, 11.6, () => { q.lathe([[.36, 0], [.36, .07], [.1, .16], [.08, 1.05], [.16, 1.1]], 14, { collide: false }); q.box(.84, .06, .66, 0, 1.14, 0, .02, false); q.hullCyl(.3, 1.2, 0, 6); })); add(q); col.cpos.push(...q.cpos); }
-  const fb = new Geo(31); fb.paint({ color: '#9c2f22', rough: .55, vary: 0, collide: false }); fb.box(.52, .13, .7, 0, 0, 0, .02); fb.with({ color: '#efe0bd' }, () => fb.box(.48, .1, .66, .03, .015, 0, .004)); fb.with({ color: BRASS, rough: .3 }, () => { fb.box(.3, .012, .4, 0, .126, 0, .004); }); const tome = add(fb); const fall = { p: DROP.clone(), v: V(), q: new THREE.Quaternion(), state: 0, t: 0 }, seat = new THREE.Quaternion().setFromRotationMatrix(FRAME[MAPS]); fall.q.copy(seat);
 
   // ---- air: dust, steam, fireflies, other houses ---------------------------------------------------------------------------
   room.add(drift(ws, 260, { colors: ['#ffcf8a', '#ffe3b0', '#bfe3ff'], size: .018, period: 16, shape: 'mote', glow: 1.5, path: `pos = rnd.xyz * 26. + 2. + vec3(sin(uTime * .2 + rnd.w * 20.), cos(uTime * .17 + rnd.x * 20.), sin(uTime * .13 + rnd.y * 20.)) * 1.3;` }));
@@ -303,6 +303,7 @@ export function houseWorld(game: Game): World {
   { const q = new Geo(43), r = PANE.r; q.paint({ color: BRASS, rough: .3, vary: 0, collide: false }); for (const h of [0, -T]) q.at(PANE.x, h, PANE.z, () => { q.lathe([[r - .06, .0], [r - .06, .05], [r + .14, .055], [r + .22, 0]], 56); q.lathe([[r * .46, 0], [r * .46, .035], [r * .5, .035], [r * .5, 0]], 40); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; q.at(Math.cos(a) * r * .74, 0, Math.sin(a) * r * .74, () => q.box(r * .5, .035, .05, 0, 0, 0, .008), -a); } }, 0, 1, h ? Math.PI : 0); scene.add(new THREE.Mesh(q.build(), base)); }
 
   const collider = new Collider(col.collision()), cartBody = collider.add(ctCol.collision()), wicks = [[READING, 14.5, 20.5, .9, '#5a2f2a', 5], [MAPS, 15.6, 13.4, .8, '#2b4a63', 17], [GARDEN, 14.6, 12.5, .7, '#4a5f35', 29], [YARD, 15, 10, .85, '#5a2f5a', 41], [WINTER, 12, 26.4, .75, '#8a5a6a', 53]].map(([k, x, z, s, c, e]) => { const w = new Wickstilt(ws, on(k as number, x as number, 0, z as number), s as number, c as string, e as number); w.up.copy(UPS[k as number]); ((k as number) < 3 ? room : outer.faces.find((f) => f.k === k)!.group).add(w.root); lamps.push(w.lamp); return { w, home: w.pos.clone() }; }), ground = castGround(game);
+  const tome = new Tome(room, mat, collider); lamps.push(tome.lamp);
   const moths = new Bookmoths(mat, [{ k: READING, x: 19, z: 17, n: 12 }, { k: MAPS, x: 15, z: 18, n: 9 }, { k: GARDEN, x: 17, z: 17, n: 11 }, { k: YARD, x: 17, z: 15, n: 9 }], RN); scene.add(moths.mesh); if (game.finished('house')) moths.gather = 1;
 
   const at = (k: number, x: number, z: number) => ({ p: on(k, x, 0, z), up: UPS[k] }), curve = (k: number, t: number, z: number) => { const q = pipe(t, z); return { p: q.p.applyMatrix4(FRAME[k]), up: q.n.transformDirection(FRAME[k]) }; }, corner = V(1, 1, 1).normalize();
@@ -413,16 +414,13 @@ export function houseWorld(game: Game): World {
       if ((f === READING || f === YARD) && Math.hypot(k.pos.x - PANE.x, k.pos.z - PANE.z) < PANE.r) { stood[f === YARD ? 1 : 0] = true; if (stood[0] && stood[1]) gm.wonder('pane'); }
       if (f === GARDEN && k.pos.distanceTo(on(GARDEN, POT.x, 0, POT.z)) < 6.4) potSeen = true; if (f === READING && k.pos.distanceTo(CUP) < 3.6) cupSeen = true; if (potSeen && cupSeen) gm.wonder('tea', CUP);
       if (ride.update(k, dt)) gm.wonder('ladder'); basket.update(k, dt);
-      // the tome obeys the reading hall, wherever it is put down
-      if (fall.state === 0 && f === MAPS && k.pos.distanceTo(DROP) < 2) { fall.state = 1; fall.t = 0; fall.v.set(.5, 1.1, 0); }
-      if (fall.state === 1) { fall.t += dt; fall.v.y -= 9 * dt; fall.p.addScaledVector(fall.v, dt); const h = lift(fall.p), n = V(); upAt(fall.p, n); if (h < .02) { fall.p.addScaledVector(n, .02 - h); const vn = fall.v.dot(n); if (vn < 0) fall.v.addScaledVector(n, -vn * 1.15); fall.v.multiplyScalar(Math.exp(-dt * (n.y > .98 ? 3.2 : .35))); fall.q.slerp(new THREE.Quaternion().setFromUnitVectors(UPS[0], n), Math.min(1, dt * 9)); if (n.y > .98 && fall.v.length() < .25) { fall.state = 2; fall.t = 0; gm.wonder('book', fall.p); } } else fall.q.premultiply(new THREE.Quaternion().setFromAxisAngle(V(.3, .2, 1).normalize(), dt * 2.2)); }
-      if (fall.state === 2) { fall.t += dt; if (fall.t > 14 && k.pos.distanceTo(DROP) > 9 && k.pos.distanceTo(fall.p) > 6) { fall.state = 0; fall.p.copy(DROP); fall.q.copy(seat); } } tome.position.copy(fall.p); tome.quaternion.copy(fall.q);
+      if (tome.update(gm, f, dt)) gm.wonder('book', tome.p);
       // three clocks on one lamp, three pendulums that disagree about down. Finished, the house agrees on the hour, and its books have come out to hear it
       const done = gm.finished('house'); if (done) moths.gather = Math.min(1, moths.gather + dt / 14); const calm = THREE.MathUtils.smoothstep(moths.gather, .2, .8);
       const RATE = [1, 7.3, -2.1], OFF = [2.1, 7.4, 4.6]; for (let i = 0; i < 3; i++) { const q0 = new THREE.Quaternion().setFromRotationMatrix(FRAME[i]), h = THREE.MathUtils.lerp(OFF[i] + t * RATE[i] * .004, Math.round((OFF[i] + t * RATE[i] * .004) / 12) * 12 + (6 + t * .004) % 12, calm); hands[i][0].position.copy(HEART); hands[i][1].position.copy(HEART); hands[i][0].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h / 12 * 6.283)); hands[i][1].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h * 6.283)); bobs[i].position.copy(HEART); bobs[i].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.sin(t * 1.25 + i * 2.1 * (1 - calm)) * .2)); }
       const oq = new THREE.Quaternion().setFromRotationMatrix(FRAME[MAPS]), op = on(MAPS, ORR.x, 2.5, ORR.z); planets.forEach((p, i) => { p.position.copy(op); p.quaternion.copy(oq).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], t * .5 / (1 + i * .8) + i * 1.9)); });
       wicks.forEach(({ w, home }) => { if (!w.root.parent!.visible) return; w.update(gm, ground, home, 3.2, dt); const d = w.pos.distanceTo(k.pos); w.root.visible = d < 8 || (gm.orbit.dist < 30 && d < 34 && fr.intersectsSphere(new THREE.Sphere(w.pos, 2.2))); }); outer.update(gm, dt); moths.update(gm, dt);
-      (world as any).debug = { floor: f, seen: [...seen], stood, ride, fall, potSeen, cupSeen, books: books.length + lying.length };
+      (world as any).debug = { floor: f, seen: [...seen], stood, ride, tome, potSeen, cupSeen, books: books.length + lying.length };
     },
     dispose() { port?.dispose(); },
   };
