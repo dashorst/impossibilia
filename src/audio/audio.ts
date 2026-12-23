@@ -20,16 +20,24 @@ const PLAN: Record<string, { amb: Ambience; score: Score; step: Step }> = {
   gyroid: { amb: { choir: .7, drips: .5, deep: .4 }, score: { root: 46, scale: [0, 2, 4, 6, 8, 10], tempo: 36, tone: 'reed' }, step: 'soft' },
   tower: { amb: { wind: .6, birds: .6, crickets: .5, bells: .3, leaves: .6, water: .5, fire: .5 }, score: { root: 50, scale: [0, 2, 3, 7, 9], tempo: 48, tone: 'reed' }, step: 'stone' },
 };
+type Chan = 'place' | 'score' | 'self';
+/** Decibels that bring each world's ambience near -27 LUFS and its score near -29. Measured with tools/record.mjs. */
+const LEVEL: Record<string, [place: number, score: number]> = {
+  stair: [15, 9], canal: [7.5, 14], house: [16, 13.5], city: [7.5, 10], meadow: [8, 13.5], town: [5.5, 9.5], disc: [16, 9.5], paper: [20, 13], gyroid: [18, 14.5], tower: [15, 15.5],
+};
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
-  private c: AudioContext | null = null; private out!: GainNode; private dry!: GainNode; private hall!: ConvolverNode; private noise!: AudioBuffer;
+  private c: AudioContext | null = null; private out!: GainNode;
+  /** Three groups with a level of their own: the place, the score, and what the walker does. `ch` is the one being played into. */
+  private chans!: Record<Chan, { dry: GainNode; wet: GainNode }>; private ch!: { dry: GainNode; wet: GainNode }; private noise!: AudioBuffer;
   private layers: { g: GainNode; stop: () => void }[] = []; private timers: { at: number; every: () => number; f: (t: number) => void }[] = [];
   private live: Ambience = {}; private buses: Partial<Record<keyof Ambience, GainNode>> = {}; private kind: keyof Ambience = 'wind'; private key = 'stair'; private beat = 0; private nextBeat = 0; private R = rng(99); private motif: number[] = []; muted = false; private foot = 0; private side = 1;
   constructor(private g: Game) {
     g.input.onFirst.push(() => this.start());
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
-    g.on('wonder', () => this.found()); g.on('tessera', (e) => this.tile(e.count)); g.on('land', (e) => this.step(Math.min(1, e.speed * .12 + .4))); g.on('complete', () => this.found(12)); g.on('chime', (e) => this.chime(e.note, e.far));
+    const own = (f: () => void) => { if (this.c) this.on('self', f); };
+    g.on('wonder', () => own(() => this.found())); g.on('tessera', (e) => own(() => this.tile(e.count))); g.on('land', (e) => own(() => this.step(Math.min(1, e.speed * .12 + .4)))); g.on('complete', () => own(() => this.found(12))); g.on('chime', (e) => own(() => this.chime(e.note, e.far)));
   }
   private start() {
     if (this.c) { void this.c.resume(); return; }
@@ -37,31 +45,34 @@ export class Audio {
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; this.out.connect(lim).connect(c.destination);
     const n = c.sampleRate * 4; this.noise = c.createBuffer(1, n, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 4.5, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); let lp = 0; for (let i = 0; i < b.length; i++) { const t = i / b.length; lp += ((Math.random() * 2 - 1) - lp) * (.75 - t * .62); b[i] = lp * (1 - t) ** 3.2; } }
-    this.hall = c.createConvolver(); this.hall.buffer = ir; const wet = c.createGain(); wet.gain.value = .9; this.hall.connect(wet).connect(this.out); this.dry = c.createGain(); this.dry.connect(this.out); this.scene();
+    const hall = c.createConvolver(), wet = c.createGain(); hall.buffer = ir; wet.gain.value = .9; hall.connect(wet).connect(this.out);
+    const chan = () => { const o = { dry: c.createGain(), wet: c.createGain() }; o.dry.connect(this.out); o.wet.connect(hall); return o; }; this.chans = { place: chan(), score: chan(), self: chan() }; this.ch = this.chans.place; this.scene();
   }
+  private on(k: Chan, f: () => void) { this.ch = this.chans[k]; f(); this.ch = this.chans.place; }
   mute() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .8, this.c.currentTime, .2); }
 
   /** Filtered noise bed with a slow swell. */
   private bed(level: number, type: BiquadFilterType, f: number, q: number, o: { lfo?: number; depth?: number; sweep?: number; pan?: number; wet?: number } = {}) {
     const c = this.c!, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = .8 + this.R() * .4; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(level, c.currentTime + 2.5);
     const l = c.createOscillator(), lg = c.createGain(), lf = c.createGain(); l.frequency.value = o.lfo ?? .09; lg.gain.value = level * (o.depth ?? .4); lf.gain.value = f * (o.sweep ?? .25); l.connect(lg).connect(g.gain); l.connect(lf).connect(b.frequency); const p = c.createStereoPanner(); p.pan.value = o.pan ?? 0;
-    const bus = this.buses[this.kind]!; s.connect(b).connect(g).connect(p).connect(bus); if (o.wet) { const w = c.createGain(); w.gain.value = o.wet; bus.connect(w).connect(this.hall); } s.start(0, this.R() * 3); l.start(); this.layers.push({ g, stop: () => { s.stop(); l.stop(); } });
+    const bus = this.buses[this.kind]!; s.connect(b).connect(g).connect(p).connect(bus); if (o.wet) { const w = c.createGain(); w.gain.value = o.wet; bus.connect(w).connect(this.ch.wet); } s.start(0, this.R() * 3); l.start(); this.layers.push({ g, stop: () => { s.stop(); l.stop(); } });
   }
   private tone(f: number, t: number, len: number, vol: number, o: { type?: OscillatorType; attack?: number; pan?: number; to?: number; wet?: number; dry?: number; fm?: [number, number] } = {}) {
     const c = this.c!, s = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(), a = o.attack ?? .01; s.type = o.type ?? 'sine'; s.frequency.setValueAtTime(f, t); if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + len);
     if (o.fm) { const m = c.createOscillator(), mg = c.createGain(); m.frequency.value = f * o.fm[0]; mg.gain.setValueAtTime(f * o.fm[1], t); mg.gain.exponentialRampToValueAtTime(.01, t + len * .6); m.connect(mg).connect(s.frequency); m.start(t); m.stop(t + len); }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(vol * .0008, t + len); p.pan.value = o.pan ?? 0; s.connect(g).connect(p); if (o.dry !== 0) { const d = c.createGain(); d.gain.value = o.dry ?? .6; p.connect(d).connect(this.dry); } const w = c.createGain(); w.gain.value = o.wet ?? .5; p.connect(w).connect(this.hall); s.start(t); s.stop(t + len + .05);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(vol * .0008, t + len); p.pan.value = o.pan ?? 0; s.connect(g).connect(p); if (o.dry !== 0) { const d = c.createGain(); d.gain.value = o.dry ?? .6; p.connect(d).connect(this.ch.dry); } const w = c.createGain(); w.gain.value = o.wet ?? .5; p.connect(w).connect(this.ch.wet); s.start(t); s.stop(t + len + .05);
   }
   private burst(t: number, len: number, vol: number, f: number, q: number, o: { type?: BiquadFilterType; pan?: number; wet?: number; to?: number } = {}) {
     const c = this.c!, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; b.type = o.type ?? 'bandpass'; b.frequency.setValueAtTime(f, t); if (o.to) b.frequency.exponentialRampToValueAtTime(o.to, t + len); b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); p.pan.value = o.pan ?? 0;
-    s.connect(b).connect(g).connect(p).connect(this.dry); const w = c.createGain(); w.gain.value = o.wet ?? .15; p.connect(w).connect(this.hall); s.start(t, Math.random() * 3.5, len + .05);
+    s.connect(b).connect(g).connect(p).connect(this.ch.dry); const w = c.createGain(); w.gain.value = o.wet ?? .15; p.connect(w).connect(this.ch.wet); s.start(t, Math.random() * 3.5, len + .05);
   }
   private every(f: (t: number) => void, a: number, b: number) { const e = () => a + this.R() * (b - a), kind = this.kind; this.timers.push({ at: this.c!.currentTime + e() * .6, every: e, f: (t) => { if ((this.live[kind] ?? 0) > .03) f(t); } }); }
   /** What follows belongs to this layer: its loudness follows the place. */
-  private use(k: keyof Ambience) { this.kind = k; const g = this.buses[k] = this.c!.createGain(); g.connect(this.dry); return this; }
+  private use(k: keyof Ambience) { this.kind = k; const g = this.buses[k] = this.c!.createGain(); g.connect(this.ch.dry); return this; }
 
   private scene() {
     const c = this.c!, p = PLAN[this.key] ?? PLAN.stair, a = this.live = { ...p.amb }, R = this.R, rp = () => R() * 1.6 - .8; const old = this.layers; this.layers = []; this.timers = []; this.buses = {};
+    const [pl, sc] = LEVEL[this.key] ?? [12, 12], db = { place: pl, score: sc, self: 13 }; for (const k of ['place', 'score', 'self'] as const) for (const g of [this.chans[k].dry, this.chans[k].wet]) g.gain.setTargetAtTime(10 ** (db[k] / 20), c.currentTime, .4);
     old.forEach((l) => { l.g.gain.cancelScheduledValues(c.currentTime); l.g.gain.setTargetAtTime(0, c.currentTime, .5); setTimeout(l.stop, 3000); });
     if (a.wind) { this.use('wind'); this.bed(a.wind * .075, 'bandpass', 320, .7, { lfo: .07, depth: .7, sweep: .5, pan: -.3 }); this.bed(a.wind * .04, 'bandpass', 760, 1.6, { lfo: .11, depth: .8, sweep: .4, pan: .4 }); }
     if (a.leaves) this.use('leaves').bed(a.leaves * .028, 'highpass', 3600, .4, { lfo: .13, depth: .8, sweep: .2, pan: .2 });
@@ -89,7 +100,7 @@ export class Audio {
     if (b % 8 === 0) for (let o = 0; o < 4; o++) { const step = ((b / 8) % n) + o * n, x = step / (n * 4); v(step - n * 2, .06 * Math.sin(Math.PI * Math.min(1, x + .06)) ** 2, 0, L * 10); }
     this.beat++; if (this.beat % 32 === 0) this.motif = this.phrase();
   }
-  private found(k = 7) { if (!this.c) return; const t = this.c.currentTime + .02, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length; for (let i = 0; i < k; i++) { const m = s.root + 12 + s.scale[i % n] + 12 * Math.floor(i / n); this.tone(hz(m), t + i * .11, 5, .055, { fm: [2, .7], pan: (i % 2 ? 1 : -1) * .4, wet: 1, dry: .4 }); } this.tone(hz(s.root - 12), t, 6, .12, { type: 'triangle', attack: .05, wet: .7 }); this.burst(t, 2.6, .05, 5200, .7, { to: 700, wet: .9 }); }
+  private found(k = 7) { if (!this.c) return; const t = this.c.currentTime + .02, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length; for (let i = 0; i < k; i++) { const m = s.root + 12 + s.scale[i % n] + 12 * Math.floor(i / n); this.tone(hz(m), t + i * .11, 5, .036, { fm: [2, .7], pan: (i % 2 ? 1 : -1) * .4, wet: 1, dry: .4 }); } this.tone(hz(s.root - 12), t, 6, .08, { type: 'triangle', attack: .05, wet: .7 }); this.burst(t, 2.6, .05, 5200, .7, { to: 700, wet: .9 }); }
   /** A world rings something. `note` is a degree of its scale; `far` sounds from behind a wall. */
   private chime(note: number, far: boolean) { if (!this.c) return; const t = this.c.currentTime + .01, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length, f = hz(s.root + 24 + s.scale[note % n] + 12 * Math.floor(note / n)); for (const [m, v] of [[1, 1], [2.76, .4], [5.4, .18]]) this.tone(f * m, t, 5 / m, .06 * v * (far ? .6 : 1), { wet: 1, dry: far ? .04 : .5 }); }
   private tile(count: number) { if (!this.c) return; const t = this.c.currentTime, s = (PLAN[this.key] ?? PLAN.stair).score, d = count - 1, m = s.root + 24 + s.scale[d % s.scale.length] + 12 * Math.floor(d / s.scale.length); for (const [k, q] of [[0, 1], [.09, 1.5]]) this.tone(hz(m) * q, t + k, 1.8, .05, { fm: [4, .4], wet: .8, dry: .5 }); }
@@ -102,7 +113,7 @@ export class Audio {
     if (!this.c || this.c.state !== 'running') return; const now = this.c.currentTime, w = this.g.walker, max = (PLAN[this.key] ?? PLAN.stair).amb, mix = this.g.world.key === this.key ? this.g.world.sound?.(this.g) ?? {} : {};
     for (const k of Object.keys(max) as (keyof Ambience)[]) { const to = max[k]! * Math.min(1, Math.max(0, mix[k] ?? 1)), v = this.live[k]! + (to - this.live[k]!) * Math.min(1, dt * 1.6); this.live[k] = v; const b = this.buses[k]; if (b) b.gain.value = v / max[k]!; }
     for (const k of this.timers) { if (now - k.at > 2) k.at = now; while (k.at < now + .12) { k.f(k.at); k.at += Math.max(.02, k.every()); } }
-    if (now - this.nextBeat > 2) this.nextBeat = now + .1; while (this.nextBeat < now + .15) { this.play(this.nextBeat); this.nextBeat += 60 / (PLAN[this.key] ?? PLAN.stair).score.tempo; }
-    if (w.grounded && w.speed > .4) { this.foot += dt * w.speed; const L = .82 + Math.max(0, w.speed - 3) * .16; if (this.foot > L) { this.foot = 0; this.step(.5 + Math.min(.5, w.speed * .07)); } }
+    if (now - this.nextBeat > 2) this.nextBeat = now + .1; while (this.nextBeat < now + .15) { this.on('score', () => this.play(this.nextBeat)); this.nextBeat += 60 / (PLAN[this.key] ?? PLAN.stair).score.tempo; }
+    if (w.grounded && w.speed > .4) { this.foot += dt * w.speed; const L = .82 + Math.max(0, w.speed - 3) * .16; if (this.foot > L) { this.foot = 0; this.on('self', () => this.step(.5 + Math.min(.5, w.speed * .07))); } }
   }
 }
