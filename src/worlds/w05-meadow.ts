@@ -219,11 +219,11 @@ export function meadowWorld(game: Game): World {
       vertex: `{ float id = float(gl_InstanceID); vec2 c = vec2(mod(id, ${cols}.), floor(id / ${cols}.)); float r1 = hash12(c + .5), r2 = hash12(c + 37.7), r3 = hash12(c * 1.7 + 11.3), r4 = hash12(c * 2.3 + 71.1);
         float s = (c.x + r1) / ${cols}. * ${len}, v = ((c.y + r2) / ${across}. * 2. - 1.) * (BW - .25); float all = TWO_LAPS * BR; ${near ? 's += uPatch.y * floor((uPatch.x - s) / uPatch.y + .5);' : ''}
         float ds = abs(mod(s - uPatch.x + all * .5, all) - all * .5), u = s / BR; vec4 m = bmap(u, v); float k = smoothstep(.25, .8, m.g + (r3 - .5) * .3) * ${near ? 'smoothstep(uPatch.y * .5, uPatch.y * .36, ds)' : 'smoothstep(uPatch.y * .33, uPatch.y * .47, ds)'};
-        float tall = texture(uNoise, vec3(v * .06, s * .045, .3)).r; float H = (${near ? '.13 + .26 * r3' : '.2 + .3 * r3'}) * (.45 + 1.35 * smoothstep(.3, .7, tall)) * k; vec3 e, a, n, t; bframe(u, e, a, n, t); vec3 root = e * BR + a * v + n * (m.x - .02);
+        float tall = texture(uNoise, vec3(v * .06, s * .045, .3)).r; float H = (${near ? '.13 + .26 * r3' : '.2 + .3 * r3'}) * (.45 + 1.35 * smoothstep(.3, .7, tall)) * k; vec3 e, a, n, t; bframe(u, e, a, n, t); vec3 root = e * BR + a * v + n * (m.x - .02); float by = .25 + .75 * smoothstep(1., 4.2, distance(root, uEye)); H *= by;
         float yaw = r4 * 6.283 + p.z, tt = p.y; vec3 x = a * cos(yaw) + t * sin(yaw), z = -a * sin(yaw) + t * cos(yaw);
         float gust = texture(uNoise, vec3(v * .035 + uTime * .035, s * .022 - uTime * .05, uTime * .012)).r; vec3 bend = z * (.18 + r1 * .4) + (t * .8 + a * .5) * (smoothstep(.34, .72, gust) * 1.15 - .1 + .1 * sin(uTime * 3.1 + r2 * 9. + s));
         vec3 fd = root - (uFocus - n * .9); float fl = length(fd); bend += (fd - n * dot(fd, n)) / max(fl, .05) * smoothstep(.75, .1, fl) * 1.9;
-        p = root + x * p.x * (.35 + .65 * k) * step(.02, k) + n * tt * H * (1. - .28 * min(dot(bend, bend), 2.) * tt) + bend * H * tt * tt; nrm = normalize(n * .9 + bend * .25 + x * sign(position.x) * .3 + z * .2);
+        p = root + x * p.x * by * (.35 + .65 * k) * step(.02, k) + n * tt * H * (1. - .28 * min(dot(bend, bend), 2.) * tt) + bend * H * tt * tt; nrm = normalize(n * .9 + bend * .25 + x * sign(position.x) * .3 + z * .2);
         float el = dot(n, uSunD); vec3 lo = mix(vec3(.04, .115, .105), vec3(.125, .215, .036), smoothstep(-.3, .25, el)), hi = mix(vec3(.12, .3, .27), mix(vec3(.36, .4, .07), vec3(.62, .52, .19), smoothstep(.45, .75, tall + r4 * .2)), smoothstep(-.3, .25, el)); vCol = mix(lo, hi, tt * tt * .85 + .08) * (.8 + r2 * .4); vP = vec3(v, tt * H, s); }`, surface: 's.N = normalize(vN);' }));
     mesh.frustumCulled = false; scene.add(mesh); return mesh;
   };
