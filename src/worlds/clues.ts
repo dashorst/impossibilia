@@ -73,7 +73,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     bloom: ['Something grows where you walk, on the other side.', 'Go through the hole in the wall. Follow the flowers there: they stand under the way you came.'],
   },
   tower: {
-    year: ['Walk round the tower. Count to four.', 'Walk along the stone path round the tower, four times the same way. Stops and detours do not matter.'],
+    year: ['Walk round the tower. Count to four.', 'Walk along the stone path round the tower, four times the same way. Stops and detours do not matter, and rounds of the pillar indoors count too.'],
     self: ['Somebody came along here before you. Go back and meet them.', 'Walk half way round the tower, turn, and go back the way you came. Stop for whoever comes towards you.'],
     door: ['The year is shortest near the middle.', 'Go in at the door of the tower, walk once round the pillar and go out again.'],
     prints: ['Snow remembers who walked in it.', 'Leave footprints in the snow, go round four times, and walk in them again. Round the pillar indoors counts too.'],

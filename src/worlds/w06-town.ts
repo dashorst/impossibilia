@@ -208,7 +208,7 @@ export function townWorld(game: Game): World {
       return { surf: .34 + .3 * quay, harbour: .25 + .4 * quay * (1 - .6 * by(COVE.x, COVE.z, 8, 18)), wind: .4 + .6 * high, birds: .45 + .55 * (1 - quay), bells: Math.max(.15, by(161, 4, 5, 22)), water: by(FOUNTAIN.x, FOUNTAIN.z, 3, 15) };
     },
     step(gm) { return onPier(gm.walker.pos) ? 'wood' : here.z > OUT - .1 && inCove(here.x) ? 'sand' : 'stone'; },
-    placed(gm) { settle(gm); rescue.reset(gm.walker); },
+    placed(gm) { settle(gm); rescue.reset(gm.walker); lift = 0; /* the eye starts beside them again, whatever it had come back from */ },
     camera(gm, dt) {
       const o = gm.orbit; if (o.overview > .2) { const min = .6 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); }
       // stepping back for ever: one period out, the picture is the one we came from. The walker stays; only the view goes through the symmetry.

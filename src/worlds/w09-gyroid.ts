@@ -293,7 +293,7 @@ export function gyroidWorld(game: Game): World {
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
       { id: 'home', line: 'Your own tape, and you never turned round.' },
       { id: 'chime', line: 'You walk here. It rings there.' },
-      { id: 'pool', line: 'Four pools, each on the ceiling of the last.' },
+      { id: 'pool', line: 'It climbs from pool to pool, and pours into the first.' },
       { id: 'bloom', line: 'You planted this path from the other side of the wall.' },
     ],
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#ffe3d8', midAmb: '#e8b9b4', lowAmb: '#b8a0c0', ambPower: .09, skyPower: 1, cloud: [0, 0, 0, 0], fogColor: '#e9a79a', fog: [.017, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: .92, contrast: 1.05, saturation: 1.08, shadowTint: '#e6d2f4', highTint: '#fff6ea', bloom: .5, hatch: .4, outline: .34, vignette: .36, aoTint: '#4a1f3a', aoRadius: 2.2, ink: '#3a1a2c', paper: '#f7ebe2' },
