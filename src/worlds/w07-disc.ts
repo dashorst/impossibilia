@@ -34,8 +34,9 @@ const over = (a: C, b: C): C => { const d = b[0] * b[0] + b[1] * b[1]; return [(
 /** w -> (a z + b) / (conj b z + conj a), where z is w, or its mirror image when `odd`. */
 interface Iso { a: C; b: C; odd: boolean }
 const ONE: Iso = { a: [1, 0], b: [0, 0], odd: false };
-const then = (f: Iso, g: Iso): Iso => { const ga = f.odd ? bar(g.a) : g.a, gb = f.odd ? bar(g.b) : g.b; return { a: plus(mul(f.a, ga), mul(f.b, bar(gb))), b: plus(mul(f.a, gb), mul(f.b, bar(ga))), odd: f.odd !== g.odd }; };
-const apply = (f: Iso, w: C): C => { const z = f.odd ? bar(w) : w; return over(plus(mul(f.a, z), f.b), plus(mul(bar(f.b), z), bar(f.a))); };
+// written out in numbers: these two run thousands of times a frame
+const then = (f: Iso, g: Iso): Iso => { const p = f.a[0], q = f.a[1], r = f.b[0], s = f.b[1], k = f.odd ? -1 : 1, t = g.a[0], u = g.a[1] * k, v = g.b[0], w = g.b[1] * k; return { a: [p * t - q * u + r * v + s * w, p * u + q * t + s * v - r * w], b: [p * v - q * w + r * t + s * u, p * w + q * v + s * t - r * u], odd: f.odd !== g.odd }; };
+const apply = (f: Iso, w: C): C => { const p = f.a[0], q = f.a[1], r = f.b[0], s = f.b[1], x = w[0], y = f.odd ? -w[1] : w[1], n = p * x - q * y + r, m = p * y + q * x + s, c = r * x + s * y + p, d = r * y - s * x - q, k = 1 / (c * c + d * d); return [(n * c + m * d) * k, (m * c - n * d) * k]; };
 const inverse = (f: Iso): Iso => { const a = bar(f.a), b: C = [-f.b[0], -f.b[1]]; return f.odd ? { a: bar(a), b: bar(b), odd: true } : { a, b, odd: false }; };
 const unit = (f: Iso): Iso => { const k = 1 / sqrt(f.a[0] ** 2 + f.a[1] ** 2 - f.b[0] ** 2 - f.b[1] ** 2); return { a: [f.a[0] * k, f.a[1] * k], b: [f.b[0] * k, f.b[1] * k], odd: f.odd }; };
 /** Slide along a straight line by d (in units of curvature) towards angle t. */
