@@ -8,6 +8,7 @@ precision highp sampler2DShadow;
 #define PI 3.14159265359
 #define sat(x) clamp(x, 0.0, 1.0)
 uniform float uTime;
+uniform float uUnit;     // world length of one felt metre
 uniform vec3 uEye;
 uniform vec3 uFocus;
 uniform vec3 uSunDir;

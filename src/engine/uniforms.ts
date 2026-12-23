@@ -5,6 +5,8 @@ export const MAX_LAMPS = 10;
 /** Uniforms every material shares by reference. */
 export const U = {
   uTime: { value: 0 },
+  /** World length of one metre as the viewer feels it. Light, print and fog constants are measured in it. */
+  uUnit: { value: 1 },
   uEye: { value: new THREE.Vector3() },
   uFocus: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
@@ -28,6 +30,8 @@ export const U = {
   uShadowM1: { value: new THREE.Matrix4() },
   uShadowP: { value: new THREE.Vector4(0.02, 0.1, 2.2, 1) },
   uHatchPx: { value: 5 },
+  /** Plane under the walker's feet; ground below it is never cut away. */
+  uFeet: { value: new THREE.Vector4(0, 1, 0, -1e9) },
   uCut: { value: new THREE.Vector4(2.2, 1, 0, 0) },
   uLampPos: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
   uLampCol: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color()) },

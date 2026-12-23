@@ -28,6 +28,8 @@ export interface World {
   lamps?: Lamp[];
   /** A walk from the spawn past every tessera and every wonder. tools/play.mjs walks it. */
   route?: Leg[];
+  /** Symmetries under which the tesserae repeat, identity included. */
+  copies?: THREE.Matrix4[];
   /** Per-frame life of the world. Runs after the walker moved and before drawing. */
   update?(g: Game, dt: number): void;
   /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */

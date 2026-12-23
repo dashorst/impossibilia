@@ -65,7 +65,7 @@ export class Avatar {
     for (let i = 0; i < this.cp.length; i += 3) { v.fromArray(this.cp, i).applyMatrix4(M).toArray(this.cp, i); w.fromArray(this.cv, i); const l = w.length(); if (l > 1e-9) w.transformDirection(M).multiplyScalar(l * s).toArray(this.cv, i); }
     for (const p of [...this.sp, ...this.so, this.hip, this.lampPos]) p.applyMatrix4(M);
     for (const f of this.foot) { f.at.applyMatrix4(M); f.from.applyMatrix4(M); f.to.applyMatrix4(M); }
-    this.up.transformDirection(M); this.fwd.transformDirection(M);
+    this.up.transformDirection(M); this.fwd.transformDirection(M); const lv = this.lampV.length(); if (lv > 1e-9) this.lampV.transformDirection(M).multiplyScalar(lv * s);
   }
   snap() { this.first = true; }
 

@@ -41,7 +41,7 @@ export class Game {
   load(i: number) {
     this.world?.dispose?.(); if (this.world) disposeScene(this.world.scene);
     this.index = i; this.lampBus.length = 0; this.script = null;
-    U.uW.value.set(0, 0, 0, 0); U.uW2.value.set(0, 0, 0, 0);
+    U.uW.value.set(0, 0, 0, 0); U.uW2.value.set(0, 0, 0, 0); U.uUnit.value = 1;
     const w = this.world = this.factories[i](this);
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
@@ -57,21 +57,24 @@ export class Game {
   private makeTiles(w: World) {
     const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
     const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .085, { smooth: .7 });
-    const n = w.tesserae.length; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
+    const n = w.tesserae.length * (w.copies?.length ?? 1); this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
     for (const m of [this.tiles, this.tileCore]) { m.frustumCulled = false; w.scene.add(m); }
     const got = this.save.tiles[w.key] ?? []; this.tileState = w.tesserae.map((_, i) => ({ got: got.includes(i), t: got.includes(i) ? 1 : 0 }));
   }
   private stepTiles(dt: number) {
-    const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = this.walker.scale;
+    const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
     w.tesserae.forEach((t, i) => {
-      const st = this.tileState[i], up = t.up ?? Y; const c = t.p.clone().addScaledVector(up, 1.05 + Math.sin(this.time * 1.4 + i) * .08);
-      if (!st.got && c.distanceTo(p.clone().addScaledVector(this.walker.up, .9 * s)) < 1.35 * s) { st.got = true; const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.checkComplete(); }
+      const st = this.tileState[i], up = t.up ?? Y, z = t.s ?? 1, c = t.p.clone().addScaledVector(up, (1.05 + Math.sin(this.time * 1.4 + i) * .08) * z);
+      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.checkComplete(); }
       if (st.got && st.t < 1) st.t = Math.min(1, st.t + dt * 1.1);
-      const e = st.t; const k = e >= 1 ? 0 : (t.s ?? 1) * (1 - e) * (1 + Math.sin(e * Math.PI) * .9); if (e > 0 && e < 1) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
-      q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k)); this.tiles.setMatrixAt(i, m); this.tileCore.setMatrixAt(i, m);
+      const e = st.t; const k = e >= 1 ? 0 : (1 - e) * (1 + Math.sin(e * Math.PI) * .9) * z; if (e > 0 && e < 1 && !w.copies) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
+      q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k));
+      copies.forEach((C, j) => { const mm = C === ID ? m : m.clone().premultiply(C), at = i * copies.length + j; this.tiles.setMatrixAt(at, mm); this.tileCore.setMatrixAt(at, mm); });
     });
     this.tiles.instanceMatrix.needsUpdate = this.tileCore.instanceMatrix.needsUpdate = true;
   }
+  /** Take a running ink ring along through a symmetry. */
+  moveRing(M: THREE.Matrix4) { const r = this.pipe.ring; if (r.w <= 0) return; const c = new THREE.Vector3(r.x, r.y, r.z).applyMatrix4(M); r.set(c.x, c.y, c.z, r.w * M.getMaxScaleOnAxis()); }
   got(id: string) { return this.save.found[this.world.key]?.includes(id) ?? false; }
   /** Worlds call this every time an impossibility is truly experienced. Safe to call every frame. */
   wonder(id: string, at?: THREE.Vector3) {
@@ -93,20 +96,20 @@ export class Game {
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
     if (wasG && !k.grounded && jump) this.emit('jump', {}); if (!wasG && k.grounded) this.emit('land', { speed: -vy });
-    const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); }
+    const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.collider, dt); w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { this.pipe.ring.w += dt * this.ringSpeed * (.35 + this.pipe.ring.w * .03); this.pipe.ringWidth = 11 + this.pipe.ring.w * .3; if (this.pipe.ring.w > 520) this.pipe.ring.w = -1; }
-    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uCut.value.set((.9 + Math.min(o.dist, 26) * .07) * k.scale, o.dist > 3.4 && o.overview < .35 ? 1 : 0, 0, 0);
+    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.dist, 26) * .07) * k.scale, o.dist > 3.4 && o.overview < .35 ? 1 : 0, 0, 0);
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
   private stepLamps() {
-    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP };
+    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP.clone().multiplyScalar(this.world.look.lamp ?? 1) };
     const near = all.map((l) => ({ l, d: l.p.distanceTo(eye) - l.r })).sort((a, b) => a.d - b.d).slice(0, MAX_LAMPS - 1); const list = [{ l: own, d: 0 }, ...near];
     list.forEach(({ l }, i) => { U.uLampPos.value[i].set(l.p.x, l.p.y, l.p.z, l.r); const f = l.flicker ? 1 - l.flicker * (.5 + .5 * Math.sin(this.time * 9 + i * 7) * Math.sin(this.time * 5.3 + i * 3)) : 1; U.uLampCol.value[i].copy(l.c).multiplyScalar(f); }); U.uLampN.value = list.length;
   }
   draw() { const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
-const Y = new THREE.Vector3(0, 1, 0); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
+const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
 function disposeScene(s: THREE.Scene) { s.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const k = m.material as THREE.ShaderMaterial & { shadowTwin?: THREE.ShaderMaterial }; k.shadowTwin?.dispose(); k.dispose(); (m as unknown as THREE.InstancedMesh).dispose?.(); } }); }

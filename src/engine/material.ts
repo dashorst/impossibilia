@@ -58,6 +58,7 @@ VARY vec3 vW; VARY vec3 vN; VARY vec3 vP; VARY vec3 vPN; VARY vec4 vMat; VARY ve
 struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; float trans; float metal; float ao; float ink; };   // ink: own line work for the print, -1 for the standard engraving
 uniform vec4 uM;            // rough bias, grain, hatch, translucency
 uniform vec3 uTint;
+uniform vec4 uFeet;
 uniform vec4 uCut;          // walker cut-out: radius, on, 0, 0
 `;
 
@@ -116,7 +117,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
           float t = dot(vW - uEye, f);
-          if (t < fl - 1.4) {
+          if (t < fl - 1.4 * uUnit && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
             float r = length(vW - uEye - f * t);
             ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
             float R = uCut.x * mix(.35, 1., sat(t / fl));
@@ -163,7 +164,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           if (d2 > R * R) continue;
           float d = sqrt(d2); L /= d;
           float w = sat(1. - d2 / (R * R)); w *= w;
-          float at = w / (d2 * .35 + .6);
+          float at = w / (d2 / (uUnit * uUnit) * .35 + .6);
           float nl = sat(dot(N, L) * .8 + .2);
           light += uLampCol[i] * at * nl;
           vec3 H = normalize(V + L);
