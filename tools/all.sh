@@ -4,7 +4,8 @@ cd "$(dirname "$0")/.." || exit 1; out=${1:?where should the logs go}; mkdir -p 
 one() { local name=$1; shift; local t=$SECONDS; timeout 2400 "$@" > "$out/$name.log" 2>&1; local c=$?; [ $c = 0 ] || bad=1; printf '%-10s exit %-3s %4ss  %s\n' "$name" $c $((SECONDS - t)) "$(grep -v '^ *{' "$out/$name.log" | tail -1 | cut -c1-200)"; }
 one types npx tsc --noEmit
 for w in 1 2 3 4 5 6 7 8 9 10 11; do one "play-$w" node tools/play.mjs $w; done
-for t in meadow tower canal town; do one "$t" node tools/$t.mjs; done
+for t in climb stair canal meadow town paper twins tower; do one "$t" node tools/$t.mjs; done
+one stuck node tools/stuck.mjs
 one robust node tools/robust.mjs; one sheet node tools/sheet.mjs; one fresh node tools/fresh.mjs; one switch node tools/switch.mjs; one adapt node tools/adapt.mjs
 for s in 1 2 3; do one "lost-$s" node tools/lost.mjs --minutes 10 --seed $s --shots "$out/lost-$s"; done
 for w in 1 4 7; do one "live-$w" node tools/live.mjs $w; done

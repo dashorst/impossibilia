@@ -1,4 +1,4 @@
-// node tools/ways.mjs [name…] : reaches every wonder of world 1 from its spawn in several ways, with real key, mouse and wheel events only. Exits 1 when one of them did not fire.
+// node tools/stair.mjs [name…] : reaches every wonder of world 1 from its spawn in several ways, with real key, mouse and wheel events only. Exits 1 when one of them did not fire.
 import { open } from './harness.mjs';
 const WAYS = {
   'up: four flights, walking': ['up', async (p) => { await p.stair(); await p.climb(1, 4.3); }],
