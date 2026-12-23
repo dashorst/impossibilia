@@ -24,7 +24,7 @@ const PLAN: Record<string, { amb: Ambience; score: Score; step: Step }> = {
 type Chan = 'place' | 'score' | 'self';
 /** Decibels that bring each world's ambience near -27 LUFS and its score near -29. Measured with tools/record.mjs. */
 const LEVEL: Record<string, [place: number, score: number]> = {
-  stair: [15, 9], canal: [7.5, 14], house: [16, 13.5], city: [5, 9], meadow: [8, 13.5], town: [5.5, 9.5], disc: [16, 9.5], paper: [20, 13], gyroid: [16.5, 14], tower: [15, 15.5],
+  stair: [15, 9], canal: [10, 14], house: [18, 13.5], city: [7.5, 9], meadow: [8, 13.5], town: [12, 9.5], disc: [16, 9.5], paper: [24, 13], gyroid: [19, 14], tower: [15, 15.5],
 };
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
@@ -33,7 +33,7 @@ export class Audio {
   /** Three groups with a level of their own: the place, the score, and what the walker does. `ch` is the one being played into. */
   private chans!: Record<Chan, { dry: GainNode; wet: GainNode }>; private ch!: { dry: GainNode; wet: GainNode }; private noise!: AudioBuffer;
   private layers: { g: GainNode; stop: () => void }[] = []; private timers: { at: number; every: () => number; f: (t: number) => void }[] = [];
-  private live: Ambience = {}; private buses: Partial<Record<keyof Ambience, GainNode>> = {}; private kind: keyof Ambience = 'wind'; private key = 'stair'; private beat = 0; private nextBeat = 0; private R = rng(99); private motif: number[] = []; muted = false; private foot = 0; private side = 1;
+  private live: Ambience = {}; private buses: Partial<Record<keyof Ambience, GainNode>> = {}; private kind: keyof Ambience = 'wind'; private key = 'stair'; private beat = 0; private nextBeat = 0; private R = rng(99); private motif: number[] = []; muted = false; private foot = 0; private side = 1; /** Chimes still sounding. A chord is hardly louder than one note. */ private rung = 0; private rungAt = 0;
   constructor(private g: Game) {
     g.input.onPress.push(() => this.start());
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
@@ -89,7 +89,7 @@ export class Audio {
     if (a.crickets) { this.use('crickets'); const f = 4300; this.every((t) => { const q = rp(); for (let i = 0; i < 4; i++) this.tone(f + R() * 60, t + i * .045, .04, a.crickets! * .012, { pan: q, wet: .2 }); }, .35, .9); }
     if (a.bells) this.use('bells').every((t) => { const f = hz(p.score.root + 12 + p.score.scale[(R() * p.score.scale.length) | 0]); for (const [m, v] of [[1, 1], [2.02, .5], [2.74, .35], [5.2, .16]]) this.tone(f * m, t, 7 / m, a.bells! * .028 * v, { pan: rp() * .6, wet: 1, dry: .1 }); }, 11, 26);
     if (a.clock) { this.use('clock'); let k = 0; this.timers.push({ at: c.currentTime + .5, every: () => 1, f: (t) => { k++; this.burst(t, .03, a.clock! * .09, k % 2 ? 2100 : 1500, 9, { pan: -.4, wet: .35 }); } }); this.every((t) => this.tone(92 + R() * 20, t, .5, a.clock! * .02, { type: 'triangle', to: 70, pan: rp(), wet: .6 }), 6, 17); }
-    if (a.paper) this.use('paper').every((t) => { const q = rp(), n = 2 + (R() * 5 | 0); for (let i = 0; i < n; i++) this.burst(t + i * .11, .1, a.paper! * .035, 3200 + R() * 2400, 1.2, { pan: q, to: 2400 }); }, 1.4, 6);
+    if (a.paper) this.use('paper').every((t) => { const q = rp(), n = 2 + (R() * 5 | 0); for (let i = 0; i < n; i++) this.burst(t + i * .11, .1, a.paper! * .035, 3200 + R() * 2400, 1.2, { pan: q, to: 2400 }); }, 1, 4);
     if (a.choir) this.use('choir').every((t) => { const m = p.score.root + 12 + p.score.scale[(R() * p.score.scale.length) | 0], q = rp() * .6; for (const d of [-.06, 0, .07]) this.tone(hz(m + d), t, 9, a.choir! * .012, { type: 'triangle', attack: 3.4, pan: q, wet: 1, dry: .15 }); }, 2.5, 5);
     if (a.drips) this.use('drips').every((t) => { const f = 900 + R() * 1400; this.tone(f, t, .12, a.drips! * .04, { to: f * 1.7, pan: rp(), wet: 1, dry: .15 }); }, .8, 4);
     if (a.deep) { this.use('deep'); this.bed(a.deep * .15, 'lowpass', 120, .8, { lfo: .04, depth: .5 }); this.every((t) => { const f = 70 + R() * 50; this.tone(f, t, 7, a.deep! * .04, { attack: 2, to: f * (.7 + R() * .8), pan: rp() * .5, wet: 1, dry: .1 }); }, 8, 18); }
@@ -112,11 +112,11 @@ export class Audio {
     if (b % 8 === 0) for (let o = 0; o < 4; o++) { const step = ((b / 8) % n) + o * n, x = step / (n * 4); v(step - n * 2, .06 * Math.sin(Math.PI * Math.min(1, x + .06)) ** 2, 0, L * 10); }
     this.beat++; if (this.beat % 32 === 0) this.motif = this.phrase();
   }
-  private found(k = 7) { if (!this.c) return; const t = this.c.currentTime + .02, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length; for (let i = 0; i < k; i++) { const m = s.root + 12 + s.scale[i % n] + 12 * Math.floor(i / n); this.tone(hz(m), t + i * .11, 5, .036, { fm: [2, .7], pan: (i % 2 ? 1 : -1) * .4, wet: 1, dry: .4 }); } this.tone(hz(s.root - 12), t, 6, .08, { type: 'triangle', attack: .05, wet: .7 }); this.burst(t, 2.6, .05, 5200, .7, { to: 700, wet: .9 }); }
+  private found(k = 7) { if (!this.c) return; const t = this.c.currentTime + .02, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length; for (let i = 0; i < k; i++) { const m = s.root + 12 + s.scale[i % n] + 12 * Math.floor(i / n); this.tone(hz(m), t + i * .11, 5, .026, { fm: [2, .7], pan: (i % 2 ? 1 : -1) * .4, wet: 1, dry: .4 }); } this.tone(hz(s.root - 12), t, 6, .055, { type: 'triangle', attack: .05, wet: .7 }); this.burst(t, 2.6, .05, 5200, .7, { to: 700, wet: .9 }); }
   /** A world rings something. `note` is a degree of its scale and may be negative; `far` sounds from behind a wall. */
   /** Paper wings: a run of soft claps that quickens and dies away. */
   private flutter(count: number) { const t = this.c!.currentTime + .01; for (let k = 0; k < Math.min(3, count); k++) { const pan = Math.random() * 1.4 - .7, r = .85 + Math.random() * .4; let at = t + k * .07; for (let i = 0; i < 9; i++) { this.burst(at, .045, .05 * (1 - i / 10), (1500 + i * 130) * r, 1.4, { pan: pan * (1 + i * .05), wet: .25 }); at += (.062 - i * .002) / r; } } }
-  private chime(note: number, far: boolean, level = 1) { if (!this.c) return; const t = this.c.currentTime + .01, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length, f = hz(s.root + 24 + s.scale[((note % n) + n) % n] + 12 * Math.floor(note / n)); for (const [m, v] of [[1, 1], [2.76, .4], [5.4, .18]]) this.tone(f * m, t, 5 / m, .06 * v * level * (far ? .6 : 1), { wet: 1, dry: far ? .04 : .5 }); }
+  private chime(note: number, far: boolean, level = 1) { if (!this.c) return; const t = this.c.currentTime + .01; this.rung = this.rung * Math.exp((this.rungAt - t) * 2) + 1; this.rungAt = t; level *= .7 / Math.sqrt(this.rung); const s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length, f = hz(s.root + 24 + s.scale[((note % n) + n) % n] + 12 * Math.floor(note / n)); for (const [m, v] of [[1, 1], [2.76, .4], [5.4, .18]]) this.tone(f * m, t, 5 / m, .06 * v * level * (far ? .6 : 1), { wet: 1, dry: far ? .04 : .5 }); }
   private tile(count: number) { if (!this.c) return; const t = this.c.currentTime, s = (PLAN[this.key] ?? PLAN.stair).score, d = count - 1, m = s.root + 24 + s.scale[d % s.scale.length] + 12 * Math.floor(d / s.scale.length); for (const [k, q] of [[0, 1], [.09, 1.5]]) this.tone(hz(m) * q, t + k, 1.8, .05, { fm: [4, .4], wet: .8, dry: .5 }); }
   private step(v: number) {
     if (!this.c) return; const t = this.c.currentTime, k = this.g.world.step?.(this.g) ?? (PLAN[this.key] ?? PLAN.stair).step, p = (this.side *= -1) * .12, r = .9 + this.R() * .2;
