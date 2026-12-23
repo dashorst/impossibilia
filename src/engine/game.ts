@@ -12,7 +12,7 @@ import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object }
 
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 
@@ -24,7 +24,7 @@ export class Game {
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
-  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; private paid = 0; private sheet!: Sheet;
+  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
   private ringSpeed = 34; private ringEnd = 520; private ringWide = 1; private fallen = 0; private returning = false; private homing = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
@@ -50,6 +50,10 @@ export class Game {
     const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
     if (k.grounded) { this.fallen = 0; this.returning = false; if (k.body) return; const [last] = this.steps, d = last ? last.p.distanceTo(k.pos) / k.scale : 1e9; if (d > 6) this.steps = [now(), now()]; else if (d > 1.5) this.steps = [now(), last]; return; }
     if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
+  }
+  private feelStuck(trying: boolean, dt: number) {
+    const k = this.walker; if (k.body || !k.grounded || this.pending !== null || (this.world.slides?.(this) ? k.travelled - this.went > 6 : k.pos.distanceTo(this.from) > 2 * k.scale)) { this.from.copy(k.pos); this.went = k.travelled; this.tried = 0; return; }
+    if (trying && (this.tried += dt) > 9) { this.tried = -60; this.emit('wedged', {}); }
   }
   private dropIn() {
     if (this.homing) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
@@ -146,7 +150,7 @@ export class Game {
     if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
     if (wasG && !k.grounded && jump) this.emit('jump', {}); if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
-    this.catchFall(dt);
+    this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.collider, dt); if (o.reach < 1.1) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt, this.quiet); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();

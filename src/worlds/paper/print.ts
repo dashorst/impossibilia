@@ -212,7 +212,7 @@ const FINISH = /* glsl */ `{
 }`;
 
 /** The cut-out that keeps the walker in sight, but never through the ground they stand on. */
-const CUT = /* glsl */ `if (uCut.y > .5 && vW.y > uFocus.y - .75) { vec3 f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(vW - uEye, f); if (t < fl - 1.4) { float r = length(vW - uEye - f * t), R = uCut.x * mix(.35, 1., sat(t / fl)); if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard; } }`;
+const CUT = /* glsl */ `if (uCut.y > .5 && vW.y > uFocus.y - .75) { vec3 f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(vW - uEye, f); if (t < fl - 1.4) { float r = length(vW - uEye - f * t), R = uCut.x * mix(.35, 1., sat(t / fl)) * .8, e = r - R, px = fwidth(r) + 1e-5; if (e < 0.) discard; cutLine = smoothstep(px * 2.6, px * 1.4, e); } }`;
 const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);

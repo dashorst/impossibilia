@@ -117,6 +117,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
+        float cutLine = 0.;   // what stands between eye and walker is cut open like a drawing: a clean edge with a line along it
         ${o.solid ? '' : `
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
@@ -125,7 +126,8 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
             float r = length(vW - uEye - f * t);
             ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
             float R = uCut.x * mix(.35, 1., sat(t / fl));
-            if (ign(gl_FragCoord.xy) > min(smoothstep(R * .55, R, r), smoothstep(uCut.z * .65, uCut.z, dist))) discard;
+            float e = min(r - R * .8, dist - uCut.z * .82), px = fwidth(e) + 1e-5; if (e < 0.) discard;
+            cutLine = smoothstep(px * 2.6, px * 1.4, e);
           }
         }`}
         Surf s;
@@ -183,6 +185,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         float ink = 1.;
         if (s.ink >= 0.) ink = s.ink; else if (s.hatch > 0.) ink = engrave(vP, normalize(vPN), tone);
         float fade = exp(-dist * uFog.x * .9);
+        col = mix(col, vec3(.012, .009, .012), cutLine); ink = mix(ink, 0., cutLine);
         col = applyFog(col, vW);
         ${ws.air ?? ''}
         oColor = vec4(min(col, vec3(60.)), 1.);
