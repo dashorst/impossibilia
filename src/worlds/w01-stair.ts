@@ -110,7 +110,7 @@ export function stairWorld(game: Game): World {
 
   const LEAVES = 2, lift = new THREE.Vector3(Math.sign(CORNER[LEAVES].x) * 4.5, GARDEN, Math.sign(CORNER[LEAVES].z) * 4.5), LIFT = 1.6;   // the place where leaves fall upward
   // ---- the well: garden, tree, three winding stairs --------------------------------------------
-  const well = HALF - W / 2, g = new Geo(31); g.paint({ color: '#8f9a55', rough: 1, vary: .02 }); g.box(SIDE + .6, 1.2, SIDE + .6, 0, GARDEN - 1.2, 0, .02);
+  const well = HALF - W / 2, g = new Geo(31); g.paint({ color: '#8f9a55', rough: 1, vary: .02 }); g.box(well * 2 + .3, 1.2, well * 2 + .3, 0, GARDEN - 1.2, 0, .02);
   col.at(0, 0, 0, () => { for (let e = 0; e < 4; e++) { const o = OUT[e]; col.hull(Math.abs(o.x) ? .4 : SIDE, 7.4, Math.abs(o.z) ? .4 : SIDE, o.x * (well + .1), GARDEN, o.z * (well + .1)); } });
   for (let a = 0; a < 26; a++) { const t = a / 26 * Math.PI * 2, r = 3.55 + (a % 2) * .04; g.with({ color: a % 2 ? '#d9c39a' : '#c98b62', vary: .1 }, () => g.at(Math.cos(t) * r, GARDEN, Math.sin(t) * r, () => g.box(.74, .07, .8, 0, 0, 0, .03), -t)); }
   g.with({ color: PALE }, () => { g.at(0, GARDEN, 0, () => g.lathe([[2.5, 0], [2.55, .5], [2.75, .55], [2.75, .7], [2.3, .7], [2.3, .42], [0, .4]], 40)); });
@@ -131,7 +131,7 @@ export function stairWorld(game: Game): World {
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 4.6 + R() * 1.6; if (!clearOf(Math.cos(a) * r, Math.sin(a) * r, HR + .9) || Math.hypot(Math.cos(a) * r - lift.x, Math.sin(a) * r - lift.z) < 2.6) continue; g.at(Math.cos(a) * r, GARDEN, Math.sin(a) * r, () => g.with({ color: '#9b8f80' }, () => rock(g, .16 + R() * .3, i, .7, 1))); }
   add(g); col.cpos.push(...g.cpos);
   const wood = new Geo(41), leaves = new Geo(42);
-  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.4, leafSize: .5, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.25, leafSize: .52, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
   // no leaves where the eye follows somebody up the stair: they would hang in front of the picture
   { const n = 36, keep: number[] = []; for (let i = 0; i < leaves.idx.length; i += n) { let x = 0, y = 0, z = 0; for (let j = 0; j < n; j++) { const v = leaves.idx[i + j] * 3; x += leaves.pos[v] / n; y += leaves.pos[v + 1] / n; z += leaves.pos[v + 2] / n; } const out = Math.max(Math.abs(x), Math.abs(z)); if (!(out > 5 && out < 12 && y > -2 && y < 4.7)) keep.push(...leaves.idx.slice(i, i + n)); } leaves.idx = keep; }
   add(wood, inkMaterial(ws, { grain: 1.6 })); add(leaves, leaf); col.at(0, GARDEN, 0, () => col.hullCyl(2.6, 1.6, 0, 12));
