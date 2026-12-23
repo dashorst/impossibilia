@@ -38,12 +38,12 @@ export class Orbit {
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     const v = this.dir.clone().multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, -Math.sin(this.pitch)), D = this.dist * w.scale;
     let pull = 1;
-    if (col && this.dist < 14) { const h = col.cast(this.target, v.clone().negate(), D + .3); if (h && !this.slight(w, col, v, D, h.dist)) pull = Math.max(.12, (h.dist - .3) / D); }
+    if (col && this.dist < 14) { const h = col.cast(this.target, v.clone().negate(), D + .3); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, v, D, h.dist))) pull = Math.max(.12, (h.dist - .3) / D); }
     this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 16 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? 4 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
-  /** A railing or a post between eye and walker is seen past or cut open by the material; only walls and ceilings push the camera in. */
+  /** A railing or a post between eye and walker is seen past or cut open by the material; only walls, floors and ceilings push the camera in. */
   private slight(w: Walker, col: Collider, v: THREE.Vector3, D: number, near: number) {
     const far = col.cast(this.target.clone().addScaledVector(v, -D), v, D); if (!far || D - near - far.dist > .7 * w.scale) return false;
     const back = v.clone().negate(), side = back.clone().cross(this.up).normalize(), free = (o: THREE.Vector3, m: number) => !col.cast(this.target.clone().addScaledVector(o, m * w.scale), back, D);
