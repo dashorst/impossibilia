@@ -121,12 +121,11 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         ${o.solid ? '' : `
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
-          float t = dot(vW - uEye, f);
+          float t = dot(vW - uEye, f), r = length(vW - uEye - f * t);
+          ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
+          float e = min(r - uCut.x * mix(.35, 1., sat(t / fl)) * .8, dist - uCut.z * .82), px = fwidth(e) + 1e-5;   // taken out here: inside the branch it is undefined along the edge of the branch, and draws a dotted line there
           if (t < fl - 1.4 * uUnit && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
-            float r = length(vW - uEye - f * t);
-            ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
-            float R = uCut.x * mix(.35, 1., sat(t / fl));
-            float e = min(r - R * .8, dist - uCut.z * .82), px = fwidth(e) + 1e-5; if (e < 0.) discard;
+            if (e < 0.) discard;
             cutLine = smoothstep(px * 2.6, px * 1.4, e);
           }
         }`}
