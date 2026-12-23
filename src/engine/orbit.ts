@@ -3,7 +3,7 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
+export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
@@ -60,9 +60,9 @@ export class Orbit {
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // with a wall behind the walker the eye climbs over them; only where that gives no room either does it come closer
-    let v = this.view(this.pitch + this.raise), pull = 1;
-    if (this.room && this.dist < NEAR) { this.raise *= Math.exp(-dt * 8); this.slip = 0; v = this.view(this.pitch + this.raise); pull = Math.min(1, this.room(v.clone().negate()) / this.dist); }
-    else if (col && this.dist < NEAR) {
+    let v = this.view(this.pitch + this.raise), pull = 1; const held = s.near ?? NEAR;
+    if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); this.slip = 0; v = this.view(this.pitch + this.raise); pull = Math.min(1, this.room(v.clone().negate()) / this.dist); }
+    else if (col && this.dist < held) {
       const rays = this.dist * w.scale; let best = -1, up = 0;
       for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
       this.raise += (up - this.raise) * (1 - Math.exp(-dt * (up > this.raise ? 8 : 1.6))); v = this.view(this.pitch + this.raise); pull = this.free(w, col, v, rays);
@@ -98,7 +98,7 @@ export class Orbit {
     const side = this.up.clone().cross(v).normalize(), rise = v.clone().cross(side).normalize(), m = .2 * w.scale; let f = 1;
     for (const [x, y] of LENS) {
       const back = v.clone().multiplyScalar(-D).addScaledVector(side, x * m).addScaledVector(rise, y * m), far = back.length(); back.divideScalar(far);
-      const h = col.cast(this.target, back, far + .3 * w.scale); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, back, far, h.dist))) f = Math.min(f, Math.max(.1, (h.dist - .3 * w.scale) / far));
+      const h = col.cast(this.target, back, far + .3 * w.scale); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, back, far, h.dist))) f = Math.min(f, Math.max(Math.min(.1, 1.1 * w.scale / far), (h.dist - .3 * w.scale) / far));
     }
     return f;
   }

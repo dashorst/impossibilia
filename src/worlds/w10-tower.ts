@@ -297,7 +297,7 @@ export function towerWorld(game: Game): World {
   const world: World = {
     leads: () => ({ seed: planted === null ? BED : null, door: polar(DOOR, TOWER + 1.5), rooms: polar(DOOR, TOWER - 1.5) }),
     key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, wonders, tesserae, lamps, route, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
-    cam: { ...CAM, start: 11, pitch: .03, max: 128, fov: 50, focus: V(0, 7, 0), focusFrom: 14, focusTo: 62, minPitch: -.2 },
+    cam: { ...CAM, near: 21, start: 11, pitch: .03, max: 128, fov: 50, focus: V(0, 7, 0), focusFrom: 14, focusTo: 62, minPitch: -.2 },
     spawn: { p: START, fwd: V(.38, 0, .92).normalize() },
     tile: [[0, -1], [.45, -.45], [1, 0], [.45, .45], [0, 1], [-.2, .35], [-1, 0], [-.2, -.35]], tileColor: '#d98a3a',
     placed(gm) { const a = Math.atan2(gm.walker.pos.z, gm.walker.pos.x) / TAU; L = Math.round(L - a) + a; lo = hi = wentIn = mood = L; side = 0; inside = Math.hypot(gm.walker.pos.x, gm.walker.pos.z) < TOWER - .4; selves.reset(L); },
