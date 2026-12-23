@@ -108,14 +108,15 @@ export function stairWorld(game: Game): World {
   const plank = new Geo(25); plank.paint({ color: '#9a6a45', rough: .9, vary: .12 }); plank.box(1.7, .07, .3, 0, -.07, 0, .015); const PL = 22, planks = inst(plank, 4 * PL);
   const rope = new Geo(26); rope.paint({ color: '#c9a878' }); rope.box(.045, .045, 1, 0, .85, 0, .01); rope.box(.035, .85, .035, 0, 0, 0, .01); const ropes = inst(rope, 8 * PL);
 
-  const lift = new THREE.Vector3(-4.5, GARDEN, 4.5), LIFT = 1.6;   // the place where leaves fall upward
+  const LEAVES = 2, lift = new THREE.Vector3(Math.sign(CORNER[LEAVES].x) * 4.5, GARDEN, Math.sign(CORNER[LEAVES].z) * 4.5), LIFT = 1.6;   // the place where leaves fall upward
   // ---- the well: garden, tree, three winding stairs --------------------------------------------
   const well = HALF - W / 2, g = new Geo(31); g.paint({ color: '#8f9a55', rough: 1, vary: .02 }); g.box(SIDE + .6, 1.2, SIDE + .6, 0, GARDEN - 1.2, 0, .02);
   col.at(0, 0, 0, () => { for (let e = 0; e < 4; e++) { const o = OUT[e]; col.hull(Math.abs(o.x) ? .4 : SIDE, 7.4, Math.abs(o.z) ? .4 : SIDE, o.x * (well + .1), GARDEN, o.z * (well + .1)); } });
   for (let a = 0; a < 26; a++) { const t = a / 26 * Math.PI * 2, r = 3.55 + (a % 2) * .04; g.with({ color: a % 2 ? '#d9c39a' : '#c98b62', vary: .1 }, () => g.at(Math.cos(t) * r, GARDEN, Math.sin(t) * r, () => g.box(.74, .07, .8, 0, 0, 0, .03), -t)); }
   g.with({ color: PALE }, () => { g.at(0, GARDEN, 0, () => g.lathe([[2.5, 0], [2.55, .5], [2.75, .55], [2.75, .7], [2.3, .7], [2.3, .42], [0, .4]], 40)); });
-  const HR = 2.05, HE = .62, hc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * (well - HR - .15), 0, Math.sign(c.z) * (well - HR - .15))), LEAVES = 3;   // no stair in the last corner: leaves go up there
-  const helices = [0, 1, 2].map((e) => new Helix({ c: hc[e], r0: HE, r1: HR, a0: Math.atan2(CORNER[e].z - hc[e].z, CORNER[e].x - hc[e].x), dir: 1, end: 5 * Math.PI, drop: -GARDEN, steps: 44, flat: [.5, 0] }, [{ half: .5, out: 3.85 }, { half: 0 }]));
+  const HR = 2.05, HE = .62, hc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * (well - HR - .15), 0, Math.sign(c.z) * (well - HR - .15))), WINDS = [0, 1, 3];   // no stair in the corner across from the door: whoever just walks on from there is stopped by a railing, and sees leaves come up behind it
+  const helices = WINDS.map((e) => new Helix({ c: hc[e], r0: HE, r1: HR, a0: Math.atan2(CORNER[e].z - hc[e].z, CORNER[e].x - hc[e].x), dir: 1, end: 5 * Math.PI, drop: -GARDEN, steps: 44, flat: [.5, 0] }, [{ half: .5, out: 3.85 }, { half: 0 }]));
+  const helixAt = (e: number) => helices[WINDS.indexOf(e)];
   const wind = new Geo(32), h0 = helices[0]; wind.paint({ color: STONE, collide: false }); stairs(wind, h0, { solid: 3.05, tread: '#4f7d72', nose: PALE, stone: STONE });
   ironRail(wind, h0, HR - .05, .4, h0.s.end - .1, { step: .3, iron: '#33403d' }); ironRail(wind, h0, HE + .05, -.5, h0.s.end - .1, { step: .42, iron: '#33403d' });
   for (const [phi, r0, r1] of [[-.5, HE, HR]]) { const a = h0.angle(phi), q = (r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); wind.with({ color: '#c99a4e', rough: .35 }, () => wind.tube([q(r0, .95), q(r1, .95)], .03, 6)); wind.with({ color: '#33403d' }, () => { for (let i = 0; i <= 5; i++) { const p = q(r0 + (r1 - r0) * i / 5, 0); wind.at(p.x, 0, p.z, () => wind.lathe([[.014, 0], [.014, .95]], 5)); } }); }
@@ -125,19 +126,21 @@ export function stairWorld(game: Game): World {
   // between the foot of the stair and the walls of the garden: a stone trough on either side, so that nobody squeezes in behind it
   for (const t of [0, 1]) wind.at(0, GARDEN, 0, () => { wind.hull(3.1, 1.2, .95, 0, 0, HR - .18); wind.with({ color: PALE }, () => { wind.box(.86, .5, .66, 1.7 * (t ? 1 : -1), 0, HR - .18, .04); wind.box(.94, .09, .74, 1.7 * (t ? 1 : -1), .46, HR - .18, .03); }); wind.with({ color: '#5f7d39', rough: 1, vary: .12 }, () => { for (const [d, r] of [[-.2, .27], [.16, .33]]) wind.sphere(r, 1.7 * (t ? 1 : -1) + d, .62, HR - .25, 9, .8); }); }, t ? -Math.PI / 2 : Math.PI);
   const winds = inst(wind, 3); for (const h of helices) { const m = new THREE.Matrix4().makeRotationY(h0.s.a0 - h.s.a0).setPosition(h.s.c), v = new THREE.Vector3(); for (let i = 0; i < wind.cpos.length; i += 3) { v.fromArray(wind.cpos, i).applyMatrix4(m); col.cpos.push(v.x, v.y, v.z); } }
-  const troughs = hc.slice(0, 3).flatMap((c) => { const x = Math.sign(c.x), z = Math.sign(c.z); return [[c.x - x * 1.7, c.z + z * 1.87], [c.x + x * 1.87, c.z - z * 1.7]]; }), clearOf = (x: number, z: number, r: number) => helices.every((h) => Math.hypot(x - h.s.c.x, z - h.s.c.z) > r) && troughs.every(([a, b]) => Math.hypot(x - a, z - b) > .55);
+  const troughs = WINDS.map((e) => hc[e]).flatMap((c) => { const x = Math.sign(c.x), z = Math.sign(c.z); return [[c.x - x * 1.7, c.z + z * 1.87], [c.x + x * 1.87, c.z - z * 1.7]]; }), clearOf = (x: number, z: number, r: number) => helices.every((h) => Math.hypot(x - h.s.c.x, z - h.s.c.z) > r) && troughs.every(([a, b]) => Math.hypot(x - a, z - b) > .55);
   for (const [x, z, r] of [[0, 5.2, 0], [0, -5.2, Math.PI], [5.2, 0, Math.PI / 2], [-5.2, 0, -Math.PI / 2]]) g.at(x, GARDEN, z, () => { g.with({ color: PALE }, () => bench(g, 1.7)); }, r + Math.PI);
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 4.6 + R() * 1.6; if (!clearOf(Math.cos(a) * r, Math.sin(a) * r, HR + .9) || Math.hypot(Math.cos(a) * r - lift.x, Math.sin(a) * r - lift.z) < 2.6) continue; g.at(Math.cos(a) * r, GARDEN, Math.sin(a) * r, () => g.with({ color: '#9b8f80' }, () => rock(g, .16 + R() * .3, i, .7, 1))); }
   add(g); col.cpos.push(...g.cpos);
   const wood = new Geo(41), leaves = new Geo(42);
-  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.08, leafSize: .5, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.4, leafSize: .5, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  // no leaves where the eye follows somebody up the stair: they would hang in front of the picture
+  { const n = 36, keep: number[] = []; for (let i = 0; i < leaves.idx.length; i += n) { let x = 0, y = 0, z = 0; for (let j = 0; j < n; j++) { const v = leaves.idx[i + j] * 3; x += leaves.pos[v] / n; y += leaves.pos[v + 1] / n; z += leaves.pos[v + 2] / n; } const out = Math.max(Math.abs(x), Math.abs(z)); if (!(out > 5 && out < 12 && y > -2 && y < 4.7)) keep.push(...leaves.idx.slice(i, i + n)); } leaves.idx = keep; }
   add(wood, inkMaterial(ws, { grain: 1.6 })); add(leaves, leaf); col.at(0, GARDEN, 0, () => col.hullCyl(2.6, 1.6, 0, 12));
   const spots = []; for (let i = 0; i < 15000; i++) { const x = (R() - .5) * well * 2, z = (R() - .5) * well * 2, r = Math.hypot(x, z); if (r < 2.9 || (r > 3.05 && r < 4.1) || !clearOf(x, z, HR) || Math.hypot(x - lift.x, z - lift.z) < 1.75) continue; spots.push({ p: new THREE.Vector3(x, GARDEN, z), h: .16 + .2 * R() * (r > 6 ? 1.7 : 1) }); }
   scene.add(grass(ws, spots, { color: '#4d6a2c', tip: '#d3c45c' }));
   const fl = new Geo(43); for (let i = 0; i < 420; i++) { const x = (R() - .5) * well * 1.94, z = (R() - .5) * well * 1.94, r = Math.hypot(x, z); if (r < 4.4 || !clearOf(x, z, HR + .1) || Math.hypot(x - lift.x, z - lift.z) < 1.8) continue; const h = .22 + R() * .3; fl.at(x, GARDEN, z, () => { fl.with({ color: R.pick(['#fff3dd', '#f3b9a4', '#e6603f', '#fbd66a']), flex: .9, vary: .1 }, () => { const k = 5, a0 = R() * 6; for (let j = 0; j < k; j++) { const a = a0 + j / k * 6.283, c = Math.cos(a) * .05, s = Math.sin(a) * .05; fl.mesh([0, h, 0, c * 1.1 - s * .5, h + .018, s * 1.1 + c * .5, c * 1.9, h + .01, s * 1.9, c * 1.1 + s * .5, h + .018, s * 1.1 - c * .5], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 1, 2, 0, 2, 3]); } }); }); } add(fl, leaf);
   scene.add(drift(ws, 260, { colors: ['#f2b13c', '#e98a2f', '#f7d06a', '#d9602c'], size: .13, period: 13, path: `float a = rnd.x * 6.283 + t * 1.6; float r = 1. + rnd.y * 8.5; pos = vec3(cos(a) * r, mix(7., ${GARDEN.toFixed(1)}, t), sin(a) * r) + vec3(sin(uTime + rnd.z * 9.), 0., cos(uTime * .8 + rnd.w * 9.)) * .5;` }));
   { const q = new Geo(33); q.paint({ color: PALE }); q.at(lift.x, GARDEN, lift.z, () => { q.with({ collide: false }, () => { q.lathe([[LIFT + .22, 0], [LIFT + .2, .1], [LIFT + .1, .14], [LIFT - .02, .14], [LIFT - .06, .05], [0, .05]], 44); for (let r = 0; r < 3; r++) for (let i = 0; i < 14; i++) { const a = (i + r * .5) / 14 * 6.2832, R0 = [1.36, .92, .48][r]; q.with({ color: [['#d9732a', '#f2c14a'], ['#f2c14a', '#e9d8b4'], ['#e9d8b4', '#d9732a']][r][i % 2], vary: .1 }, () => q.at(Math.cos(a) * R0, .05, Math.sin(a) * R0, () => q.box(.36, .02, R0 * .4, 0, 0, 0, .008), -a - .5)); } }); }); add(q); }
-  const swirl = (n: number, o: { size: number; period: number; glow: number; wide: string; shape?: 'mote'; colors: string[] }) => scene.add(drift(ws, n, { ...o, path: `float h = t * t * (1.6 - .6 * t), a = rnd.x * 6.283 + t * (7. + rnd.z * 5.), e = smoothstep(.72, 1., t), r = (.2 + rnd.y * ${o.wide}) * (1. - .35 * smoothstep(0., .5, h)) * (1. + e * .7); pos = vec3(${lift.x.toFixed(2)}, 0., ${lift.z.toFixed(2)}) + vec3(-1.5, 0., 1.5) * e + vec3(cos(a) * r, mix(${(GARDEN + .1).toFixed(1)}, 2.6, h), sin(a) * r);` }));
+  const swirl = (n: number, o: { size: number; period: number; glow: number; wide: string; shape?: 'mote'; colors: string[] }) => scene.add(drift(ws, n, { ...o, path: `float h = t * t * (1.6 - .6 * t), a = rnd.x * 6.283 + t * (7. + rnd.z * 5.), e = smoothstep(.72, 1., t), r = (.2 + rnd.y * ${o.wide}) * (1. - .35 * smoothstep(0., .5, h)) * (1. + e * .7); pos = vec3(${lift.x.toFixed(2)}, 0., ${lift.z.toFixed(2)}) + vec3(${(lift.x / 3).toFixed(2)}, 0., ${(lift.z / 3).toFixed(2)}) * e + vec3(cos(a) * r, mix(${(GARDEN + .1).toFixed(1)}, 2.6, h), sin(a) * r);` }));
   swirl(210, { colors: ['#f2b13c', '#f7d06a', '#e98a2f', '#fff0b8'], size: .13, period: 5.2, glow: 1.25, wide: '1.35' }); swirl(110, { colors: ['#fff0b8', '#ffd877'], size: .028, period: 3.6, glow: 4, wide: '1.5', shape: 'mote' });
 
   // ---- the level way round: four terraces joined by galleries, all at height 0 --------------
@@ -200,7 +203,7 @@ export function stairWorld(game: Game): World {
   const joy = { value: 0 }, bg = new Geo(71); bg.paint({ color: '#e0a94e', rough: .22, vary: 0 }); bg.sphere(.26, 0, 0, 0, 28); bg.with({ color: '#8c4a2a' }, () => { bg.lathe([[.262, -.03], [.266, 0], [.262, .03]], 28); }); const ball = add(bg, inkMaterial(ws, { grain: .2, surface: 's.metal = .75; s.emissive = s.albedo * uJoy;', common: 'uniform float uJoy;\n', uniforms: { uJoy: joy } })); let ballS = 1.6, ballV = .085, ballSpin = 0, company = 0, ballStep = 0;
 
   const collider = new Collider(col.collision()); light.join(collider);
-  const wicks = [new Wickstilt(ws, tc[2].clone().add(new THREE.Vector3(-1, 0, -3.6)), 1, '#3b4a6e', 7), new Wickstilt(ws, tc[3].clone().add(new THREE.Vector3(2, 0, -2)), .8, '#6a3f52', 19), new Wickstilt(ws, new THREE.Vector3(.6, GARDEN, 4.6), .65, '#3d5f56', 31)], homes = wicks.map((w) => w.pos.clone()); wicks.forEach((w) => { scene.add(w.root); lamps.push(w.lamp); });
+  const wicks = [new Wickstilt(ws, tc[2].clone().add(new THREE.Vector3(-1, 0, -3.6)), 1, '#3b4a6e', 7), new Wickstilt(ws, tc[3].clone().add(new THREE.Vector3(2, 0, -2)), .8, '#6a3f52', 19), new Wickstilt(ws, new THREE.Vector3(-1.4, GARDEN, 5), .65, '#3d5f56', 31)], homes = wicks.map((w) => w.pos.clone()); wicks.forEach((w) => { scene.add(w.root); lamps.push(w.lamp); });
   const flock = new Foldwings(ws, 42, { center: new THREE.Vector3(0, 13, 0), radius: 21, height: 9, colors: ['#fff3dd', '#f4d9b4', '#e9a27a'] }); scene.add(flock.mesh); const footing = castGround(game);
   // birds on every rail, and something large that walks round the whole place
   const seats: THREE.Vector3[] = [], along3 = (w: Way, z: number, step: number) => { const f = new THREE.Matrix4().makeRotationY(w.ry).setPosition(w.m); for (let x = -w.len / 2 + 1; x < w.len / 2 - 1; x += step) seats.push(new THREE.Vector3(x, .96, z).applyMatrix4(f)); };
@@ -211,7 +214,7 @@ export function stairWorld(game: Game): World {
   const paper = new PaperLamps(ws, [0, 3].flatMap((e) => Array.from({ length: 26 }, (_, i) => (i + .5) / 26 * 6.2832).filter((a, i) => i % 2 && [Math.atan2(-tc[e].z, -tc[e].x), Math.atan2(tc[e].z, tc[e].x), ...[1, 3].map((q) => Math.atan2(tc[(e + q) % 4].z - tc[e].z, tc[(e + q) % 4].x - tc[e].x))].every((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) > .33)).map((a) => new THREE.Vector3(tc[e].x + Math.cos(a) * (pad - .06), .95, tc[e].z + Math.sin(a) * (pad - .06))))); scene.add(paper.lamps, paper.threads);
   // ---- where the walker is ----------------------------------------------------------------------
   type Place = { on: 'flight'; s: number; v: number } | { on: 'landing'; base: number; q: THREE.Vector3 } | { on: 'bridge'; e: number; t: number; v: number } | { on: 'helix'; e: number } | { on: 'tower' } | { on: 'ground' };
-  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0;
+  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0, /** How long somebody has been pushing at the top of a garden stair. */ knock = 0;
   /** Flights climbed, over the covering line of the stair, and the lowest and highest of them so far. */
   let lap = 0, low = 0, high = 0, lastS = null as number | null;
   /** Terraces that were reached from one another over the stair, and along the level. */
@@ -219,6 +222,7 @@ export function stairWorld(game: Game): World {
   const side = (e: number) => { const n = CORNER[e].clone().normalize(); return new THREE.Vector3(-n.z, 0, n.x); }, clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
   const enterLanding = (e: number, q: THREE.Vector3) => { place = { on: 'landing', base: e, q: q.clone().setY(0) }; anchor = cameFrom = e; walked = []; };
   const joined = (gm: Game) => { for (const p of byStair) if (byLevel.has(p)) gm.wonder('level'); };
+  const rims = [...tc.map((c) => [c, pad - .06] as const), ...ic.map((c) => [c, ir - .06] as const)];
   const bridgeA = tc.map((c) => c.clone().addScaledVector(c.clone().normalize(), -pad + .1)), cornerOut = (e: number, out = new THREE.Vector3()) => { const c = ring.at(nearCover(e)); return out.copy(c).addScaledVector(CORNER[e].clone().normalize(), W * .5 * ring.size(nearCover(e))); };
   /** The lift of corner e that is currently drawn. */
   const nearCover = (e: number) => { const lo = ring.seam - 4; return lo + mod(e - lo, 4); };
@@ -250,7 +254,7 @@ export function stairWorld(game: Game): World {
     }
     for (let e = 0; e < 4; e++) for (let i = 0; i < BAY; i++) { const a = stepS(e, i * N / BAY), ds = N * TREAD / BAY / SIDE, s0 = a + Math.ceil((lo - a - ds * .5) / 4) * 4, k = ring.size(s0 + ds / 2); ring.at(s0 + 1e-6, p0); ring.at(s0 + ds - 1e-6, p1); X.copy(DIR[e]).multiplyScalar(Math.hypot(p1.x - p0.x, p1.z - p0.z) / bw); X.y = (p1.y - p0.y) / bw; Z.copy(OUT[e]).multiplyScalar(-k); U.set(0, k, 0); M.makeBasis(X, U, Z).setPosition(p0.x, p0.y + .02, p0.z); bays.setMatrixAt(bi++, M); }
     for (let e = 0; e < 4; e++) { const s = nearCover(e), k = ring.size(s); ring.at(s, p0); M.makeScale(k, k, k).setPosition(p0); posts.setMatrixAt(e, M); }
-    for (let e = 0; e < 3; e++) { ring.at(nearCover(e), p0).sub(CORNER[e]); const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(e, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
+    for (let i = 0; i < 3; i++) { const e = WINDS[i]; ring.at(nearCover(e), p0).sub(CORNER[e]); const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(i, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
     let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0); bridgeP(e, t + .02, 0, p1); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); const gapL = bridgeA[e].distanceTo(cornerOut(e)) / PL; Z.multiplyScalar(gapL * 1.02); for (const v of [-.8, .8]) { M.makeBasis(X, U, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }
     for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true;
   };
@@ -262,7 +266,7 @@ export function stairWorld(game: Game): World {
   const flights = (dir: 1 | -1, n: number): Leg => { let from: number | null = null; return () => { const s = onRing(); if (s === null) return null; from ??= s; return Math.abs(s - from) >= n ? null : { wish: along(dir) }; }; };
   const toCorner = (e: number, dir: 1 | -1): Leg => () => { if (place.on === 'landing' && mod(place.base, 4) === e) return place.q.length() < .3 ? null : { wish: place.q.clone().negate().normalize() }; return { wish: along(dir) }; };
   const cross = (e: number, out: 1 | -1, done: Place['on']): Leg => () => { if (place.on === done) return null; const n = CORNER[e].clone().normalize(), sd = side(e), v = place.on === 'bridge' ? place.v : place.on === 'landing' ? place.q.dot(sd) : 0; return { wish: n.multiplyScalar(out).addScaledVector(sd, -v).normalize() }; };
-  const windDown = (e: number): Leg => () => place.on === 'ground' ? null : { wish: place.on === 'helix' ? helices[e].along() : CORNER[e].clone().setY(0).negate().normalize() };
+  const windDown = (e: number): Leg => () => place.on === 'ground' ? null : { wish: place.on === 'helix' ? helixAt(e).along() : CORNER[e].clone().setY(0).negate().normalize() };
   /** Through one door of the lighthouse and out of the other. */
   const through = (dir: 1 | -1): Leg => { let was = false; return (gm) => { const h = light.helix, k = gm.walker.pos, out = h.out(0); if (place.on !== 'tower') { if (was) return null; const d = tc[1].clone().addScaledVector(out, 3).sub(k).setY(0); return { wish: d.normalize() }; } was = true; const end = dir > 0 ? h.s.end - h.phi : h.phi; return { wish: end < .3 ? out : h.along().multiplyScalar(dir) }; }; };
   const withBall: Leg = (gm) => { if (gm.got('ball')) return null; const s = onRing(); if (s === null) return null; const d = mod(ballS - s + 2, 4) - 2; return Math.abs(d) * SIDE < 2.2 ? {} : { wish: along(d > 0 ? 1 : -1) }; };
@@ -278,7 +282,7 @@ export function stairWorld(game: Game): World {
     ...isle(2, tc[1], O, [...[Math.PI, 2.2, 1.57].map((a) => { const n = ic[2].clone().normalize(), r = 6.4; return ic[2].clone().add(new THREE.Vector3(n.x * Math.cos(a) * r - n.z * Math.sin(a) * r, 0, n.z * Math.cos(a) * r + n.x * Math.sin(a) * r)); }), inward(2, 6.4)]),
     bridge(2), cross(2, -1, 'landing'), toCorner(1, -1), toCorner(0, -1), cross(0, 1, 'ground'),
     ...isle(0, O, tc[3], [tesserae[4].p]), tesserae[11].p, ...isle(3, tc[0], O, [inward(3, 5.2), tesserae[7].p, inward(3, 5.2)]), bridge(3), cross(3, -1, 'landing'), toCorner(0, 1), toCorner(0, 1), cross(0, -1, 'helix'), windDown(0),
-    garden(-3.4, -.8), garden(-2.45, -2.45), garden(-1.2, -3.6), tesserae[9].p, garden(1.4, -4.2), garden(3.6, -1.4), tesserae[8].p, garden(4.1, 1.2), garden(1.6, 4.1), garden(0, 4.2), (gm) => place.on === 'landing' && !rising ? null : place.on === 'ground' && !rising ? { wish: lift.clone().sub(gm.walker.pos).setY(0).normalize() } : {}, turnIt,
+    garden(-3.4, -.8), garden(-2.45, -2.45), garden(-1.2, -3.6), tesserae[9].p, garden(1.4, -4.2), garden(3.6, -1.4), tesserae[8].p, garden(4.5, 1.6), (gm) => place.on === 'landing' && !rising ? null : place.on === 'ground' && !rising ? { wish: lift.clone().sub(gm.walker.pos).setY(0).normalize() } : {}, turnIt,
   ];
 
   /** Speed along the stair, upwards. */
@@ -294,7 +298,7 @@ export function stairWorld(game: Game): World {
   /** Up with the leaves: round and round, slowly at first, over the rail and onto the landing. */
   const ride = (gm: Game, dt: number) => {
     const k = gm.walker, was = rising, top = GARDEN + 12.5; if (was < 1e-5) swing = Math.atan2(k.pos.z - lift.z, k.pos.x - lift.x); rising += dt / 4.2; const t = Math.min(1, rising), y0 = k.pos.y, e = THREE.MathUtils.smoothstep(t, .66, .96), r = Math.max(.55, Math.hypot(k.pos.x - lift.x, k.pos.z - lift.z) - dt * .8); swing += dt * 2.3 * (1 - e);
-    const h = GARDEN + (top - GARDEN) * t * t * (3 - 2 * t) - 2 * THREE.MathUtils.smoothstep(t, .86, 1), end = CORNER[LEAVES], x = lift.x + Math.cos(swing) * r, z = lift.z + Math.sin(swing) * r, was2 = k.pos.clone(); k.pos.set(x + (end.x + .35 - x) * e, Math.max(k.pos.y, Math.min(h, k.pos.y + 6 * dt)), z + (end.z - .35 - z) * e); if (t > .86) k.pos.y = Math.min(k.pos.y, h);
+    const h = GARDEN + (top - GARDEN) * t * t * (3 - 2 * t) - 2 * THREE.MathUtils.smoothstep(t, .86, 1), end = CORNER[LEAVES], x = lift.x + Math.cos(swing) * r, z = lift.z + Math.sin(swing) * r, was2 = k.pos.clone(); k.pos.set(x + (end.x * .96 - x) * e, Math.max(k.pos.y, Math.min(h, k.pos.y + 6 * dt)), z + (end.z * .96 - z) * e); if (t > .86) k.pos.y = Math.min(k.pos.y, h);
     k.vel.copy(k.pos).sub(was2).divideScalar(Math.max(dt, 1e-4)).setY(0); k.vy = (k.pos.y - y0) / Math.max(dt, 1e-4); k.grounded = false; k.speed = 0; k.up.copy(Y); if (k.vel.lengthSq() > .1) k.fwd.lerp(k.vel.clone().normalize(), 1 - Math.exp(-dt * 4)).setY(0).normalize();
     if (Math.floor(was * 9) !== Math.floor(t * 9)) gm.emit('chime', { note: Math.floor(t * 9), far: false, level: .35 }); if (t > .55) gm.wonder('leaves'); anchor += (mod(LEAVES - anchor + 2, 4) - 2) * Math.min(1, dt * 6);
     if (t >= 1) { rising = 0; k.grounded = true; k.vy = 0; enterLanding(LEAVES, k.pos.clone().sub(end)); }
@@ -312,6 +316,7 @@ export function stairWorld(game: Game): World {
       if (rising) { ride(gm, dt); return; }
       if (place.on === 'ground') {
         hop = 0; k.step(collider, wish, run, jump, dt);
+        if (k.grounded && Math.abs(k.pos.y - 1.35) < .12) for (const [c, q] of rims) { const d = Math.hypot(k.pos.x - c.x, k.pos.z - c.z); if (Math.abs(d - q) < .45) { k.pos.x += (c.x - k.pos.x) / d * dt * 4; k.pos.z += (c.z - k.pos.z) / d * dt * 4; } }   // nobody stays standing on a railing: they slide off it, inwards
         if (k.pos.y > -3) for (let e = 0; e < 4; e++) {
           const n = CORNER[e].clone().normalize(), sd = side(e), rel = k.pos.clone().sub(bridgeA[e]), l = k.pos.clone().sub(CORNER[e]);
           if (rel.dot(n) < .2 && rel.dot(n) > -1.2 && Math.abs(rel.dot(sd)) < .95 && wish.dot(n) < 0) { anchor = e; place = { on: 'bridge', e, t: .985, v: rel.dot(sd) }; break; }
@@ -319,7 +324,7 @@ export function stairWorld(game: Game): World {
         }
         if (place.on !== 'ground') return;
         if (k.pos.y < -2 && Math.hypot(k.pos.x - lift.x, k.pos.z - lift.z) < LIFT - .15) { rising = 1e-6; gm.emit('flutter', { count: 3 }); return; }
-        const e = helices.findIndex((h) => h.catches(k.pos, wish)); if (e >= 0) place = { on: 'helix', e }; else if (light.enters(k.pos, wish)) place = { on: 'tower' };
+        const i = helices.findIndex((h) => h.catches(k.pos, wish)); if (i >= 0) place = { on: 'helix', e: WINDS[i] }; else if (light.enters(k.pos, wish)) place = { on: 'tower' };
         const t = Math.abs(k.pos.y) < .5 ? tc.findIndex((c) => Math.hypot(k.pos.x - c.x, k.pos.z - c.z) < pad + .2) : -1; if (t >= 0 && walked[walked.length - 1] !== t) { for (const w of walked) if (w !== t) byLevel.add(pair(w, t)); walked.push(t); joined(gm); }
         if (Math.abs(k.pos.y) < .5) for (const p of byStair) for (const [a, b] of [[p >> 2, p & 3], [p & 3, p >> 2]]) if (!byLevel.has(p) && walked.includes(a)) { const L = tc[a].distanceTo(tc[b]), part = 1 - (Math.hypot(k.pos.x - tc[b].x, k.pos.z - tc[b].z) - pad) / (L - 2 * pad); if (part > .06) gm.measure('level', .4 + .6 * Math.min(1, part)); }   // back on the level to where the stair was entered
         return;
@@ -327,8 +332,8 @@ export function stairWorld(game: Game): World {
       if (wish.lengthSq() > .01) k.fwd.lerp(wish, 1 - Math.exp(-dt * 12)).setY(0).normalize();
       leap(gm, jump, dt);
       if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
-      if (place.on === 'helix') { const h = helices[place.e], out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
-      const lim = W / 2 - .42;
+      if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
+      const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
       if (place.on === 'flight') {
         const f = Math.floor(place.s), e = mod(f, 4); place.s += k.vel.dot(DIR[e]) * dt / SIDE * ring.pace(e); place.v = clamp(place.v + k.vel.dot(OUT[e]) * dt, lim); const u = (place.s - f) * SIDE;
         if (u < W / 2) place = { on: 'landing', base: f, q: DIR[e].clone().multiplyScalar(u).addScaledVector(OUT[e], place.v) };
@@ -336,8 +341,8 @@ export function stairWorld(game: Game): World {
       } else if (place.on === 'landing') {
         const e = mod(place.base, 4), pe = mod(e + 3, 4), q = place.q.addScaledVector(k.vel, dt), n = CORNER[e].clone().normalize(), sd = side(e), an = q.dot(DIR[e]), ap = -q.dot(DIR[pe]);
         if (q.dot(n) > W * .5 - .1 && Math.abs(q.dot(sd)) < .85) place = { on: 'bridge', e, t: .015, v: q.dot(sd) };
-        else if (e !== LEAVES && q.dot(n) < -W * .5 && Math.abs(q.dot(sd)) < .6 && wish.dot(n) < -.82) {   // only who means it: cutting the corner on the way up is not going down to the garden
-            place = { on: 'helix', e }; anchor = e; ring.solve(anchor, eye); k.pos.copy(CORNER[e]).add(q).setY(0); helices[e].board(k.pos, 0); return; }
+        else if (e !== LEAVES && q.dot(n) < -W * .5 && Math.abs(q.dot(sd)) < .6 && wish.dot(n) < -.82 && (knock += dt) > .3) {   // only who means it: cutting the corner on the way up is not going down to the garden
+            knock = 0; place = { on: 'helix', e }; anchor = e; ring.solve(anchor, eye); k.pos.copy(CORNER[e]).add(q).setY(0); helixAt(e).board(k.pos, 0); return; }
         else if (an > W / 2 && Math.abs(q.dot(OUT[e])) < lim + .25) place = { on: 'flight', s: place.base + (an + 1e-3) / SIDE, v: clamp(q.dot(OUT[e]), lim) };
         else if (ap > W / 2 && Math.abs(q.dot(OUT[pe])) < lim + .25) place = { on: 'flight', s: place.base - (ap + 1e-3) / SIDE, v: clamp(q.dot(OUT[pe]), lim) };
         else { const m = W / 2 - .3, open = (d: number, o: number) => Math.abs(q.dot(OUT[d])) < lim + .1 ? W / 2 + .1 : o; // rails close every side that no flight leaves from
@@ -376,7 +381,9 @@ export function stairWorld(game: Game): World {
       for (let i = 0; i < 4; i++) { tesserae[i].p.copy(ringP(nearestDrawn(i + .5), 0)); }
       (world as any).debug = { light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
-    camera(gm, dt) { const c = gm.orbit; if (place.on === 'helix') helices[place.e].view(c, dt); else light.view(gm, dt); if (c.overview > .2) { const min = .72 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
+    camera(gm, dt) { const c = gm.orbit;
+      if (gm.walker.pos.y < -3 && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house
+      if (place.on === 'helix') helixAt(place.e).view(c, dt); else light.view(gm, dt); if (c.overview > .2) { const min = .72 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
   };
   const nearestDrawn = (s: number) => { const lo = ring.seam - 4; return lo + mod(s - lo, 4); };
   lay();
