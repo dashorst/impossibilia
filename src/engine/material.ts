@@ -73,7 +73,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     uTint: { value: new THREE.Color(o.color ?? 0xffffff) },
   };
   const sky = ws.sky ?? SKY_DEFAULT;
-  const warp = (ws.common ?? '') + (ws.warp ?? 'vec3 warp(vec3 p){ return p; }');
+  const warp = `${ws.common ?? ''}\n${ws.warp ?? 'vec3 warp(vec3 p){ return p; }'}\n`;
   const vertexBody = /* glsl */ `
     vec3 p = position; vec3 nrm = normal;
     vMat = aMat; vSeed = 0.;

@@ -315,7 +315,7 @@ export function cityWorld(game: Game): World {
   // ---- places to find --------------------------------------------------------------------------------
   const pt = (r: number, k: number, x: number, y: number, z: number, u: 'floor' | 'front' | 'back' = 'floor') => ({ p: V(x, y, z).applyMatrix4(F[r][k]), up: (u === 'floor' ? V(0, 1, 0) : u === 'front' ? V(0, 0, 1) : V(0, 0, -1)).transformDirection(F[r][k]) });
   const tesserae = [pt(0, 0, 2, 0, 2.6), pt(0, 1, -6, 0, 1), pt(0, 2, 10, 0, 1.4), pt(0, 3, 4, 0, 1), pt(1, 0, -8, 0, 1.3), pt(1, 1, 5, 0, 2), pt(1, 2, 12, 0, 1.3), pt(1, 3, -3, 0, 1), pt(2, 0, 9, 0, 1.3), pt(2, 1, -7, 0, 1), pt(2, 2, -12, 0, 1.3), pt(2, 3, 2, 0, 1)];
-  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, start: 6.6, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52 };
+  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, start: 6.6, from: 13, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52 };
   let echo: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null;
   // what the walker has been through
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, atLamp = false, atPool = false;

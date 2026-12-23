@@ -73,13 +73,13 @@ export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: 
   };
 }
 
-export interface EndlessUniforms { uGlow: THREE.IUniform; uToward: THREE.IUniform; uSource: THREE.IUniform; uCell: { value: THREE.Vector4 }; uAir: { value: THREE.Vector4 }; uClip: { value: THREE.Vector4 }; uFeet: { value: THREE.Vector3 }; uUp: { value: THREE.Vector3 } }
+export interface EndlessUniforms { uGlow: THREE.IUniform; uToward: THREE.IUniform; uSource: THREE.IUniform; uCell: { value: THREE.Vector4 }; uAir: { value: THREE.Vector4 }; uClip: { value: THREE.Vector4 }; uWalkAt: { value: THREE.Vector3 }; uUp: { value: THREE.Vector3 } }
 /** uCell: 1/L, L, normal offset, gain. uAir: haze strength, reach, -, -. uClip: centre and half size of what is drawn, 0 for all. */
-export const endlessUniforms = (L: number, o: { offset?: number; gain?: number; haze?: number; reach?: number } = {}): EndlessUniforms => ({ uGlow: { value: null }, uToward: { value: null }, uSource: { value: null }, uCell: { value: new THREE.Vector4(1 / L, L, o.offset ?? .4, o.gain ?? 1) }, uAir: { value: new THREE.Vector4(o.haze ?? .02, o.reach ?? 60, 0, 0) }, uClip: { value: new THREE.Vector4() }, uFeet: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) } });
+export const endlessUniforms = (L: number, o: { offset?: number; gain?: number; haze?: number; reach?: number } = {}): EndlessUniforms => ({ uGlow: { value: null }, uToward: { value: null }, uSource: { value: null }, uCell: { value: new THREE.Vector4(1 / L, L, o.offset ?? .4, o.gain ?? 1) }, uAir: { value: new THREE.Vector4(o.haze ?? .02, o.reach ?? 60, 0, 0) }, uClip: { value: new THREE.Vector4() }, uWalkAt: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) } });
 
 /** Goes in front of the sky source of the world, so that every material and pass can use it. */
 export const ENDLESS = /* glsl */ `
-uniform highp sampler3D uGlow, uToward, uSource; uniform vec4 uCell, uAir, uClip; uniform vec3 uFeet, uUp;
+uniform highp sampler3D uGlow, uToward, uSource; uniform vec4 uCell, uAir, uClip; uniform vec3 uWalkAt, uUp;
 float gCut = 0.;
 vec3 home(vec3 v){ return v - uCell.y * floor(v * uCell.x + .5); }
 /** Blurred reflection: walk through the glowing air until matter closes the way. */
@@ -91,7 +91,7 @@ vec3 airGlow(vec3 e, vec3 v, float dist, float j){ float D = min(dist, uAir.y); 
 `;
 export const ENDLESS_LIGHT = /* glsl */ `
 { vec3 gp = (vW + N * uCell.z) * uCell.x; vec3 gf = texture(uGlow, gp).rgb * uCell.w, gd = texture(uToward, gp).xyz; float gl = length(gd) + 1e-4;
-  float blob = 1. - .62 * exp(-pow(length(home(vW - uFeet)) / .42, 2.)); light *= blob; gf *= blob;
+  float blob = 1. - .62 * exp(-pow(length(home(vW - uWalkAt)) / .42, 2.)); light *= blob; gf *= blob;
   light += gf * max(.36 + .95 * dot(N, gd), .06) * s.ao;
   light += gf * s.trans * max(0., -dot(N, gd)) * .8;
   vec3 gH = normalize(V + gd / gl); spec += gf * gl * F0 * min(ggx(sat(dot(N, gH)), max(s.rough, .16)), 9.) * sat(dot(N, gd / gl)) * .5;
@@ -130,7 +130,7 @@ export class Torus {
 export function section(g: Game, u: EndlessUniforms, o: { from: number; size: number; depth: number }) {
   const { orbit, walker } = g, D = orbit.dist, ov = orbit.overview, cam = orbit.cam, k = THREE.MathUtils.smoothstep(D, o.from, o.from + 7);
   if (k > 0) { cam.near = Math.max(cam.near, (D - THREE.MathUtils.lerp(8, o.depth, Math.max(ov, THREE.MathUtils.smoothstep(D, o.from + 7, 60)))) * k); cam.updateProjectionMatrix(); }
-  u.uClip.value.set(orbit.target.x, orbit.target.y, orbit.target.z, ov > .02 ? o.size + (1 - ov) ** 2 * 190 : 0); u.uFeet.value.copy(walker.pos); u.uUp.value.copy(walker.up); return k;
+  u.uClip.value.set(orbit.target.x, orbit.target.y, orbit.target.z, ov > .02 ? o.size + (1 - ov) ** 2 * 190 : 0); u.uWalkAt.value.copy(walker.pos); u.uUp.value.copy(walker.up); return k;
 }
 
 /** Thin sheet of water over a floor: sharp reflections of what is on screen, soft ones of what is not. Additive, clear stage. */
