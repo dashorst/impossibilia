@@ -32,6 +32,8 @@ export class Avatar {
   visible = true;
   /** Which way the lamp should drift to show something, or null while it just keeps the walker company. */
   lure: THREE.Vector3 | null = null;
+  /** A point in the world the head turns to, as far as a neck goes, or null to look about. */
+  gaze: THREE.Vector3 | null = null; private look = V();
   private uPay = { value: 0 }; /** How much of the tape is out, 0 to 1. */ set pay(v: number) { this.uPay.value = v; }
   private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
@@ -113,8 +115,10 @@ export class Avatar {
     const M = this.frame.makeBasis(rb, ub, fb).scale(V(s, s, s)).setPosition(this.hip);
     const put = (o: THREE.Object3D, m: THREE.Matrix4) => { m.decompose(o.position, o.quaternion, o.scale); };
     put(this.body, M);
-    const idle = Math.sin(time * 1.3) * .008; const look = Math.sin(time * .37) * .25 * (1 - mv);
-    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1)))); this.tip.copy(this.hat).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
+    const idle = Math.sin(time * 1.3) * .008; const at = V(0, Math.sin(time * .37) * .25 * (1 - mv), 0);
+    if (this.gaze) { const d = this.gaze.clone().sub(this.head.position), x = d.dot(rb), z = d.dot(fb), clamp = THREE.MathUtils.clamp; at.set(clamp(-Math.atan2(d.dot(ub), Math.hypot(x, z)), -.7, .5), clamp(Math.atan2(x, z), -1.15, 1.15), 0); }
+    this.look.lerp(at, first ? 1 : 1 - Math.exp(-dt * 6));
+    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.x - this.lean * .8, this.look.y, 0, 'YXZ')), V(1, 1, 1)))); this.tip.copy(this.hat).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
 
     // feet: planted in the world, stepping when the body has moved on
     const stride = (.34 + run * .34) * s;
