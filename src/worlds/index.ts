@@ -9,6 +9,7 @@ import { discWorld } from './w07-disc';
 import { paperWorld } from './w08-paper';
 import { gyroidWorld } from './w09-gyroid';
 import { towerWorld } from './w10-tower';
+import { codaWorld } from './w11-coda';
 
-/** Order is the keyboard order: 1 to 9, then 0. */
-export const worlds: WorldFactory[] = [stairWorld, canalWorld, houseWorld, cityWorld, meadowWorld, townWorld, discWorld, paperWorld, gyroidWorld, towerWorld];
+/** Order is the keyboard order: 1 to 9, then 0. The last one is no plate and has no key: it is where ten plates lead. */
+export const worlds: WorldFactory[] = [stairWorld, canalWorld, houseWorld, cityWorld, meadowWorld, townWorld, discWorld, paperWorld, gyroidWorld, towerWorld, codaWorld];

@@ -8,7 +8,7 @@ if (!document.createElement('canvas').getContext('webgl2')) { document.body.text
 const game = new Game(canvas, worlds, { fresh: q.has('fresh') });
 const ui = new Ui(game, worlds), audio = new Audio(game);
 Object.assign(window, { game, ui, audio });
-const first = q.has('w') ? (Number(q.get('w')) + 9) % 10 : game.save.last;
+const first = q.has('w') ? (Number(q.get('w')) || 10) - 1 : game.save.last;
 game.load(worlds[first] ? first : 0);
 const KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 if (!q.has('manual')) {
