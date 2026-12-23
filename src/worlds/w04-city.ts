@@ -232,7 +232,7 @@ export function cityWorld(game: Game): World {
       { const a = fold(lampAt, w.pos, L, off).distanceTo(w.pos); if (a < 2.2) atLamp = true; if (fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.7) atPool = true; if (atLamp && atPool) g.wonder('lamp'); }
       (world as any).debug = { pieces, way, parts: parts.map((p) => [p.mass.triangles, p.mid.triangles, p.fine.triangles]), cells, lights: town.lights.length, trams, torus, towers, F, lampAt, poolAt, pool, board: boardAt.clone().applyMatrix4(F[0][0]), seen, turned, ride, off: far.clone().sub(start) };
     },
-    draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 && Math.abs(nudge) < .15 ? 1 : 0; gl.render(scene, c); },
+    draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {
       const o = g.orbit; if (o.overview > .1) { const min = .5 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6) o.dir.applyAxisAngle(o.up, dt * .1 * o.overview); }
       if (o.dist < 14) { // a camera that brushes along a front moves away from it
