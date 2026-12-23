@@ -21,3 +21,8 @@ export const wait = (seconds: number, until: (g: Game) => boolean = () => false)
 /** Step back into the air until the whole world is in the picture and wait there for a wonder; `down` tilts the view. */
 export const survey = (id: string, down = false, turn = 0): Leg => { let t = 0; return (g, dt) => (t += dt) > 25 || g.got(id) ? null : { zoom: dt * 1.2, pitch: down ? dt * .4 : 0, yaw: g.orbit.overview > .9 ? dt * turn : 0 }; };
 export const comeBack: Leg = (g, dt) => g.orbit.overview < .02 ? null : { zoom: -dt * 1.6 };
+/** The same leg, with the camera turned to where the walker goes, as a player would hold it. */
+export const watching = (leg: Leg): Leg => { const f = new THREE.Vector3(); return (g, dt) => {
+  const p = typeof leg === 'function' ? leg(g, dt) : null; if (!p?.wish || p.yaw || p.wish.lengthSq() < .1) return p; const o = g.orbit; f.copy(p.wish).addScaledVector(o.up, -p.wish.dot(o.up)); if (f.lengthSq() < .1) return p;
+  const a = Math.atan2(o.dir.clone().cross(f).dot(o.up), f.dot(o.dir)), k = 1 - Math.exp(-dt * 2.2); return { ...p, yaw: a * k, pitch: p.pitch || (o.spec.pitch - o.pitch) * k };
+}; };
