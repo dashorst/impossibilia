@@ -9,7 +9,7 @@ import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import type { Lamp, Leg, World } from '../engine/world';
 
 /*
  * The Stair That Never Arrives.
@@ -201,8 +201,25 @@ export function stairWorld(game: Game): World {
     for (const m of [treads, rails, bays, posts, planks, ropes]) m.instanceMatrix.needsUpdate = true;
   };
 
+  // ---- a walk past everything, for tools/play.mjs -------------------------------------------------
+  const onRing = () => place.on === 'flight' ? place.s : place.on === 'landing' ? place.base : null;
+  /** Up (1) or down (-1) the stair, keeping to the middle of it. */
+  const along = (dir: 1 | -1) => { if (place.on === 'flight') { const e = mod(Math.floor(place.s), 4); return DIR[e].clone().multiplyScalar(dir).addScaledVector(OUT[e], -place.v * .4).normalize(); } const b = place.on === 'landing' ? place : { base: 0, q: new THREE.Vector3() }, e = mod(b.base - (dir < 0 ? 1 : 0), 4); return DIR[e].clone().multiplyScalar(dir).addScaledVector(OUT[e], -b.q.dot(OUT[e]) * 1.5).normalize(); };
+  const flights = (dir: 1 | -1, n: number): Leg => { let from: number | null = null; return () => { const s = onRing(); if (s === null) return null; from ??= s; return Math.abs(s - from) >= n ? null : { wish: along(dir) }; }; };
+  const toCorner = (e: number, dir: 1 | -1): Leg => () => { if (place.on === 'landing' && mod(place.base, 4) === e) return place.q.length() < .3 ? null : { wish: place.q.clone().negate().normalize() }; return { wish: along(dir) }; };
+  const cross = (e: number, out: 1 | -1, done: Place['on']): Leg => () => { if (place.on === done) return null; const n = CORNER[e].clone().normalize(), sd = side(e), v = place.on === 'bridge' ? place.v : place.on === 'landing' ? place.q.dot(sd) : 0; return { wish: n.multiplyScalar(out).addScaledVector(sd, -v).normalize() }; };
+  const spiralDown = (e: number): Leg => (gm) => { const c = spC[e], p = gm.walker.pos; if (p.y < GARDEN + .1) return null; const a = Math.atan2(p.z - c.z, p.x - c.x) - (p.y > -.2 ? .25 : .6); return { wish: new THREE.Vector3(c.x + Math.cos(a) * 1.02 - p.x, 0, c.z + Math.sin(a) * 1.02 - p.z).normalize() }; };
+  const withBall: Leg = (gm) => { if (gm.got('ball')) return null; const s = onRing(); if (s === null) return null; const d = mod(ballS - s + 2, 4) - 2; return Math.abs(d) * SIDE < 1.6 ? {} : { wish: along(d > 0 ? 1 : -1) }; };
+  const turnIt: Leg = (gm, dt) => gm.got('turn') ? null : gm.orbit.overview < .95 || gm.orbit.pitch < .75 ? { zoom: dt * 1.2, pitch: dt * .4 } : { yaw: dt * .8 };
+  const garden = (x: number, z: number) => new THREE.Vector3(x, GARDEN, z), bridge = (e: number) => bridgeA[e].clone().addScaledVector(CORNER[e].clone().normalize(), .5);
+  const route: Leg[] = [
+    tesserae[4].p, bridge(0), cross(0, -1, 'landing'), flights(1, 4.3), flights(-1, 4.3), withBall, toCorner(1, -1), cross(1, 1, 'ground'), tesserae[5].p, tesserae[10].p, tesserae[6].p,
+    bridge(2), cross(2, -1, 'landing'), toCorner(3, 1), cross(3, 1, 'ground'), tesserae[7].p, ...[[2.35, -1], [2.35, -1.7], [4.9, -1.7]].map(([r, a]) => tc[3].clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r))), tesserae[11].p, tc[0], bridge(0), cross(0, -1, 'landing'), toCorner(0, 1), cross(0, -1, 'ground'), spiralDown(0),
+    garden(-3.6, -3.6), tesserae[9].p, garden(3.6, -3.6), tesserae[8].p, garden(3.6, 3.6), garden(0, 4.4), garden(lift.x + .4, lift.z), () => place.on === 'landing' ? null : { jump: true }, turnIt,
+  ];
+
   const world: World = {
-    key: 'stair', name: 'The Stair That Never Arrives', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps,
+    key: 'stair', name: 'The Stair That Never Arrives', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: [-.62, .4, .42], sunColor: '#ffbe7a', sunPower: 2.7, skyAmb: '#7f9be0', midAmb: '#b08aa0', lowAmb: '#a8654c', ambPower: .46, zenith: '#1f5aa6', horizon: '#ffb67a', nadir: '#e9a98c', skyPower: 1.05, cloud: [.52, .22, 1, 1.05], cloudTint: '#ffd9bd', fogColor: '#f3bd9a', fog: [.0032, .012, -10, .16], mist: [.14, -36, .16, .0062], mistColor: '#ffe6d6', shafts: .55, exposure: .86, contrast: 1.06, saturation: 1.1, shadowTint: '#dfe0fb', highTint: '#fff4e4', bloom: .3, hatch: .62, outline: .5, vignette: .42, aoTint: '#3a1f33', aoRadius: 1.8 },
     cam: { ...CAM, start: 7.5, max: 105, focus: new THREE.Vector3(0, -2, 0), focusFrom: 14, focusTo: 52, minPitch: -.35 },
     spawn: { p: tc[0].clone(), fwd: tc[0].clone().negate().setY(0).normalize() },
