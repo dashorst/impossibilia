@@ -17,6 +17,8 @@ export class Orbit {
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
   arrive(from: number, seconds = 6.5) { this.intro = seconds; this.dist = from; this.pitch = Math.max(this.pitch, .62); }
+  /** How far the eye really is from the walker, walls included. */
+  get reach() { return this.dist * this.pull; }
   /** 0 beside the walker, 1 looking at the whole structure. */
   get overview() { const t = Math.min(1, Math.max(0, (this.dist - this.spec.focusFrom) / (this.spec.focusTo - this.spec.focusFrom))); return t * t * (3 - 2 * t); }
   update(w: Walker, inp: Input, col: Collider | null, dt: number) {
@@ -36,10 +38,16 @@ export class Orbit {
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     const v = this.dir.clone().multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, -Math.sin(this.pitch)), D = this.dist * w.scale;
     let pull = 1;
-    if (col && this.dist < 14) { const h = col.cast(this.target, v.clone().negate(), D + .3); if (h) pull = Math.max(.12, (h.dist - .3) / D); }
+    if (col && this.dist < 14) { const h = col.cast(this.target, v.clone().negate(), D + .3); if (h && !this.slight(w, col, v, D, h.dist)) pull = Math.max(.12, (h.dist - .3) / D); }
     this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 16 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? 4 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+  }
+  /** A railing or a post between eye and walker is seen past or cut open by the material; only walls and ceilings push the camera in. */
+  private slight(w: Walker, col: Collider, v: THREE.Vector3, D: number, near: number) {
+    const far = col.cast(this.target.clone().addScaledVector(v, -D), v, D); if (!far || D - near - far.dist > .7 * w.scale) return false;
+    const back = v.clone().negate(), side = back.clone().cross(this.up).normalize(), free = (o: THREE.Vector3, m: number) => !col.cast(this.target.clone().addScaledVector(o, m * w.scale), back, D);
+    return free(this.up, .9) || (free(side, .7) && free(side, -.7));
   }
   transform(M: THREE.Matrix4) { this.dir.transformDirection(M); this.up.transformDirection(M); this.target.applyMatrix4(M); this.cam.applyMatrix4(M); this.cam.scale.set(1, 1, 1); this.cam.updateMatrixWorld(); }
 }

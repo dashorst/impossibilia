@@ -16,7 +16,7 @@ found, a ring of pure black-on-paper engraving runs outward from the walker and 
 | --- | --- | --- | --- | --- |
 | 1 | The Stair That Never Arrives | Penrose stair, re-closed for every camera angle | late gold over a sea of cloud | garden court, wind, distant bells |
 | 2 | The Perpetual Canal | closed water loop that runs downhill all the way round | jade morning | falling water, reeds, frogs |
-| 3 | The House With Three Floors | three perpendicular gravities in one hall | lamplight, night | paper, clocks, wooden creaks |
+| 3 | The House With Three Floors | three perpendicular gravities in one hall, and three more on its outside | lamplight, night | paper, clocks, wooden creaks |
 | 4 | The City Without Down | 3-torus: every street returns, falling returns | neon dusk rain | city, trams, rain |
 | 5 | The One-Sided Meadow | Moebius band, day and night on one single side | noon and midnight at once | larks, crickets, wind in grass |
 | 6 | The Town Inside Itself | discrete scale symmetry, infinite zoom | white noon by the sea | gulls, surf, wind chimes |

@@ -183,3 +183,9 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 export const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number, ry = r): [number, number][] =>
   Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * ry]; });
+
+/** Cut a big mesh into pieces of about `size` metres that share their vertices, so that what lies outside the picture is not drawn. */
+export function pieces(g: THREE.BufferGeometry, size: number): THREE.BufferGeometry[] {
+  const p = g.attributes.position.array, ix = g.index!.array, cells = new Map<string, number[]>(); for (let i = 0; i < ix.length; i += 3) { const k = [0, 2].map((a) => Math.round((p[ix[i] * 3 + a] + p[ix[i + 1] * 3 + a] + p[ix[i + 2] * 3 + a]) / 3 / size)).join(); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(ix[i], ix[i + 1], ix[i + 2]); }
+  return [...cells.values()].map((idx) => { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new V3(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); for (const i of idx) b.expandByPoint(v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); return q; });
+}

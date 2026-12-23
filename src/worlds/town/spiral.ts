@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Geo } from '../../engine/geo';
 import { LAYER } from '../../engine/pipeline';
 
@@ -47,19 +48,20 @@ export class Period {
 
 /** Instanced copies of every sector under the powers of G. The level of detail depends on distance measured in the copy's own metres. */
 export class Copies {
-  readonly meshes: THREE.InstancedMesh[] = []; private items: { c: THREE.Vector3; r: number; s: number; lods: THREE.InstancedMesh[][]; cast: THREE.Mesh[][][] }[]; private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private sp = new THREE.Sphere(); readonly powers: { n: number; m: THREE.Matrix4; s: number }[];
+  readonly meshes: THREE.InstancedMesh[] = []; private items: { line: THREE.Vector3[]; r: number; s: number; lods: THREE.InstancedMesh[][]; cast: THREE.Mesh[][] }[]; private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private sp = new THREE.Sphere(); readonly powers: { n: number; m: THREE.Matrix4; s: number }[];
   constructor(scene: THREE.Scene, p: Period, stone: THREE.Material, leaf: THREE.Material, lo: number, hi: number) {
     this.powers = Array.from({ length: hi - lo + 1 }, (_, i) => ({ n: lo + i, m: G(lo + i), s: RATIO ** (lo + i) }));
     const mk = (g: Geo, m: THREE.Material) => { const o = new THREE.InstancedMesh(g.build(), m, this.powers.length); o.userData.noShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); this.meshes.push(o); return o; };
-    this.items = p.stone.map((lods, s) => { const ms = lods.map((g, l) => [mk(g, stone), ...(p.leaf[s][l].empty ? [] : [mk(p.leaf[s][l], leaf)])]), b = ms[0][0].geometry.boundingSphere!; 
-      // shadows come from plain meshes of their own, one step coarser, which the renderer can leave out per cascade
-      const cast = this.powers.map((q) => [1, 2].map((l) => ms[l].map((src) => { const o = new THREE.Mesh(src.geometry, src.material); o.matrixAutoUpdate = false; o.matrix.copy(q.m); o.layers.set(LAYER.shadow); o.visible = false; scene.add(o); return o; })));
-      return { c: b.center.clone(), r: b.radius, s: sigma((s + .5) * STEP), lods: ms, cast }; });
+    this.items = p.stone.map((lods, s) => { const ms = lods.map((g, l) => [mk(g, stone), ...(p.leaf[s][l].empty ? [] : [mk(p.leaf[s][l], leaf)])]);
+      // shadows come from plain meshes of their own, one step coarser and with the leaves in the same mesh, which the renderer can leave out per cascade
+      const solid = [1, 2].map((l) => ms[l].length > 1 ? mergeGeometries(ms[l].map((m) => m.geometry)) : ms[l][0].geometry), cast = this.powers.map((q) => solid.map((geo) => { const o = new THREE.Mesh(geo, leaf); o.matrixAutoUpdate = false; o.matrix.copy(q.m); o.layers.set(LAYER.shadow); o.visible = false; scene.add(o); return o; }));
+      const k = sigma((s + .5) * STEP); return { line: Array.from({ length: 5 }, (_, i) => at((s + (i + .5) / 5) * STEP, 0, 3)), r: 19 * k, s: k, lods: ms, cast }; });
   }
-  cull(cam: THREE.PerspectiveCamera, near: [number, number], margin = 1.35, lens = 1) {
+  cull(cam: THREE.PerspectiveCamera, near: [number, number], lens = 1) {
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const m of this.meshes) m.count = 0;
     for (const it of this.items) for (const [i, p] of this.powers.entries()) {
-      this.sp.center.copy(it.c).applyMatrix4(p.m); this.sp.radius = it.r * p.s * margin; const d = Math.max(0, this.sp.center.distanceTo(cam.position) - it.r * p.s) / (it.s * p.s); it.cast[i].forEach((ms, l) => { for (const m of ms) m.visible = d < 180 && (d < near[0] ? 0 : 1) === l; }); if (d * lens > 5200 || !this.fr.intersectsSphere(this.sp)) continue;
+      let d = Infinity, seen = false; for (const c of it.line) { this.sp.center.copy(c).applyMatrix4(p.m); this.sp.radius = it.r * p.s; d = Math.min(d, this.sp.center.distanceTo(cam.position)); seen ||= this.fr.intersectsSphere(this.sp); }
+      d = Math.max(0, d / (it.s * p.s) - 14); it.cast[i].forEach((m, l) => { m.visible = d < 130 && (d < near[0] ? 0 : 1) === l; }); if (d * lens > 5200 || !seen) continue;
       const l = d * lens < near[0] ? 0 : d * lens < near[1] ? 1 : 2; for (const m of it.lods[l]) m.setMatrixAt(m.count++, p.m);
     }
     for (const m of this.meshes) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }

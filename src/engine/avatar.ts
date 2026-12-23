@@ -8,19 +8,33 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SEG = 18, ROW = 9;                       // cloak grid
 const TAIL = 14;                               // sash links
 
+export const PLATES = 10;
+const TINT = new THREE.Color(), BANDS = { uBands: { value: Array.from({ length: PLATES }, () => new THREE.Vector4()) }, uBandN: { value: 0 } };
+/** Lined in red. Outside, one stitched band for every finished world, from the hem up. vMat.z runs down the cloth, vMat.w round it. */
+const EMBROIDERY = /* glsl */ `if (!gl_FrontFacing) s.albedo = vec3(.52, .1, .055); else {
+  float q = (.945 - vMat.z) / .058; int i = int(floor(q));
+  if (q >= 0. && i < ${PLATES} && float(i) + 1. - vMat.w < uBandN) {
+    float f = fract(q) - .5, a = vMat.w * 11., x = fract(a) - .5, w = fwidth(q) * .8, m; int k = i % 5;
+    if (k == 0) m = .42 - abs(x) * .7 - abs(f); else if (k == 1) m = .13 - abs(abs(f) * 1.2 - .5 + abs(x) * 1.1); else if (k == 2) m = .3 - length(vec2(x * .9, f)); else if (k == 3) m = min(.3 - abs(f), .3 - abs(fract(a * 2.) - .5)); else m = .16 - abs(f - .3 * sin(a * 6.2832));
+    float line = smoothstep(w, 0., abs(abs(f) - .46) - .03), on = max(smoothstep(-w, w, m), line * .8); vec3 thread = mix(uBands[i].rgb, vec3(.62, .43, .16), line);
+    s.albedo = mix(s.albedo, thread * (.75 + .35 * sin(vMat.w * 520.) * smoothstep(.5, .05, w)), on * .95); s.emissive += thread * on * .05; }
+}`;
+
 /** The Surveyor: a small cloaked figure with a folded-paper hood and a lamp that floats beside them. */
 export class Avatar {
   readonly root = new THREE.Group();
   readonly lampPos = V();
   visible = true;
-  private body: THREE.Mesh; private head = new THREE.Group(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
+  /** Which way the lamp should drift to show something, or null while it just keeps the walker company. */
+  lure: THREE.Vector3 | null = null;
+  private body: THREE.Mesh; private head = new THREE.Group(); /** The tip of the hood, in the world. */ readonly tip = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
   private sash: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
   private foot = [0, 1].map((i) => ({ at: V(), from: V(), to: V(), t: 1, side: i ? 1 : -1 }));
   private up = V(0, 1, 0); private fwd = V(0, 0, 1); private hip = V(); private phase = 0; private lean = 0; private lampV = V(); private blink = 0; private first = true;
 
   constructor(ws: WorldShader) {
-    const cloth = inkMaterial(ws, { side: THREE.DoubleSide, grain: .25, hatch: 1, solid: true, translucency: .12, surface: `if (!gl_FrontFacing) s.albedo = vec3(.52, .1, .055); else { float b = smoothstep(.02, .035, abs(vP.y)); }` });
+    const cloth = inkMaterial(ws, { side: THREE.DoubleSide, grain: .25, hatch: 1, solid: true, translucency: .12, uniforms: BANDS, common: `uniform vec4 uBands[${PLATES}]; uniform float uBandN;`, surface: EMBROIDERY });
     const skin = inkMaterial(ws, { grain: .2, solid: true });
     const mk = (g: Geo, m = skin) => { const o = new THREE.Mesh(g.build(), m); o.frustumCulled = false; this.root.add(o); return o; };
     const t = new Geo(3); t.paint({ color: '#2b3350', rough: .9, vary: .02, collide: false });
@@ -45,7 +59,7 @@ export class Avatar {
     for (let r = 0; r < ROW; r++) for (let s = 0; s < SEG; s++) {
       const i = r * SEG + s, a = s / SEG * Math.PI * 2 + Math.PI / 2, tt = r / (ROW - 1), rad = .1 + .06 * Math.sqrt(tt) + tt * .24, open = 1 - .12 * Math.max(0, Math.cos(a - Math.PI / 2)) * tt;
       this.rest.set([Math.cos(a) * rad * open, 1.16 - tt * .92 + (r === 0 ? 0 : .02 * Math.cos(a * 3)), Math.sin(a) * rad * .92 * open], i * 3);
-      const c = r === ROW - 1 ? hem : base; col.set([c.r, c.g, c.b], i * 3); mat.set([.85, 0, 0, 0], i * 4);
+      const c = r === ROW - 1 ? hem : base; col.set([c.r, c.g, c.b], i * 3); mat.set([.85, 0, tt, Math.abs(1 - 2 * s / SEG)], i * 4);
       if (r < ROW - 1) { const b = r * SEG + (s + 1) % SEG; idx.push(i, b, i + SEG, b, b + SEG, i + SEG); }
     }
     cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); cg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -58,6 +72,11 @@ export class Avatar {
     this.sash = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3 })); this.sash.frustumCulled = false; this.root.add(this.sash);
   }
 
+  /** The finished worlds, first one at the hem. A new band is stitched all the way round while `dt` runs. */
+  bands(colors: string[], dt = 0) {
+    colors.forEach((c, i) => { const v = BANDS.uBands.value[i], k = TINT.set(c); v.set(k.r, k.g, k.b, 1); });
+    const n = BANDS.uBandN; n.value = dt ? Math.min(colors.length, n.value + dt * .3) : colors.length;
+  }
   private frame = new THREE.Matrix4();
   /** Any symmetry applied to the walker must reach the simulated parts too, or cloth would snap across the world. */
   transform(M: THREE.Matrix4) {
@@ -83,7 +102,7 @@ export class Avatar {
     const put = (o: THREE.Object3D, m: THREE.Matrix4) => { m.decompose(o.position, o.quaternion, o.scale); };
     put(this.body, M);
     const idle = Math.sin(time * 1.3) * .008; const look = Math.sin(time * .37) * .25 * (1 - mv);
-    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1))));
+    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1)))); this.tip.set(0, .42, -.13).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
 
     // feet: planted in the world, stepping when the body has moved on
     const stride = (.34 + run * .34) * s;
@@ -109,7 +128,9 @@ export class Avatar {
     });
     this.cloth(M, w, time, dt, first, s); this.tail(M, w, time, dt, first, s);
 
-    const lt = this.hip.clone().addScaledVector(rb, .42 * s).addScaledVector(ub, (1.22 + Math.sin(time * 1.9) * .05) * s).addScaledVector(fb, .22 * s); if (first) { this.lampPos.copy(lt); this.lampV.set(0, 0, 0); }
+    const lt = this.hip.clone().addScaledVector(rb, .42 * s).addScaledVector(ub, (1.22 + Math.sin(time * 1.9) * .05) * s).addScaledVector(fb, .22 * s);
+    if (this.lure) { const beat = (time * .19) % 1, out = THREE.MathUtils.smoothstep(beat, 0, .3) * (1 - THREE.MathUtils.smoothstep(beat, .72, .95)); lt.lerp(this.hip.clone().addScaledVector(ub, 1.3 * s).addScaledVector(this.lure, 1.9 * s), out); }
+    if (first) { this.lampPos.copy(lt); this.lampV.set(0, 0, 0); }
     this.lampV.addScaledVector(lt.clone().sub(this.lampPos), dt * 46).multiplyScalar(Math.exp(-dt * 8.5)); this.lampPos.addScaledVector(this.lampV, dt); if (this.lampPos.distanceTo(lt) > 2 * s) this.lampPos.copy(lt);
     this.lamp.position.copy(this.lampPos); this.lamp.rotation.set(time * .7, time * 1.1, 0); this.lamp.scale.setScalar(s);
     this.root.visible = this.visible; void this.blink;

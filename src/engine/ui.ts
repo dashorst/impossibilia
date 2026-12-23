@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import type { WorldFactory } from './world';
+import { CLUES } from '../worlds/clues';
 
 export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'];
 const CSS = `
@@ -9,9 +10,10 @@ const CSS = `
 #ttl b{display:block;font-weight:400;font-size:clamp(34px,4.6vw,76px);letter-spacing:.01em}#ttl i{display:block;margin-top:14px;font-size:clamp(15px,1.25vw,20px)}
 #folio{inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:center;gap:3vh}
 #folio.on{opacity:1;pointer-events:auto}#folio .p{display:grid;grid-template-columns:repeat(5,min(17vw,250px));gap:min(1.6vw,24px)}
-#folio button{all:unset;cursor:pointer;border:1px solid #1f1a17;padding:14px;min-height:21vh;display:flex;flex-direction:column;justify-content:space-between;font-size:clamp(14px,1.15vw,19px);line-height:1.2}
-#folio button:hover,#folio button:focus-visible{background:#e2d5b8}#folio button.here{outline:2px solid #1f1a17;outline-offset:3px}#folio svg{width:100%;height:9vh}#folio small{font-size:14px;font-style:italic}
-#folio p{margin:0;text-align:center;font-style:italic;font-size:16px}`;
+#folio button{all:unset;cursor:pointer;border:1px solid #1f1a17;padding:12px 14px;height:23vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;font-size:clamp(14px,1.15vw,19px);line-height:1.2}
+#folio button:hover,#folio button:focus-visible{background:#e2d5b8}#folio button.here{outline:2px solid #1f1a17;outline-offset:3px}#folio .im{flex:1;margin:10px 0;background:#e6dbc2 center/cover;-webkit-mask:linear-gradient(#000 var(--f,100%),#0002 calc(var(--f,100%) + 9%));mask:linear-gradient(#000 var(--f,100%),#0002 calc(var(--f,100%) + 9%))}#folio small{font-size:14px;font-style:italic}
+#folio p{margin:0;text-align:center;font-style:italic;font-size:16px}#folio .end{font-size:clamp(19px,1.7vw,27px)}
+#folio ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em 3vw;font-size:clamp(15px,1.2vw,19px);line-height:1.3}#folio li.no{font-style:italic;color:#6d5c4a}`;
 
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
@@ -21,8 +23,8 @@ export class Ui {
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
     g.on('wonder', (e) => this.say(e.line));
-    g.on('complete', () => this.say('This plate is finished.'));
-    g.on('enter', (e) => this.title(NAMES[e.index], g.save.seconds < 20 ? 'W A S D to walk, drag to look, scroll to step back and see it whole' : ''));
+    g.on('complete', (e) => { if (e.count < NAMES.length) this.say(e.count === 1 ? 'This plate is finished. It is on your cloak now, and P prints it.' : 'This plate is finished.'); else { this.say('That was the last plate.'); setTimeout(() => this.toggle(true), 9000); } });
+    g.on('enter', (e) => this.title(NAMES[e.index], g.save.seconds < 20 ? 'W A S D to walk, drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''));
   }
   say(s: string) { this.queue.push(s); }
   private title(a: string, b: string) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.t = b ? 6.5 : 4; }
@@ -32,13 +34,19 @@ export class Ui {
     const p = document.createElement('div'); p.className = 'p'; const keys = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
     NAMES.forEach((n, i) => {
       const b = document.createElement('button'), f = this.g.save.found[keys[i]]?.length ?? 0, t = this.g.save.tiles[keys[i]]?.length ?? 0, s = document.createElement('span'), m = document.createElement('small'); s.textContent = n; m.textContent = this.worlds[i] ? `${f} of 6 found, ${t} of 12 tiles` : 'not drawn yet';
-      // six strokes per found wonder: the plate engraves itself as the place is understood
-      let d = ''; for (let k = 0; k < f * 6; k++) { const y = 4 + k * 2.5; d += `M4 ${y.toFixed(1)}q24 ${(Math.sin(k * .7 + i) * 7).toFixed(1)} 48 0t48 0`; }
-      b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 104 96" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#1f1a17" stroke-width=".9"/></svg>`); b.prepend(s); b.append(m); if (i === this.g.index) b.className = 'here';
+      // the print comes further out of the press with every wonder
+      const im = document.createElement('div'), pr = this.g.save.prints[keys[i]]; im.className = 'im'; if (pr && f) { im.style.backgroundImage = `url(${pr})`; im.style.setProperty('--f', `${Math.round(f / 6 * 100)}%`); }
+      b.append(im); b.prepend(s); b.append(m); if (i === this.g.index) b.className = 'here';
       b.onclick = () => { this.toggle(false); this.g.go(i); }; p.append(b);
     });
-    const q = document.createElement('p'); q.textContent = 'Tab closes the folio. The number keys go straight to a plate.'; this.folio.replaceChildren(p, q);
+    // the plate on the table: what was found here, and a word about what was not
+    const W = this.g.world, l = document.createElement('ul'); for (const x of W.wonders) { const e = document.createElement('li'), got = this.g.got(x.id); e.textContent = got ? x.line : CLUES[W.key]?.[x.id] ?? ''; if (!got) e.className = 'no'; l.append(e); }
+    const q = document.createElement('p'), n = this.g.save.plates.length, h = this.g.save.seconds / 3600; q.textContent = `Tab closes the folio. The number keys go straight to a plate.${this.g.finished(W.key) ? ' P shows this one as a print.' : ''}`;
+    const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${h < 1.95 ? `${Math.round(h * 60)} minutes` : `${h.toFixed(1)} hours`}. None of it can be built.`;
+    this.folio.replaceChildren(p, l, ...(n >= NAMES.length ? [end] : []), q);
   }
+  /** Only a finished plate can be printed. */
+  print() { if (this.g.finished(this.g.world.key)) this.g.print = !this.g.print; }
   update(dt: number) {
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';
     if (this.busy > 0) { this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; } else if (this.queue.length && this.t <= 0) { this.cap.textContent = this.queue.shift()!; this.cap.style.opacity = '1'; this.busy = 6.5; }
