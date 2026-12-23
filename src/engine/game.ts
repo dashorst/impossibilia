@@ -6,6 +6,7 @@ import { glowMaterial, inkMaterial } from './material';
 import { Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
+import { CLUES } from '../worlds/clues';
 import { Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
 import { Walker } from './walker';
@@ -31,7 +32,9 @@ export class Game {
 
   constructor(readonly canvas: HTMLCanvasElement, readonly factories: WorldFactory[], o: { fresh?: boolean } = {}) {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
-    this.save = o.fresh ? parseSave(null) : readSave(); this.prints = new Prints(!o.fresh);
+    this.save = o.fresh ? parseSave(null) : readSave();
+    for (const k in this.save.found) if (CLUES[k]) this.save.found[k] = this.save.found[k].filter((id) => id in CLUES[k]);   // an older save may name wonders that are no longer there
+    this.prints = new Prints(!o.fresh);
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
   resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }

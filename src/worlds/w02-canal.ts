@@ -199,7 +199,6 @@ export function canalWorld(game: Game): World {
   const wonders = [
     { id: 'down', line: 'The water falls all the way round, back to its start.' }, { id: 'sluice', line: 'Stopped here, the canal ran dry from above as well.' }, { id: 'moon', line: 'You are standing on the moon. Look, up there.' },
     { id: 'wake', line: 'The boat has caught up with its own wake.' }, { id: 'season', line: 'The pool is half a year ahead.' }, { id: 'well', line: 'Down the well is the way up to the spring.' }];
-  { const had = game.save.found.canal; if (had) game.save.found.canal = had.filter((id) => wonders.some((w) => w.id === id)); }   // an older save may name wonders that are no longer here
   const RT = [8, 55, 79, 103, 126].map((s) => ({ s, v: s % 2 ? 2.75 : -2.75 })), tesserae = [...RT.map((t) => ring.rest(t.s, t.v)), tower.c.clone().addScaledVector(way[0], 2.2).setY(Lookout.H), local(0, 2.6, -1), local(1, -4.2, -1.4), bellAt.clone().addScaledVector(way[1], 5), local(2, 3.6, .4), V3(Math.cos(stairA[2] + .5) * 2.9, TOP, Math.sin(stairA[2] + .5) * 2.9), moon.end.clone().addScaledVector(evening.dir, .9)].map((p) => ({ p }));
 
   // ---- a walk past everything, for tools/play.mjs ---------------------------------------------
