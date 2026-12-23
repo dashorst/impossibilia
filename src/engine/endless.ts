@@ -43,10 +43,10 @@ export interface Emitter { p: THREE.Vector3; c: THREE.Color; r: number; n?: THRE
 export interface Glow { fluence: THREE.Data3DTexture; toward: THREE.Data3DTexture; source: THREE.Data3DTexture }
 /**
  * Light of any number of lamps, baked once into a periodic volume: how much arrives, from where, and what shines.
- * `solid` answers whether a point is inside matter; light is stopped by matter on the same grid.
+ * `n` must be a power of two. `solid` answers whether a point is inside matter; light is stopped by matter on the same grid.
  */
 export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: number) => boolean, emitters: Emitter[], o: { bounce?: number; rounds?: number } = {}): Glow {
-  const N3 = n * n * n, h = L / n, S = new Uint8Array(N3), F = new Float32Array(N3 * 3), D = new Float32Array(N3 * 3), E = new Float32Array(N3 * 3), w = (i: number) => ((i % n) + n) % n, id = (x: number, y: number, z: number) => w(x) + (w(y) + w(z) * n) * n;
+  const N3 = n * n * n, h = L / n, S = new Uint8Array(N3), F = new Float32Array(N3 * 3), D = new Float32Array(N3 * 3), E = new Float32Array(N3 * 3), m = n - 1, id = (x: number, y: number, z: number) => (x & m) + ((y & m) + (z & m) * n) * n;
   for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) S[i] = solid((x + .5) * h, (y + .5) * h, (z + .5) * h) ? 1 : 0;
   for (const e of emitters) {
     const gx = e.p.x / h - .5, gy = e.p.y / h - .5, gz = e.p.z / h - .5, R = e.r / h, r2 = e.r * e.r;
@@ -54,7 +54,7 @@ export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: 
     for (let z = Math.ceil(gz - R); z <= gz + R; z++) for (let y = Math.ceil(gy - R); y <= gy + R; y++) for (let x = Math.ceil(gx - R); x <= gx + R; x++) {
       const dx = (x - gx) * h, dy = (y - gy) * h, dz = (z - gz) * h, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue; const i = id(x, y, z); if (S[i]) continue;
       const d = Math.sqrt(d2) + 1e-4; let k = 1 - d2 / r2; k = k * k / (d2 * .35 + .6); if (e.n) k *= Math.max(0, .25 + .75 * (dx * e.n.x + dy * e.n.y + dz * e.n.z) / d); if (k < 1e-4) continue;
-      const m = Math.ceil(d / h * 1.3); let open = true; for (let s = 1; s < m; s++) { const t = s / m; if (t * d < h * 1.1) continue; if (S[id(Math.round(gx + (x - gx) * t), Math.round(gy + (y - gy) * t), Math.round(gz + (z - gz) * t))]) { open = false; break; } } if (!open) continue;
+      const steps = Math.ceil(d / h * 1.3); let open = true; for (let s = 1; s < steps; s++) { const t = s / steps; if (t * d < h * 1.1) continue; if (S[id(Math.round(gx + (x - gx) * t), Math.round(gy + (y - gy) * t), Math.round(gz + (z - gz) * t))]) { open = false; break; } } if (!open) continue;
       const lum = (e.c.r + e.c.g + e.c.b) * k / 3; F[i * 3] += e.c.r * k; F[i * 3 + 1] += e.c.g * k; F[i * 3 + 2] += e.c.b * k; D[i * 3] -= dx / d * lum; D[i * 3 + 1] -= dy / d * lum; D[i * 3 + 2] -= dz / d * lum;
     }
   }
