@@ -8,7 +8,7 @@ export class Cells {
   }
   addTo(s: THREE.Object3D) { this.meshes.forEach((m) => s.add(m)); return this; }
   /** Casters just outside the view still throw shadows into it, hence the margin. `within` drops copies that a cut-away hides. */
-  cull(cam: THREE.PerspectiveCamera, margin = 1.25, within: THREE.Box3 | null = null) {
+  cull(cam: THREE.PerspectiveCamera, margin = 1.25, within: { intersectsSphere(s: THREE.Sphere): boolean } | null = null) {
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const eye = cam.position, vis: { m: THREE.Matrix4; d: number }[] = [];
     for (const m of this.transforms) { const s = m.getMaxScaleOnAxis(); this.sp.center.copy(this.center).applyMatrix4(m); this.sp.radius = this.radius * s * margin; if (this.fr.intersectsSphere(this.sp) && (!within || within.intersectsSphere(this.sp))) vis.push({ m, d: this.sp.center.distanceTo(eye) - this.sp.radius }); }
     vis.sort((a, b) => a.d - b.d); for (const mesh of this.meshes) { let n = 0; for (const v of vis) { if (v.d > mesh.userData.maxDist) break; if (v.d < mesh.userData.minDist) continue; mesh.setMatrixAt(n++, v.m); } mesh.count = n; mesh.instanceMatrix.needsUpdate = true; }

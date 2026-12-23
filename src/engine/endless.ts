@@ -159,3 +159,16 @@ export function wetMaterial(ws: WorldShader, pipe: Pipeline, o: { mask: string; 
   });
 }
 export const onClear = <T extends THREE.Object3D>(m: T): T => { m.layers.set(LAYER.clear); return m; };
+
+/**
+ * Cuts a cell's mesh into n x n x n blocks, by the middle of each triangle, so that every block can be culled on its own.
+ * With `over`, a block also takes the triangles that far past its border, so that no gap opens beside a block drawn in another detail.
+ */
+export function blocks(g: THREE.BufferGeometry, L: number, n: number, over = 0): THREE.BufferGeometry[] {
+  const P = g.getAttribute('position').array, I = g.index!.array, B = L / n, lists: { v: number; s: number }[][] = Array.from({ length: n ** 3 }, () => []), moves = over ? [-1, 0, 1] : [0];
+  const range = (x: number) => { const o: [number, number][] = []; for (const m of moves) for (let b = 0; b < n; b++) { const y = x + m * L + L / 2 - b * B; if (over ? y > -over && y < B + over : (y >= 0 || b === 0) && (y < B || b === n - 1)) o.push([b, m]); } return o; };
+  for (let i = 0; i < I.length; i += 3) { const [X, Y, Z] = [0, 1, 2].map((k) => range((P[I[i] * 3 + k] + P[I[i + 1] * 3 + k] + P[I[i + 2] * 3 + k]) / 3)); for (const [x, a] of X) for (const [y, b] of Y) for (const [z, c] of Z) for (let k = 0; k < 3; k++) lists[x + (y + z * n) * n].push({ v: I[i + k], s: a + 1 + (b + 1) * 3 + (c + 1) * 9 }); }
+  return lists.map((list) => { const seen = new Map<number, number>(), src: { v: number; s: number }[] = [], idx = list.map((e) => { const key = e.v * 27 + e.s; let j = seen.get(key); if (j === undefined) { seen.set(key, j = src.length); src.push(e); } return j; }), o = new THREE.BufferGeometry();
+    for (const name of Object.keys(g.attributes)) { const a = g.getAttribute(name) as THREE.BufferAttribute, w = a.itemSize, d = new Float32Array(src.length * w); src.forEach(({ v, s }, j) => { for (let k = 0; k < w; k++) d[j * w + k] = a.array[v * w + k] + (name === 'position' ? (Math.floor(s / 3 ** k) % 3 - 1) * L : 0); }); o.setAttribute(name, new THREE.BufferAttribute(d, w)); }
+    o.setIndex(idx); o.computeBoundingBox(); o.computeBoundingSphere(); return o; });
+}
