@@ -81,7 +81,7 @@ export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: 
 }
 
 export interface EndlessUniforms { uGlow: THREE.IUniform; uToward: THREE.IUniform; uSource: THREE.IUniform; uCell: { value: THREE.Vector4 }; uAir: { value: THREE.Vector4 }; uClip: { value: THREE.Vector4 }; uWalkAt: { value: THREE.Vector3 }; uUp: { value: THREE.Vector3 } }
-/** uCell: 1/L, L, normal offset, gain. uAir: haze strength, reach, -, -. uClip: centre and half size of what is drawn, 0 for all. */
+/** uCell: 1/L, L, normal offset, gain. uAir: haze strength, reach, distance between the pieces of a cut-away (0 for a single one), how far the others have come up. uClip: centre and half size of what is drawn, 0 for all. */
 export const endlessUniforms = (L: number, o: { offset?: number; gain?: number; haze?: number; reach?: number } = {}): EndlessUniforms => ({ uGlow: { value: null }, uToward: { value: null }, uSource: { value: null }, uCell: { value: new THREE.Vector4(1 / L, L, o.offset ?? .4, o.gain ?? 1) }, uAir: { value: new THREE.Vector4(o.haze ?? .02, o.reach ?? 60, 0, 0) }, uClip: { value: new THREE.Vector4() }, uWalkAt: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) } });
 
 /** Goes in front of the sky source of the world, so that every material and pass can use it. */
@@ -89,6 +89,10 @@ export const ENDLESS = /* glsl */ `
 uniform highp sampler3D uGlow, uToward, uSource; uniform vec4 uCell, uAir, uClip; uniform vec3 uWalkAt, uUp;
 float gCut = 0.;
 vec3 home(vec3 v){ return v - uCell.y * floor(v * uCell.x + .5); }
+/** From the middle of the piece that p belongs to. */
+vec3 pieceAt(vec3 p){ vec3 q = p - uClip.xyz; return uAir.z > 0. ? q - uAir.z * floor(q / uAir.z + .5) : q; }
+/** How much of another piece is there: 0 for those between the eye and the middle one, 1 for those well behind it. */
+float pieceShown(vec3 mid){ vec3 a = uClip.xyz - uEye; return uAir.w * smoothstep(1.12, 1.7, dot(mid - uEye, a) / dot(a, a)); }
 /** Blurred reflection: walk through the glowing air until matter closes the way. */
 vec3 glowTrace(vec3 p, vec3 d, float j){ vec3 c = vec3(0.); float T = 1., t = .5 + j * .4;
   for (int i = 0; i < 10; i++) { vec3 q = (p + d * t) * uCell.x; float o = texture(uGlow, q).a; c += T * texture(uSource, q).rgb * (.5 + t * .12); T *= 1. - smoothstep(.35, .8, o); if (T < .05) break; t *= 1.36; }
@@ -104,6 +108,8 @@ export const ENDLESS_LIGHT = /* glsl */ `
   vec3 gH = normalize(V + gd / gl); spec += gf * gl * F0 * min(ggx(sat(dot(N, gH)), max(s.rough, .16)), 9.) * sat(dot(N, gd / gl)) * .5;
   // the lamps of the other walkers
   if (uLampN > 0) { vec3 l = uLampPos[0].xyz - vW, c = home(l); if (dot(l - c, l - c) > 1.) { float d2 = dot(c, c), R = uLampPos[0].w; if (d2 < R * R) { float w = sat(1. - d2 / (R * R)); light += uLampCol[0] * w * w / (d2 * .35 + .6) * sat(dot(N, c / sqrt(d2)) * .8 + .2); } } } }`;
+/** The other pieces lie in the haze, deeper the further they are. */
+export const OTHERS_AIR = `if (uAir.z > 0.) { vec3 mid = vW - pieceAt(vW), a = uClip.xyz - uEye; if (distance(mid, uClip.xyz) > 1.) col = mix(col, mix(uFogColor, skyBase(-V), .55), 1. - .62 * exp(-max(length(mid - uEye) / length(a) - 1.4, 0.) * .85)); }`;
 export const ENDLESS_AIR = `if (gCut < .5) col += airGlow(uEye, -V, dist, dith);`;
 
 /** Draws a group again under every given image, one draw call per part. Mirror images live in a mesh of their own. */
@@ -138,6 +144,23 @@ export function section(g: Game, u: EndlessUniforms, o: { from: number; size: nu
   const { orbit, walker } = g, D = orbit.dist, ov = orbit.overview, cam = orbit.cam, k = THREE.MathUtils.smoothstep(D, o.from, o.from + 7);
   if (k > 0) { cam.near = Math.max(cam.near, (D - THREE.MathUtils.lerp(8, o.depth, Math.max(ov, THREE.MathUtils.smoothstep(D, o.from + 7, 60)))) * k); cam.updateProjectionMatrix(); }
   u.uClip.value.set(orbit.target.x, orbit.target.y, orbit.target.z, ov > .02 ? o.size + (1 - ov) ** 2 * 190 : 0); u.uWalkAt.value.copy(walker.pos); u.uUp.value.copy(walker.up); return k;
+}
+
+/** The same finite piece again and again behind the one in the middle, on a lattice of its own with `gap` cells to a step. */
+export class Others {
+  private parts: { m: THREE.InstancedMesh; box: THREE.Box3 }[]; private at: THREE.Vector3[] = []; private seen: THREE.Vector3[] = []; private b = new THREE.Box3(); private cut = new THREE.Box3(); private t = new THREE.Vector3(); private M = new THREE.Matrix4(); private f = new THREE.Frustum(); private s = new THREE.Sphere();
+  constructor(parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[], private L: number, private u: EndlessUniforms, private gap: number, reach: number, scene: THREE.Object3D, private round = false) {
+    const n = reach; for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) if (x || y || z) this.at.push(new THREE.Vector3(x, y, z).multiplyScalar(L * gap));
+    this.parts = parts.map((p) => { p.geometry.computeBoundingBox(); const m = new THREE.InstancedMesh(p.geometry, p.material, 640); m.frustumCulled = false; m.count = 0; scene.add(m); return { m, box: p.geometry.boundingBox! }; });
+  }
+  /** They come up while the cut closes around one piece, from half size `from` down to `to`. */
+  update(cam: THREE.PerspectiveCamera, from: number, to: number, far: number) {
+    const { L, u, t } = this, c = u.uClip.value, w = c.w, on = w > 0 && w < from; u.uAir.value.w = on ? THREE.MathUtils.smoothstep((from - w) / (from - to), 0, 1) : 0; u.uAir.value.z = on ? L * this.gap : 0; for (const p of this.parts) { p.m.count = 0; p.m.visible = on; } if (!on) return;
+    this.f.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const ax = c.x - cam.position.x, ay = c.y - cam.position.y, az = c.z - cam.position.z, a2 = ax * ax + ay * ay + az * az; this.seen.length = 0;
+    for (const o of this.at) { this.s.center.set(c.x + o.x, c.y + o.y, c.z + o.z); this.s.radius = w * 1.74; const along = 1 + (o.x * ax + o.y * ay + o.z * az) / a2; if (along > 1.12 && this.s.center.distanceTo(cam.position) < far && this.f.intersectsSphere(this.s)) this.seen.push(o); }
+    this.cut.min.set(c.x - w, c.y - w, c.z - w); this.cut.max.set(c.x + w, c.y + w, c.z + w); this.s.center.set(c.x, c.y, c.z); this.s.radius = w; const x0 = Math.round(c.x / L), y0 = Math.round(c.y / L), z0 = Math.round(c.z / L);
+    for (const p of this.parts) { let n = 0; for (let x = x0 - 2; x <= x0 + 2; x++) for (let y = y0 - 2; y <= y0 + 2; y++) for (let z = z0 - 2; z <= z0 + 2; z++) { t.set(x * L, y * L, z * L); this.b.copy(p.box).translate(t); if (this.round ? !this.b.intersectsSphere(this.s) : !this.cut.intersectsBox(this.b)) continue; for (const o of this.seen) if (n < 640) p.m.setMatrixAt(n++, this.M.makeTranslation(t.x + o.x, t.y + o.y, t.z + o.z)); } p.m.count = n; p.m.instanceMatrix.needsUpdate = true; }
+  }
 }
 
 /** Thin sheet of water over a floor: sharp reflections of what is on screen, soft ones of what is not. Additive, clear stage. */

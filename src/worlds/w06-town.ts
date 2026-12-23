@@ -169,7 +169,7 @@ export function townWorld(game: Game): World {
     /** The quays have the harbour, the high streets the wind; the square has its fountain and the church its bells. */
     sound(gm) {
       const { x, z, y } = here, ss = THREE.MathUtils.smoothstep, high = ss(y, 4.6, 8.6), by = (q: number, w: number, a: number, b: number) => 1 - ss(Math.hypot(mod(x - q + LEN / 2, LEN) - LEN / 2, z - w), a, b), quay = Math.max(1 - ss(y, 1.2, 5), onPier(gm.walker.pos) ? 1 : 0);
-      return { surf: .16 + .84 * quay, harbour: .12 + .88 * quay * (1 - .6 * by(COVE.x, COVE.z, 8, 18)), wind: .22 + .78 * high, birds: .35 + .65 * (1 - quay), bells: Math.max(.15, by(161, 4, 5, 22)), water: by(FOUNTAIN.x, FOUNTAIN.z, 3, 15) };
+      return { surf: .34 + .3 * quay, harbour: .25 + .4 * quay * (1 - .6 * by(COVE.x, COVE.z, 8, 18)), wind: .4 + .6 * high, birds: .45 + .55 * (1 - quay), bells: Math.max(.15, by(161, 4, 5, 22)), water: by(FOUNTAIN.x, FOUNTAIN.z, 3, 15) };
     },
     step(gm) { return onPier(gm.walker.pos) ? 'wood' : here.z > OUT - .1 && inCove(here.x) ? 'sand' : 'stone'; },
     placed(gm) { settle(gm); rescue.reset(gm.walker); },
