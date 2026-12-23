@@ -72,6 +72,11 @@ export class Walker {
     }
   }
 
+  /** Whether a surface goes on for .3 m both along t and across it, to one side at least. A post does not: it is walked round, for nobody could take a step on it. */
+  private broad(col: Collider, p: THREE.Vector3, n: THREE.Vector3, t: THREE.Vector3) {
+    const s = this.scale, across = new THREE.Vector3().crossVectors(t, n).normalize(), along = new THREE.Vector3().crossVectors(n, across), down = n.clone().negate();
+    return [across, along].every((q) => [1, -1].some((k) => { const h = col.cast(p.clone().addScaledVector(n, .3 * s).addScaledVector(q, .3 * s * k), down, .45 * s); return !!h && h.n.dot(n) > .7; }));
+  }
   private slide(col: Collider, mv: THREE.Vector3, h: number) {
     const s = this.scale, up = this.up, R = .32 * s, L = mv.length();
     if (L > 1e-6) {
@@ -80,7 +85,7 @@ export class Walker {
         let hit = null as ReturnType<Collider['cast']>, low = false;
         for (const y of [.42, 1.15]) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) { hit = t; low = y < 1; } else if (t && hit && t.n.dot(up) < .55) low = false; }
         if (!hit) break;
-        if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
+        if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true) && this.broad(col, hit.p, hit.n, up)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
         const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
         if (this.footing.skirt && low && !it && into < 0 && mv.lengthSq() < L * L * .3) { const side = mv.dot(e.crossVectors(up, n)) < 0 ? -1 : 1; mv.copy(e).multiplyScalar(side * L * .55); }
         const gap = hit.dist - R; if (gap < 0) this.pos.addScaledVector(n, Math.min(-gap, .06 * s) * Math.abs(dir.dot(n)));
@@ -89,7 +94,7 @@ export class Walker {
     }
     if (!this.grounded) { this.air(col, mv, h); return; }
     if (this.ground(col, mv)) return;
-    if (this.footing.mode === 'cling' && this.footing.round !== false) { if (this.wrapEdge(col, mv)) return; mv.multiplyScalar(-.2); this.pos.add(mv); return; }
+    if (this.footing.mode === 'cling' && this.footing.round !== false) { const round = this.wrapEdge(col, mv); if (round) return; if (round === false) { mv.multiplyScalar(-.2); this.pos.add(mv); return; } }
     if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     // whatever a jump gets onto, a step gets off again
     const low = col.cast(a.copy(this.pos).add(mv).addScaledVector(up, .62 * s), b.copy(up).negate(), (.62 + DROP) * s); if (low && low.n.dot(up) > .5) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
@@ -99,15 +104,18 @@ export class Walker {
   private ground(col: Collider, mv: THREE.Vector3): boolean {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
     if (!h || h.n.dot(this.up) < .5) return false;
+    // before a post, half a step up, one stays where one is
+    if (this.footing.mode === 'cling' && h.dist < .32 * s && !this.broad(col, h.p, h.n, this.fwd)) return true;
     this.pos.copy(h.p); this.body = h.body;
     if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
     return true;
   }
   private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
-  private wrapEdge(col: Collider, mv: THREE.Vector3): boolean {
+  /** Round an edge onto the next side. Null when this is something that moves and is not for climbing: one steps off it. */
+  private wrapEdge(col: Collider, mv: THREE.Vector3): boolean | null {
     const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L);
     const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, b.copy(dir).negate(), .9 * s);
-    if (!h) return false;
+    if (this.body && !(this.footing.climb?.(h?.n ?? dir, h?.p ?? this.pos) ?? true)) return null; if (!h) return false;
     this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(h.n.clone().normalize()); this.snapNormal(); return true;
   }
   private air(col: Collider, mv: THREE.Vector3, h: number) {

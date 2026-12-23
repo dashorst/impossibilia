@@ -34,6 +34,7 @@ export class Avatar {
   lure: THREE.Vector3 | null = null;
   /** A point in the world the head turns to, as far as a neck goes, or null to look about. */
   gaze: THREE.Vector3 | null = null; private look = V();
+  /** Something the surveyor holds, in the frame of the body: y up, z ahead, the feet at 0. */ carry(m: THREE.Mesh) { m.frustumCulled = false; this.body.add(m); }
   private uPay = { value: 0 }; /** How much of the tape is out, 0 to 1. */ set pay(v: number) { this.uPay.value = v; }
   private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;

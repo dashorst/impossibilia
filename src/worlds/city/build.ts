@@ -56,7 +56,7 @@ export class Site {
 }
 export const N = 64, CELL = L / N;
 export class Town {
-  readonly lights: Emitter[] = []; readonly things: THREE.Box3[] = []; readonly grid = new Uint8Array(N ** 3); readonly steam: { p: THREE.Vector3; up: THREE.Vector3; s: number }[] = [];
+  readonly lights: Emitter[] = []; readonly things: THREE.Box3[] = []; /** Paper lanterns over the street, the middle of each. */ readonly globes: THREE.Vector3[] = []; readonly grid = new Uint8Array(N ** 3); readonly steam: { p: THREE.Vector3; up: THREE.Vector3; s: number }[] = [];
   box(s: Site, w: number, h: number, d: number, x: number, y: number, z: number) { const b = new THREE.Box3(V(x - w / 2, y, z - d / 2), V(x + w / 2, y + h, z + d / 2)).applyMatrix4(s.M), f = (v: number) => Math.ceil(v / CELL - .5 - 1e-6), t = (v: number) => Math.floor(v / CELL - .5 + 1e-6); for (let k = f(b.min.z); k <= t(b.max.z); k++) for (let j = f(b.min.y); j <= t(b.max.y); j++) for (let i = f(b.min.x); i <= t(b.max.x); i++) this.grid[mod(i, N) + (mod(j, N) + mod(k, N) * N) * N] = 1; }
 }
 
@@ -155,7 +155,7 @@ export function washing(s: Site, a: THREE.Vector3, b: THREE.Vector3, R: ReturnTy
 }
 /** Line of bulbs or paper lanterns. */
 export function festoon(s: Site, a: THREE.Vector3, b: THREE.Vector3, R: ReturnType<typeof rng>, cols: string[], paper: boolean) {
-  const len = a.distanceTo(b), n = 14, at = (t: number) => a.clone().lerp(b, t).add(V(0, -len * .09 * Math.sin(t * Math.PI), 0)); s.mid((g) => { g.with({ color: '#1b1826' }, () => g.tube(Array.from({ length: n + 1 }, (_, i) => at(i / n)), .012, 4)); const m = Math.floor(len / (paper ? .95 : .42)); for (let i = 1; i < m; i++) { const p = at(i / m), c = cols[i % cols.length]; if (paper) { neon(g, c, () => g.at(p.x, p.y - .42, p.z, () => g.lathe([[.06, 0], [.17, .07], [.21, .19], [.17, .31], [.06, .38]], 12)), 2.4); g.with({ color: '#1b1826' }, () => { g.box(.12, .03, .12, p.x, p.y - .05, p.z, 0); g.box(.12, .03, .12, p.x, p.y - .45, p.z, 0); }); } else neon(g, c, () => g.sphere(.045, p.x, p.y - .07, p.z, 6), 8); } });
+  const len = a.distanceTo(b), n = 14, at = (t: number) => a.clone().lerp(b, t).add(V(0, -len * .09 * Math.sin(t * Math.PI), 0)); s.mid((g) => { g.with({ color: '#1b1826' }, () => g.tube(Array.from({ length: n + 1 }, (_, i) => at(i / n)), .012, 4)); const m = Math.floor(len / (paper ? .95 : .42)); for (let i = 1; i < m; i++) { const p = at(i / m), c = cols[i % cols.length]; if (paper) { s.town.globes.push(s.world(p.x, p.y - .23, p.z)); neon(g, c, () => g.at(p.x, p.y - .42, p.z, () => g.lathe([[.06, 0], [.17, .07], [.21, .19], [.17, .31], [.06, .38]], 12)), 2.4); g.with({ color: '#1b1826' }, () => { g.box(.12, .03, .12, p.x, p.y - .05, p.z, 0); g.box(.12, .03, .12, p.x, p.y - .45, p.z, 0); }); } else neon(g, c, () => g.sphere(.045, p.x, p.y - .07, p.z, 6), 8); } });
   for (const t of [.25, .5, .75]) { const p = at(t); s.emit(p.x, p.y - .3, p.z, cols[(t * 4 | 0) % cols.length], paper ? 1 : .7, 5.5); } void R;
 }
 
@@ -183,6 +183,15 @@ export function tramGeo(R: ReturnType<typeof rng>, body: string, hue: string) {
 export function tramHull() { const g = new Geo(1), hw = TRAM.w / 2, hl = TRAM.len / 2; g.hull(TRAM.len, .08, TRAM.w, 0, TRAM.floor - .08, 0); for (const z of [-1, 1]) for (const x of [-1, 1]) g.hull(1.9, .85, .1, x * 1.95, TRAM.floor, z * (hw - .04)); for (const q of [-1, 1]) g.hull(.4, 1.6, TRAM.w, q * (hl + .15), .1, 0); return g.collision(); }
 
 /** Brolly: opens to fall slowly, folds to rise. Drifts between the streets and rains a little of its own light. */
+/** The one the surveyor carries here. It is what one recognises oneself by, a block away and in the rain. */
+export function umbrellaGeo() {
+  const g = new Geo(92), n = 8, top = 2.2, r = .74, hand = V(.27, 1.02, .16), tip = V(.05, top, 0), P: number[] = [], N: number[] = [], I: number[] = [];
+  const at = (i: number, t: number) => { const a = i / n * Math.PI * 2, dip = i % 1 ? .93 : 1; return V(Math.cos(a) * r * t * dip + tip.x, top - t * t * .3 + (i % 1 ? .02 * t : 0), Math.sin(a) * r * t * dip + tip.z); };
+  for (let i = 0; i < n; i++) for (const h of [0, .5]) for (let j = 0; j < 4; j++) { const b = P.length / 3, q = [at(i + h, j / 4), at(i + h, (j + 1) / 4), at(i + h + .5, (j + 1) / 4), at(i + h + .5, j / 4)], m = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize(); if (m.y < 0) m.negate(); for (const p of q) { P.push(p.x, p.y, p.z); N.push(m.x, m.y, m.z); } I.push(b, b + 2, b + 1, b, b + 3, b + 2); }
+  g.with({ color: '#e0262c', glow: .16, vary: 0, rough: .35, collide: false }, () => g.mesh(P, N, I));
+  g.with({ color: '#1e1a2b', vary: 0, rough: .4, collide: false }, () => { g.tube([hand.clone().add(V(.02, -.16, .05)), hand, tip, tip.clone().add(V(-.02, .1, -.01))], .016, 6); for (let i = 0; i < n; i++) g.tube([0, .5, 1].map((t) => at(i, t).add(V(0, -.012, 0))), .008, 4); });
+  return g.build();
+}
 export function brollyGeo() {
   const g = new Geo(91); g.paint({ color: '#ffffff', vary: 0, collide: false, rough: .5 }); const n = 8, P: number[] = [], NN: number[] = [], I: number[] = [], F: number[] = []; // flex marks how far out on a rib a point lies
   for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 2; k++) { const b = P.length / 3; for (const [u, v] of [[j, k], [j + 1, k], [j + 1, k + 1], [j, k + 1]]) { const t = u / 4, w = v / 2, a = (i + w) / n * 6.283, dip = 1 - .16 * t * Math.sin(w * Math.PI); P.push(Math.cos(a) * t * .5 * dip, .22 - t * t * .24 - (1 - dip) * .1, Math.sin(a) * t * .5 * dip); const l = Math.hypot(t * .9, 1); NN.push(Math.cos(a) * t * .9 / l, 1 / l, Math.sin(a) * t * .9 / l); F.push(t); } I.push(b, b + 2, b + 1, b, b + 3, b + 2); }

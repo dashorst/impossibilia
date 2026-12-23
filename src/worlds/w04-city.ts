@@ -13,7 +13,7 @@ import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
 import { toward, wait, watching } from '../engine/route';
 import type { Leg, Lamp, World } from '../engine/world';
-import { AX, brollyGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramGeo, tramHull, V, washing } from './city/build';
+import { AX, brollyGeo, umbrellaGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramGeo, tramHull, V, washing } from './city/build';
 import { guide } from './city/guide';
 import { buildPieces, type Name, Pieces, type Spot, SPOTS, STOPS } from './city/pieces';
 import { lanterns } from './city/lanterns';
@@ -32,7 +32,7 @@ import { hearing } from './city/sound';
 export function cityWorld(game: Game): World {
   const eu = endlessUniforms(L, { offset: .5, gain: .3, haze: .022, reach: 50 }), scene = new THREE.Scene(), town = new Town(), R = rng(404);
   const ws: WorldShader = {
-    uniforms: { ...eu, uBeam: { value: V() }, uBeamUp: { value: V(0, 1, 0) } } as unknown as Record<string, THREE.IUniform>, extraLight: ENDLESS_LIGHT, air: `if (gCut > .5) { float b = abs(fract((vW.x + vW.y + vW.z) * 1.6) - .5) * 2.; col = mix(vec3(.115, .022, .085), vec3(.30, .07, .09), smoothstep(.7, .9, b)); } ${ENDLESS_AIR} ${OTHERS_AIR}`,
+    uniforms: { ...eu, uBeam: { value: V() }, uBeamUp: { value: V(0, 1, 0) } } as unknown as Record<string, THREE.IUniform>, extraLight: ENDLESS_LIGHT, air: `if (gCut > .5) { float b = abs(fract((vW.x + vW.y + vW.z) * 1.6) - .5) * 2.; col = mix(vec3(.038, .022, .085), vec3(.062, .042, .125), smoothstep(.74, .9, b)); } ${ENDLESS_AIR} ${OTHERS_AIR}`,
     sky: `${ENDLESS}
       vec3 skyBase(vec3 d){ vec3 a = d * d; vec3 c = a.x * mix(vec3(.5, .1, .5), vec3(1., .3, .3), d.x * .5 + .5) + a.y * mix(vec3(.2, .12, .6), vec3(.1, .22, .7), d.y * .5 + .5) + a.z * mix(vec3(.34, .12, .6), vec3(.06, .4, .62), d.z * .5 + .5); return c * .34; }
       vec3 skyColor(vec3 d){ vec3 c = mix(uFogColor, skyBase(d), .55); return uClip.w > 0. ? c : c + airGlow(uEye, d, 42., .5); }`,
@@ -100,7 +100,7 @@ export function cityWorld(game: Game): World {
   for (const [r, k] of [[0, 0], [1, 0], [2, 2]]) { const x = crossing(k) - 1.8, s = site(r, k, x); washing(s, V(x, 5.6, 4.6), V(x + 3.6, 5.6, 4.6), R); washing(s, V(x, 5.9, 4.9), V(x + 3.6, 5.9, 4.9), R, V(0, 1, 0)); }
 
   // ---- a springboard, over a drop with nothing in it but the street itself ---------------------------
-  const board = roofs.filter((q) => q.r === 0 && q.k === 1 && Math.abs(q.x) > 9.5 && Math.abs(q.x) < 16).sort((a, b) => b.h - a.h)[0], boardAt = V(board.x, 0, CORE + board.h);
+  const board = roofs.filter((q) => q.r === 0 && q.k === 1 && q.x > 9.5 && q.x < 16).sort((a, b) => b.h - a.h)[0], boardAt = V(board.x, 0, CORE + board.h);
   { const s = site(0, 1, board.x), q = new Site(F[0][0], s.p, town).sub(boardAt.x, 0, boardAt.z); q.mass((g) => { g.with({ color: '#b98a5a', vary: .06, rough: .5 }, () => { for (let i = 0; i < 3; i++) g.box(.3, .1, 3.6, (i - 1) * .32, 0, .3, .02, false); }); g.hull(1, .1, 3.6, 0, 0, .3); }); q.mid((g) => { g.with({ color: '#c94f3a' }, () => { for (let i = 0; i < 3; i++) g.box(1, .012, .16, 0, .1, 1.9 - i * .5, 0); }); g.with({ color: '#2a2c40' }, () => { for (const x of [-.7, .7]) { g.box(.07, 1.1, .07, x, 0, -.2, 0); g.box(.05, .05, 1.6, x, 1.05, -.9, 0); g.box(.07, 1.1, .07, x, 0, -1.6, 0); } g.box(.08, 2.6, .08, 1.15, 0, -.9, 0); g.box(.1, .9, .7, 1.15, 2.1, -.9, .02); }); neon(g, NEON.mint, () => { for (const z of [-1, 1]) g.at(1.15 + z * .07, 2.55, -.9, () => strokes(g, [[[0, .34], [0, -.3]], [[-.2, -.1], [0, -.34], [.2, -.1]], arc(0, .1, .2, .6, 2.5, 6)], 1, 0, 0, 0, .045), z * Math.PI / 2); g.box(.9, .03, .05, 0, .06, 2.12, 0); }, 6); }); q.emit(1.3, 2.5, -.6, NEON.mint, 1.6, 6); }
 
   // ---- the lamp that shines the other way ----------------------------------------------------------
@@ -130,10 +130,12 @@ export function cityWorld(game: Game): World {
   const tramM = (t: Tram, s: number, out: THREE.Matrix4) => out.copy(F[t.r][t.k]).multiply(TM.makeTranslation(s, 0, TRACK)), TM = new THREE.Matrix4(), M1 = new THREE.Matrix4();
   trams.forEach((t) => t.body.jump(tramM(t, t.s, M1)));
   const pieces = new Pieces(ws, scene, F, mate, col, towers, around);
-  const inTram = (p: THREE.Vector3, floor = -.1) => trams.some((t) => { const q = fold(p, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse); return Math.abs(q.x) < 3.6 && Math.abs(q.z) < 1.1 && q.y > floor && q.y < 3; }) || (() => { const b = pieces.carousel, q = fold(p, TV.setFromMatrixPosition(b.matrix), L, TV2).applyMatrix4(b.inverse); return Math.hypot(q.x, q.z) < 2.3 && q.y > floor && q.y < 4; })() || fold(p, TV.setFromMatrixPosition(pieces.ferry.matrix), L, TV2).distanceTo(TV) < 1.4;
+  const inTram = (p: THREE.Vector3, floor = -.1, wide = 1.1) => trams.some((t) => { const q = fold(p, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse); return Math.abs(q.x) < 3.6 && Math.abs(q.z) < wide && q.y > floor && q.y < 3; }) || (() => { const b = pieces.carousel, q = fold(p, TV.setFromMatrixPosition(b.matrix), L, TV2).applyMatrix4(b.inverse); return Math.hypot(q.x, q.z) < 2.3 && q.y > floor && q.y < 4; })() || fold(p, TV.setFromMatrixPosition(pieces.ferry.matrix), L, TV2).distanceTo(TV) < 1.4;
   const ears = hearing(L, F, { col, lights: town.lights, trams, towers, live: pieces.live, aboard: (p) => inTram(p), mirrored: mate(SPOTS.fountain.r, SPOTS.fountain.k, SPOTS.fountain.x, SPOTS.fountain.z) });
+  /** Whether something far off is in the picture: nothing stands or hangs before it, and the walker's own umbrella does not cover it. */
+  const inSight = (p: THREE.Vector3, c: THREE.PerspectiveCamera, w: { pos: THREE.Vector3; up: THREE.Vector3 }) => { const q = p.clone().project(c); if (Math.abs(q.x) > .9 || Math.abs(q.y) > .9 || q.z > 1) return false; const d = p.clone().sub(c.position), l = d.length(); d.divideScalar(l); const n = c.position.clone().addScaledVector(d, w.pos.clone().sub(c.position).dot(d)).sub(w.pos), h = n.dot(w.up), side = n.addScaledVector(w.up, -h).length(); return (h > 2.3 || side > .8) && !col.cast(c.position, d, l - 1) && !town.globes.some((g) => { const a = fold(g, c.position, L, TV).sub(c.position), t = a.dot(d); return t > 0 && a.lengthSq() - t * t < .16; }); };
   let nudge = 0; const TV = V(), TV2 = V(); const SX = V(), SY = V();
-  const climb = (_n: THREE.Vector3, p: THREE.Vector3) => { for (const b of town.things) { const c = b.getCenter(TV); if (b.containsPoint(fold(p, c, L, TV2))) return false; } return !inTram(p, .02); }; // the street beside a tram is still a street
+  const climb = (_n: THREE.Vector3, p: THREE.Vector3) => { for (const b of town.things) { const c = b.getCenter(TV); if (b.containsPoint(fold(p, c, L, TV2))) return false; } return !inTram(p, .02, 1.7); }; // the street beside a tram is still a street, and nobody squeezes up a tower behind one
 
   // ---- weather and company ---------------------------------------------------------------------------
   const rainN = 2600, rain = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const uFall = { value: V(0, 1, 0) }; const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, ...ws.uniforms, uFall },
@@ -159,7 +161,7 @@ export function cityWorld(game: Game): World {
   // ---- places to find --------------------------------------------------------------------------------
   const pt = (r: number, k: number, x: number, y: number, z: number, u: 'floor' | 'front' | 'back' = 'floor') => ({ p: V(x, y, z).applyMatrix4(F[r][k]), up: (u === 'floor' ? V(0, 1, 0) : u === 'front' ? V(0, 0, 1) : V(0, 0, -1)).transformDirection(F[r][k]) });
   const tesserae = [pt(0, 0, 2, 0, 2.6), pt(0, 1, -6, 0, 1), pt(0, 2, -3.75, 6.4, 2.65, 'back'), pt(0, 3, 4, 0, 1), pt(1, 0, -8, 0, 1.3), pt(1, 1, 5, 0, 2), pt(1, 2, -3.75, 6.4, 2.65, 'back'), pt(1, 3, -3, 0, 1), pt(2, 0, 3.75, 6.4, 2.65, 'back'), pt(2, 1, -7, 0, 1), pt(2, 2, -12, 0, 1.3), pt(2, 3, 2, 0, 1)];
-  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, start: 6.6, from: 13, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52 };
+  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, start: 6.6, from: 13, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52, sill: .25 };
   let echo: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null;
 
   // ---- a walk through all of it ----------------------------------------------------------------------
@@ -173,6 +175,8 @@ export function cityWorld(game: Game): World {
   const along = (r: number, dir: number, until: (g: Game) => boolean): Leg => (g) => until(g) ? null : { wish: AX[r].clone().multiplyScalar(dir) };
   /** Let a tram go by before stepping onto the rails. */
   const mind = (l: Steer): Leg => (g, dt) => { const p = l(g, dt), w = g.walker; if (!p?.wish || w.body) return p; return trams.some((t) => { const q = fold(w.pos, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse), h = p.wish!.clone().transformDirection(t.body.inverse); if (q.y > 2.8 && q.y < 4.4 && Math.abs(q.z) < 1.6 && h.y < -.5 && q.x * t.dir > -3.8 && q.x * t.dir < 7) return true; return t.v > .5 && Math.abs(q.y) < .8 && q.x * t.dir > -3.6 && q.x * t.dir < 9 && Math.abs(q.z) > .9 && Math.abs(q.z) < 2 && h.z * q.z < -.2 * Math.abs(q.z); }) ? {} : p; };
+  /** Whoever gets nowhere for four seconds tries it round one side, and the next time round the other. */
+  const round = (l: Steer): Leg => { const at = V(), aside = V(); let still = 0, left = 0, s = 1; return (g, dt) => { const p = l(g, dt), w = g.walker; if (!p) return p; if (left > 0) { left -= dt; return { wish: aside }; } if (!p.wish || w.body || w.pos.distanceTo(at) > .8) { at.copy(w.pos); still = 0; } else if ((still += dt) > 4) { aside.crossVectors(w.up, p.wish).normalize().multiplyScalar(s = -s); left = 1.8; still = 0; } return p; }; };
   const T = [[0, 0, 2, 2.6], [0, 1, -6, 1], [0, 2, -3.75, 2.55], [0, 3, 4, 1], [1, 0, -8, 1.3], [1, 1, 5, 2], [1, 2, -3.75, 2.55], [1, 3, -3, 1], [2, 0, 3.75, 2.55], [2, 1, -7, 1], [2, 2, -12, 1.3], [2, 3, 2, 1]];
   /** Up the tower that stands on this spot, to the tessera on its wall. */
   const scale = (i: number): Leg => { const [r, k, x] = T[i], foot = way.to(r, k, x, 1.3, .4) as Steer, up = V().setFromMatrixColumn(F[r][k], 1), wall = V().setFromMatrixColumn(F[r][k], 2); let there = false; return (g, dt) => { const w = g.walker; if (has(g, i)) return null; if (w.up.dot(wall) < -.5) return { wish: fold(tesserae[i].p, w.pos, L).sub(w.pos).normalize() }; if (!there) { const p = foot(g, dt); if (p) return p; there = true; } return w.up.dot(up) > .5 ? { wish: wall } : { wish: up }; }; };
@@ -193,7 +197,7 @@ export function cityWorld(game: Game): World {
     by('lanterns', -2.2, 1.2), stay('lanterns'), scale(2), by('grump', -.5, 7), stay('grump'), by('organ', -5.6, 1.6), by('organ', 5.2, 1.6), stay('organ', 1), pick(3), by('organ', -5.2, 1.6),
     pick(4), by('shoal', 10, 1.6), by('shoal', 18.4, 1.6), stay('shoal'), by('bather', .5, 6.9), stay('bather'), by('hothouse', -5.4, .2), by('hothouse', -.4, .2), pick(5), by('hothouse', 5.4, .2), stay('hothouse', 1), by('fountain', 0, 1.4), stay('fountain'), scale(6), by('roost', 3.4, 1.8), pick(7), by('roost', -.4, 1.2), stay('roost', 1), by('ball', -2.5, .5, .4), kick(), cross(),
     by('theatre', 0, 2.8), stay('theatre'), wait(3), scale(8), pick(9), onCarousel(), by('sleeper', .4, 6.9), stay('sleeper'), wait(1.5), rideTram(trams[1], (g) => has(g, 10)), by('wavers', 0, 2.6), stay('wavers'), pick(11), by('star', 0, 2, .3), stay('star'), way.to(pool.r, pool.k, pool.x, pool.z, .8),
-  ] as Leg[]).map((l) => watching(mind(l as Steer)));
+  ] as Leg[]).map((l) => watching(round(mind(l as Steer) as Steer)));
   // what the walker has been through
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, hop = 0, atLamp = false, atPool = false;
 
@@ -203,7 +207,7 @@ export function cityWorld(game: Game): World {
       { id: 'return', line: 'Straight on, all the way back.' },
       { id: 'fall', line: 'You fell off the street and onto it.' },
       { id: 'round', line: 'Four streets, one house.' },
-      { id: 'back', line: 'Someone in your coat, always one block ahead.' },
+      { id: 'back', line: 'Someone with your umbrella, always one block ahead.' },
       { id: 'tram', line: 'It left to the east and came in from the west.' },
       { id: 'lamp', line: 'The lamp stands there. Its light lands here.' },
     ],
@@ -214,7 +218,7 @@ export function cityWorld(game: Game): World {
     placed(g) { torus.turns.set(0, 0, 0); start.copy(g.walker.pos); up0.copy(g.walker.up); air = false; rod = -1; turned = 0; ride = 0; riding = null; seen = 0; },
     update(g, dt) {
       const w = g.walker, c = g.orbit.cam;
-      if (echoOf !== g.avatar) { echoOf = g.avatar; g.avatar.visible = false; g.avatar.root.visible = false; echo = new Echo(g.avatar.root, near27, scene); stilts.forEach((s) => { s.echo = new Echo(s.w.root, near27, scene, 2); s.w.root.visible = false; }); tiles = [g.tiles, g.tileCore].map((t) => { t.visible = false; const m = new THREE.InstancedMesh(t.geometry, t.material, t.count * 27); m.frustumCulled = false; scene.add(m); return m; }); }
+      if (echoOf !== g.avatar) { echoOf = g.avatar; g.avatar.carry(new THREE.Mesh(umbrellaGeo(), inkMaterial({ ...ws, air: `${ws.air} col = mix(col, vec3(3.2, .03, .04) * (.7 + .3 * abs(N.y)), smoothstep(12., 32., distance(vW, uEye)) * step(.2, vCol.r) * .9);` }, { side: THREE.DoubleSide, solid: true, grain: .1, translucency: .7 }))); g.avatar.visible = false; g.avatar.root.visible = false; echo = new Echo(g.avatar.root, near27, scene); stilts.forEach((s) => { s.echo = new Echo(s.w.root, near27, scene, 2); s.w.root.visible = false; }); tiles = [g.tiles, g.tileCore].map((t) => { t.visible = false; const m = new THREE.InstancedMesh(t.geometry, t.material, t.count * 27); m.frustumCulled = false; scene.add(m); return m; }); }
       cam.focus.copy(w.pos); rain.uFall.value.lerp(w.up, 1 - Math.exp(-dt * 2.2)).normalize();
       tesserae[10].p.set(0, .3, 0).applyMatrix4(trams[1].body.matrix); // one of them takes the tram
       for (const t of tesserae) fold(t.p, w.pos, L, t.p); // the game looks for them where they are, not where they also are
@@ -233,7 +237,7 @@ export function cityWorld(game: Game): World {
       if (w.grounded && air) { air = false; const d = far.clone().sub(leap), fell = -d.dot(leapUp); d.addScaledVector(leapUp, fell); if (fell > L * .9 && d.length() < 6) g.wonder('fall'); }
       { const r = way.under(w)?.r ?? Math.max(rod, 0), b = w.pos.getComponent((r + 1) % 3), q = w.pos.getComponent((r + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), a = Math.atan2(cc, bb); // a terrace is left for another one only by standing in its street
         const al = far.getComponent(r); if (r !== rod || !w.grounded) { rod = r; ang = a; turned = 0; ax0 = al; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; g.measure('round', Math.abs(turned) / 6.25); if (Math.abs(turned) > 6.25 && Math.abs(al - ax0) < 14) { g.wonder('round'); turned = 0; ax0 = al; } if (Math.abs(al - ax0) > 20) { turned = 0; ax0 = al; } } }
-      { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .93 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16; if (ok && !col.cast(chest, d, L - 1)) { seen += dt; g.measure('back', seen / 2.5); if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else { seen = 0; seenFrom = far.getComponent(i) * d.getComponent(i); } }
+      { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .9 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16; if (ok && inSight(chest.clone().add(to).addScaledVector(w.up, .9), c, w)) { seen += dt; g.measure('back', seen / 2.5); if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else { seen = 0; seenFrom = far.getComponent(i) * d.getComponent(i); } }
       if (body) { hop = 0; if (riding !== body) { riding = body; ride = 0; } ride += (trams.find((q) => q.body === body)?.v ?? 0) * dt; g.measure('tram', ride / (L - .8)); if (ride > L - .8) g.wonder('tram'); } else if (w.grounded || (hop += dt) > 1.2) riding = null; // a hop on board is still the same ride
       { const a = fold(lampAt, w.pos, L, off).distanceTo(w.pos); if (a < 2.2) atLamp = true; if (fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.7) atPool = true; if (atLamp && atPool) g.wonder('lamp'); }
     },
@@ -243,7 +247,7 @@ export function cityWorld(game: Game): World {
       if (o.dist < 14) { // a camera that brushes along a front moves away from it
         const c = o.cam, x = SX.setFromMatrixColumn(c.matrixWorld, 0); let want = 0; for (const s of [1, -1]) { const h = col.cast(c.position, SY.copy(x).multiplyScalar(s), 1.5); if (h) want -= s * (1.5 - h.dist); } nudge += (want - nudge) * (1 - Math.exp(-dt * 6)); if (Math.abs(nudge) > 1e-3) { c.position.addScaledVector(x, nudge); c.updateMatrixWorld(); }
       } else nudge = 0;
-      const c = g.orbit.cam, k = section(g, eu, { from: 11, size: L * .5, depth: L * .95 }); stone.side = k > 0 ? THREE.DoubleSide : THREE.FrontSide; rain.o.visible = g.orbit.dist < 26;
+      const c = g.orbit.cam, k = section(g, eu, { from: 11, size: L * .5, depth: L * .95, front: 4 }); stone.side = k > 0 ? THREE.DoubleSide : THREE.FrontSide; rain.o.visible = g.orbit.dist < 26;
       { const x = Math.round(c.position.x / L), y = Math.round(c.position.y / L), z = Math.round(c.position.z / L); if (centre.x !== x || centre.y !== y || centre.z !== z) { // the drawn copies surround the eye, not the origin
         for (const [im, n] of [[many, 3], [near27, 2], [lattice1, 1]] as const) { let i = 0; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (let d = -n; d <= n; d++) im[i++].makeTranslation((a + x) * L, (b + y) * L, (d + z) * L); } centre.set(x, y, z); for (const m of around) { lattice1.forEach((q, i) => m.setMatrixAt(i, q)); m.instanceMatrix.needsUpdate = true; } } }
       trams.forEach((t) => near27.forEach((x, i) => t.m[i].multiplyMatrices(x, t.body.matrix)));

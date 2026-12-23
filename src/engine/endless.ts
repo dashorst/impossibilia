@@ -141,9 +141,9 @@ export class Torus {
 }
 
 /** Zoomed out, the camera would sit inside the world. It then looks at a cut through it, and at last at one finite piece. */
-export function section(g: Game, u: EndlessUniforms, o: { from: number; size: number; depth: number }) {
+export function section(g: Game, u: EndlessUniforms, o: { from: number; size: number; depth: number; /** How far before the walker the cut begins. */ front?: number }) {
   const { orbit, walker } = g, D = orbit.dist, ov = orbit.overview, cam = orbit.cam, k = THREE.MathUtils.smoothstep(D, o.from, o.from + 7);
-  if (k > 0) { cam.near = Math.max(cam.near, (D - THREE.MathUtils.lerp(8, o.depth, Math.max(ov, THREE.MathUtils.smoothstep(D, o.from + 7, 60)))) * k); cam.updateProjectionMatrix(); }
+  if (k > 0) { cam.near = Math.max(cam.near, (D - THREE.MathUtils.lerp(o.front ?? 8, o.depth, Math.max(ov, THREE.MathUtils.smoothstep(D, o.from + 7, 60)))) * k); cam.updateProjectionMatrix(); }
   u.uClip.value.set(orbit.target.x, orbit.target.y, orbit.target.z, ov > .02 ? o.size + (1 - ov) ** 2 * 190 : 0); u.uWalkAt.value.copy(walker.pos); u.uUp.value.copy(walker.up); return k;
 }
 
