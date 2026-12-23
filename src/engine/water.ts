@@ -46,7 +46,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
       void main(){
         vec3 V = uEye - vW; float dist = length(V); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) G = -G; float fo = 0., lace;
         ${o.endless ? `
-        vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pow(1. - max(dot(G, V), 0.), 3.)); mat2 un = inverse(mat2(dFdx(vW.xz), dFdy(vW.xz))); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `
+        vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pow(1. - max(dot(G, V), 0.), 3.)); mat2 wd = mat2(dFdx(vW.xz), dFdy(vW.xz)); mat2 un = abs(determinant(wd)) > 1e-5 * (dot(wd[0], wd[0]) + dot(wd[1], wd[1])) ? inverse(wd) : mat2(0.); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `
         float e = .05 + dist * .002, h = hgt(vF), hx = hgt(vF + vec2(e, 0.)) - h, hy = hgt(vF + vec2(0., e)) - h; lace = texture(uNoise, vec3(vF.x * .9, vF.y * .55 - uTime * uWp.w * .35, uTime * .04)).g;
         vec3 T = normalize(dFdx(vW) * dFdy(vF.y) - dFdy(vW) * dFdx(vF.y) + 1e-6), B = cross(G, T);
         vec3 N = normalize(G - (T * hx + B * hy) / e * uWp.y * .42 / (1. + dist * .012));`}

@@ -60,8 +60,6 @@ export class Game {
   }
   /** Put the walker somewhere, camera and cloth included. */
   put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
-  /** Compile every shader of the world up front, so the first look around does not hitch. */
-  warm() { this.world.update?.(this, 0); this.draw(); }
 
   private makeTiles(w: World) {
     const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
@@ -135,7 +133,7 @@ export class Game {
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
     const p = this.pipe, ink = p.inkBase, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.ring.w = -1; this.draw(); p.inkBase = ink; p.ring.w = r;
-    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); this.prints.set(this.world.key, c.toDataURL('image/jpeg', .72));
+    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key, r2 = new FileReader(); r2.onload = () => this.prints.set(key, r2.result as string); c.toBlob((b) => { if (b) r2.readAsDataURL(b); }, 'image/jpeg', .72);   // encoded beside the game, not in the frame
   }
   draw() { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }

@@ -237,7 +237,7 @@ export class Pipeline {
       void main(){ vec2 t = uTexel;
         vec3 a = texture(tSrc, vUv + t * vec2(-1., -1.)).rgb + texture(tSrc, vUv + t * vec2(1., -1.)).rgb + texture(tSrc, vUv + t * vec2(-1., 1.)).rgb + texture(tSrc, vUv + t * vec2(1., 1.)).rgb;
         vec3 c = texture(tSrc, vUv).rgb; c = c * .5 + a * .125;
-        if (uDir.x > .5) { float l = max(max(c.r, c.g), c.b); c *= smoothstep(.7, 2.2, l); c = min(c, vec3(18.)); }
+        if (uDir.x > .5) { float l = max(max(c.r, c.g), c.b); c *= smoothstep(.7, 2.2, l); c = min(c, vec3(18.)); if ((floatBitsToUint(l) & 0x7f800000u) == 0x7f800000u) c = vec3(0.); }   // one broken pixel must not bloom over the whole picture
         o = vec4(c, 1.); }`);
     this.pass('up', /* glsl */ `
       layout(location=0) out vec4 o;
