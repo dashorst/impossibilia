@@ -193,7 +193,7 @@ export function cityWorld(game: Game): World {
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, atLamp = false, atPool = false;
 
   const world: World = {
-    key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb }, tesserae, lamps, cam, route,
+    fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb }, tesserae, lamps, cam, route,
     wonders: [
       { id: 'return', line: 'Straight on, all the way back.' },
       { id: 'fall', line: 'You fell off the street and onto it.' },

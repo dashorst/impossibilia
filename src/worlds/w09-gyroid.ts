@@ -259,7 +259,7 @@ export function gyroidWorld(game: Game): World {
     ...gate(), visit(() => homes(0)), visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0)), to(HUB, .4), (g: Game) => life.sang && life.plan.junctions.every((j) => j.act > 5) ? null : {}, survey('both', false, .5), comeBack] as Leg[]).map((l) => watching(l));
 
   const world: World = {
-    key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route,
+    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route,
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
