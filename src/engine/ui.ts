@@ -6,8 +6,8 @@ export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'Th
 const CSS = `
 #cap,#ttl,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
 #cap{left:0;right:0;bottom:8vh;text-align:center;font-size:clamp(17px,1.55vw,25px);font-style:italic;color:#fff8ea;text-shadow:0 0 14px #1a1020cc,0 1px 3px #1a1020;opacity:0;transition:opacity 1.1s}
-#ttl{left:0;right:0;top:38vh;text-align:center;color:#fff8ea;text-shadow:0 0 30px #1a1020aa,0 1px 4px #1a1020;opacity:0;transition:opacity 1.6s}
-#ttl b{display:block;font-weight:400;font-size:clamp(34px,4.6vw,76px);letter-spacing:.01em}#ttl i{display:block;margin-top:14px;font-size:clamp(15px,1.25vw,20px)}
+#ttl{left:0;right:0;top:38vh;text-align:center;color:#fff8ea;text-shadow:0 0 30px #1a1020aa,0 1px 4px #1a1020;opacity:0;transition:opacity 1.6s,color .9s,text-shadow .9s}#ttl.paper{color:#1f1a17;text-shadow:none;transition:opacity .4s}
+#ttl b{display:block;font-weight:400;font-size:clamp(34px,4.6vw,76px);letter-spacing:.01em}#ttl i{display:block;margin-top:14px;font-size:clamp(17px,1.35vw,22px)}
 #folio{inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:center;gap:3vh}
 #folio.on{opacity:1;pointer-events:auto}#folio .p{display:grid;grid-template-columns:repeat(5,min(17vw,250px));gap:min(1.6vw,24px)}
 #folio button{all:unset;cursor:pointer;border:1px solid #1f1a17;padding:12px 14px;height:23vh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;font-size:clamp(14px,1.15vw,19px);line-height:1.2}
@@ -17,16 +17,19 @@ const CSS = `
 
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: string[] = []; private busy = 0;
+  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: string[] = []; private busy = 0; private wet = 0;
   constructor(private g: Game, private worlds: WorldFactory[]) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
     g.on('wonder', (e) => this.say(e.line));
     g.on('complete', (e) => { if (e.count < NAMES.length) this.say(e.count === 1 ? 'This plate is finished. It is on your cloak now, and P prints it.' : 'This plate is finished.'); else { this.say('That was the last plate.'); setTimeout(() => this.toggle(true), 9000); } });
+    g.on('leave', (e) => this.card(NAMES[e.index]));
     g.on('enter', (e) => this.title(NAMES[e.index], g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''));
   }
   say(s: string) { this.queue.push(s); }
+  /** A name in ink on bare paper, for as long as a world is being built. */
+  card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
   private title(a: string, b: string) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.t = b ? 6.5 : 4; }
   get open() { return this.folio.classList.contains('on'); }
   toggle(on = !this.open) { if (on) this.fill(); this.folio.classList.toggle('on', on); this.folio.setAttribute('aria-hidden', String(!on)); if (on) { document.exitPointerLock?.(); this.g.input.clear(); this.g.walker.speed = 0; } }
@@ -48,6 +51,7 @@ export class Ui {
   /** Only a finished plate can be printed. */
   print() { if (this.g.finished(this.g.world.key)) this.g.print = !this.g.print; }
   update(dt: number) {
+    if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';
     if (this.busy > 0) { this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; } else if (this.queue.length && this.t <= 0) { this.cap.textContent = this.queue.shift()!; this.cap.style.opacity = '1'; this.busy = 6.5; }
   }
