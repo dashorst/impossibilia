@@ -3,7 +3,7 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
+export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** How far the eye climbs at most to look over a wall behind the walker. Under a ceiling less is more. */ climb?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
@@ -64,7 +64,7 @@ export class Orbit {
     if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); this.slip = 0; v = this.view(this.pitch + this.raise); pull = Math.min(1, this.room(v.clone().negate()) / this.dist); }
     else if (col && this.dist < held) {
       const rays = this.dist * w.scale; let best = -1, up = 0;
-      for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
+      for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch, s.climb ?? 9), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
       this.raise += (up - this.raise) * (1 - Math.exp(-dt * (up > this.raise ? 8 : 1.6))); v = this.view(this.pitch + this.raise); pull = this.free(w, col, v, rays);
       // pinned in a corner it swings round to the side with the most room, as long as nobody is steering it
       this.steep = this.pitch + up > STEEP && this.pitch < STEEP && this.idle > BORED ? this.steep + dt : 0; const pinned = best * this.dist <= PINNED;
