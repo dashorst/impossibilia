@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Rescue } from '../engine/rescue';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
 import { Echo } from '../engine/echo';
@@ -157,7 +158,7 @@ export function canalWorld(game: Game): World {
 
   // ---- where the walker is -------------------------------------------------------------------
   type Place = { on: 'ground' } | { on: 'ring'; s: number; v: number } | { on: 'link'; i: number; t: number; w: number } | { on: 'boat'; b: number; ride: number; off: number } | { on: 'hop'; from: { s: number; v: number; y: number }; b: number; board: boolean; v: number; t: number } | { on: 'well'; up: boolean; y: number; vy: number };
-  let place = { on: 'ground' } as Place, anchor = ring.corner[0], loS = 0, hiS = 0, turned = 0, lastAng = 0, gazing = 0, wake = 0, wakeB = 0, foamFade = 0, echo: Echo | null = null, springA = 0;
+  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], loS = 0, hiS = 0, turned = 0, lastAng = 0, gazing = 0, wake = 0, wakeB = 0, foamFade = 0, echo: Echo | null = null, springA = 0;
   const gapTo = (s: number, c: number) => mod(s - c + L / 2, L) - L / 2, enterRing = (s: number, v: number) => { place = { on: 'ring', s, v }; loS = hiS = s; };
   const wonders = [
     { id: 'down', line: 'All the way round, downhill, back to the source.' }, { id: 'up', line: 'Uphill all the way, and no higher.' }, { id: 'turn', line: 'From above the water has nowhere to hide its trick.' },
@@ -181,13 +182,13 @@ export function canalWorld(game: Game): World {
           const d = V3(WELL.x - k.pos.x, 0, WELL.z - k.pos.z), l = d.length(); if (l < SHAFT + .55 && (d.dot(wish) / Math.max(l, .01) > .5 || !k.grounded)) { place = { on: 'well', up: false, y: 0, vy: 2.2 }; k.grounded = false; gm.emit('jump', {}); return; }
           for (let i = 0; i < links.length; i++) { const l2 = links[i], rel = k.pos.clone().sub(l2.end), along = rel.dot(l2.dir), w = rel.dot(V3(-l2.dir.z, 0, l2.dir.x)); if (Math.abs(along) < .45 && Math.abs(w) < .75 && wish.dot(l2.dir) < -.2) { anchor = nearLift(ring.corner[l2.e]); place = { on: 'link', i, t: .98, w }; return; } }
         }
-        k.step(collider, wish, run, jump, dt); return;
+        if (!rescue.step(k, LAKE, dt)) k.step(collider, wish, run, jump, dt); return;
       }
       k.up.copy(Y); k.grounded = true; if (wish.lengthSq() > .01 && place.on !== 'boat') k.fwd.lerp(wish, 1 - Math.exp(-dt * 12)).setY(0).normalize();
       if (place.on === 'well') { // down through the water and out of the spring, one continuous movement for the camera
         k.grounded = false; const c = place.up ? V3() : WELL; place.vy -= (place.up ? 7.4 : 13) * dt; place.y += place.vy * dt; const pull = 1 - Math.exp(-dt * 7);
         if (!place.up) { k.pos.x += (c.x - k.pos.x) * pull; k.pos.z += (c.z - k.pos.z) * pull; k.pos.y = place.y; if (place.y < -2.6) { const shift = V3(-WELL.x, TOP + .42 - 2.6 + 2.6 - .8, -WELL.z), T = new THREE.Matrix4().makeTranslation(shift); k.transform(T); gm.orbit.transform(T); gm.avatar.transform(T); place = { on: 'well', up: true, y: k.pos.y, vy: 8.6 }; foamFade = 1; springA = Math.atan2(gm.orbit.dir.z, gm.orbit.dir.x); } }
-        else { k.pos.y = place.y; const out = Math.max(0, 1 - Math.max(0, place.vy) / 4); k.pos.x = Math.cos(springA) * 3 * out * out; k.pos.z = Math.sin(springA) * 3 * out * out; if (place.vy < 0) { k.pos.x = Math.cos(springA) * Math.min(3, 3 - 1.2 + -place.vy * .25); k.pos.z = Math.sin(springA) * Math.min(3, 1.8 + -place.vy * .25); } if (place.vy < 0 && place.y < TOP) { k.pos.y = TOP; k.vel.set(0, 0, 0); place = { on: 'ground' }; k.grounded = true; gm.wonder('well'); } }
+        else { k.pos.y = place.y; const out = Math.max(0, 1 - Math.max(0, place.vy) / 4); k.pos.x = Math.cos(springA) * 3 * out * out; k.pos.z = Math.sin(springA) * 3 * out * out; if (place.vy < 0) { k.pos.x = Math.cos(springA) * Math.min(3, 3 - 1.2 + -place.vy * .25); k.pos.z = Math.sin(springA) * Math.min(3, 1.8 + -place.vy * .25); } if (place.vy < 0 && place.y < TOP) { k.pos.y = TOP; k.vel.set(0, 0, 0); place = { on: 'ground' }; k.grounded = true; rescue.reset(k); gm.wonder('well'); } }
         k.vy = 0; k.speed = 0; return;
       }
       if (place.on === 'ring') {
@@ -201,7 +202,7 @@ export function canalWorld(game: Game): World {
         }
       } else if (place.on === 'link') {
         const l = links[place.i], side = V3(-l.dir.z, 0, l.dir.x), len = l.end.distanceTo(ring.at(ring.corner[l.e], l.out ? -HALF : HALF)); place.t += k.vel.dot(l.dir) * dt / len; place.w = clamp(place.w + k.vel.dot(side) * dt, -.58, .58);
-        if (place.t > 1) { const w = place.w; place = { on: 'ground' }; k.pos.copy(l.end).addScaledVector(l.dir, .3).addScaledVector(side, w).setY(0); return; }
+        if (place.t > 1) { const w = place.w; place = { on: 'ground' }; k.pos.copy(l.end).addScaledVector(l.dir, .3).addScaledVector(side, w).setY(0); rescue.reset(k); return; }
         if (place.t < 0) { const w = place.w, th = ring.heading(ring.corner[l.e]); enterRing(anchor + w * (side.x * Math.cos(th) + side.z * Math.sin(th)), l.out ? -PATH[1] : PATH[1]); }
       }
       // the ring slides under the walker; feet and cloth ride along with it
@@ -216,7 +217,7 @@ export function canalWorld(game: Game): World {
       } else if (place.on === 'hop') { const t = place.t, v = place.from.v + ((place.board ? b!.v : place.v) - place.from.v) * t, y0 = place.from.y, y1 = place.board ? WATER + .15 : 0; ring.at(anchor, v, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * .5, k.pos); k.grounded = false; if (t >= 1) { k.grounded = true; if (place.board) place = { on: 'boat', b: place.b, ride: 0, off: 0 }; else enterRing(anchor, place.v); } }
       k.speed = place.on === 'boat' || place.on === 'hop' ? 0 : Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
-    placed(gm) { const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
+    placed(gm) { rescue.reset(gm.walker); const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
 
     update(gm: Game, dt) {
       const eye = gm.orbit.cam.position; if (place.on === 'ground' || place.on === 'well') { stepBoats(gm, dt); const w = ring.nearest(gm.walker.pos).s, d = gapTo(w, anchor); anchor += d * Math.min(1, dt * 3); }
@@ -229,7 +230,7 @@ export function canalWorld(game: Game): World {
       // the pool: stand at its edge and look into it for a while
       const d = gm.walker.pos.distanceTo(POOL), look = V3(0, 0, -1).applyQuaternion(gm.orbit.cam.quaternion), hit = look.y < -.05 ? eye.clone().addScaledVector(look, (poolY - eye.y) / look.y) : null; gazing = d < 4.8 && gm.walker.speed < .5 && hit && hit.distanceTo(POOL) < 3.6 ? gazing + dt : 0; if (gazing > 3) gm.wonder('season', POOL);
       foamFade = Math.max(0, foamFade - dt * 2.2); if (foamFade > 0) { gm.pipe.fade = Math.max(gm.pipe.fade, foamFade); gm.pipe.fadeColor.set('#e9fff4'); } else gm.pipe.fadeColor.set('#efe6d2');
-      (world as any).debug = { place, anchor, ring, gap: ring.gap(eye), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL };
+      (world as any).debug = { stairA, place, anchor, ring, gap: ring.gap(eye), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL };
     },
     camera(gm, dt) { const o = gm.orbit; if (o.overview > .2) { const min = .52 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); } if (place.on === 'well') o.pitch += (1.05 - o.pitch) * (1 - Math.exp(-dt * 5)); },
     dispose() { game.pipe.fadeColor.set('#efe6d2'); },
