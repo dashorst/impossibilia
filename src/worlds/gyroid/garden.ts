@@ -16,7 +16,7 @@ type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sat = (t: number) => Math.min(1, Math.max(0, t)), ease = (t: number) => t * t * (3 - 2 * t);
 interface Plant { /** Where it is rooted, on the face it stands on. */ p: V3; n: V3; side: number; /** The same place on the face it was planted from. */ back: V3; turn: THREE.Quaternion; s: number; kind: number; ph: number; /** Seconds until it comes up. */ wait: number; grown: number; open: number; woken: boolean; /** Seconds since it opened. */ since: number; /** Planted by a step, and not by the end of it all. */ own: boolean }
 /** How many of their own flowers somebody has to walk past. */
-export const NEED = 100;
+export const NEED = 45;
 const OWN = 460, SEE = 34, NEAR = 14, PETAL = 5, STEM = 6, HEART = 7;
 const TUNE = [0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 4, 5, 3];
 
