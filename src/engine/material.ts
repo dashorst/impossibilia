@@ -123,7 +123,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
           float t = dot(vW - uEye, f), r = length(vW - uEye - f * t)${ws.tallCut ? ', near = dist' : ''};
           ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); near = length(q); }` : ''}
-          float e = min(r - uCut.x * mix(.35, 1., sat(t / fl)) * .8, ${ws.tallCut ? 'near' : 'dist'} - uCut.z * .82), px = fwidth(e) + 1e-5;   // taken out here: inside the branch it is undefined along the edge of the branch, and draws a dotted line there
+          float e = min(r - uCut.x * mix(.35, 1., sat(t / fl)) * .8, ${ws.tallCut ? 'near' : 'dist'} - uCut.z * .82), px = min(fwidth(e), dist * .012) + 1e-5;   // taken out here: inside the branch it is undefined along the edge of the branch, and draws a dotted line there
           if (t < fl - 1.4 * uUnit && vMat.w > -.5 && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
             if (e < 0.) discard;
             cutLine = smoothstep(px * 2.6, px * 1.4, e);
