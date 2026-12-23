@@ -37,6 +37,14 @@ Nothing blocks, nothing hurts, nothing is explained. Each world holds six *wonde
 you have experienced them) and twelve *tesserae* (floating pieces of that world's tiling). Finding one is a chord, an ink
 ring and one line of small type that fades. `Tab` opens the folio, the only screen in the game.
 
+## The ending
+
+`coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens
+with the tenth plate, by itself, and the folio shows a way back from then on. The Surveyor walks along their own measuring tape,
+680 m of it, hung in space as a closed knot. The ten prints stand across it in the order in which they were made; each tears open,
+and the light, the weather, the sound and a few animals of its world come along. The numbers only go up, and whoever comes round
+stands on 0. The camera then draws back until the whole knot is in view, and the last line is set on the picture.
+
 ## Invariants
 
 - No fall is ever a failure. Edges either hold you, or falling is the point. Whoever leaves the world all the same falls back in
