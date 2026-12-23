@@ -133,8 +133,8 @@ export class Pipeline {
         float asp = uTexel.x / uTexel.y;
         float a0 = ign(gl_FragCoord.xy) * PI; float j = fract(ign(gl_FragCoord.yx + 17.) + .5);
         float vis = 0.;
-        for (int k = 0; k < 3; k++) {
-          float a = a0 + float(k) * PI / 3.; vec2 dir = vec2(cos(a) * asp, sin(a));
+        for (int k = 0; k < 2; k++) {
+          float a = a0 + float(k) * PI / 2.; vec2 dir = vec2(cos(a) * asp, sin(a));
           vec3 dv = vec3(cos(a), sin(a), 0.);
           vec3 oDir = normalize(dv - V * dot(dv, V)); vec3 ax = cross(oDir, V);
           vec3 pn = N - ax * dot(N, ax); float pl = length(pn);
@@ -152,7 +152,7 @@ export class Pipeline {
           b1 = nA + min(b1 - nA, PI * .5); b2 = nA + max(b2 - nA, -PI * .5);
           vis += pl * .25 * (-cos(2. * b1 - nA) + cos(nA) + 2. * b1 * sin(nA) - cos(2. * b2 - nA) + cos(nA) + 2. * b2 * sin(nA));
         }
-        o = vec4(sat(vis / 3.), -P.z, 0., 1.);
+        o = vec4(sat(vis / 2.), -P.z, 0., 1.);
       }`);
     this.pass('aoBlur', /* glsl */ `
       layout(location=0) out vec4 o;
