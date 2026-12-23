@@ -101,7 +101,7 @@ export class Game {
     o.update(k, inp, w.collider, dt); w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { this.pipe.ring.w += dt * this.ringSpeed * (.35 + this.pipe.ring.w * .03); this.pipe.ringWidth = 11 + this.pipe.ring.w * .3; if (this.pipe.ring.w > 520) this.pipe.ring.w = -1; }
-    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.dist, 26) * .07) * k.scale, o.dist > 3.4 && o.overview < .35 ? 1 : 0, 0, 0);
+    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.reach, 26) * .07) * k.scale * THREE.MathUtils.smoothstep(o.reach, 2.6, 4.4), o.reach > 2.6 && o.overview < .35 ? 1 : 0, 0, 0);
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
   private stepLamps() {

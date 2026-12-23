@@ -75,7 +75,7 @@ const PATTERNS = /* glsl */ `
   else if (pt == 11.) { // brick
     vec2 u = vec2(an.z > .7 ? vP.x : an.x > .7 ? vP.z : vP.x + vP.z, vP.y); if (vW.x < ${(-T).toFixed(1)}) u = vec2(an.y > .7 ? vP.z : vP.y, vP.x); else if (vW.z < ${(-T).toFixed(1)}) u = vec2(an.x > .7 ? vP.y : an.y > .7 ? vP.x : vP.x + vP.y, vP.z); u /= vec2(.34, .13); float r0 = floor(u.y); u.x += .5 * mod(r0, 2.); vec2 f = abs(fract(u) - .5); float id = hash12(vec2(floor(u.x), r0)); float jt = max(smoothstep(.44, .48, f.x), smoothstep(.36, .44, f.y)); s.albedo = mix(s.albedo * (.6 + id * .65), vec3(.3, .25, .27), jt * .8); s.rough = .9; }
   else if (pt == 12.) { // roots one eats: creases round the girth, soil at the collar, a little snow
-    float cr = texture(uNoise, vec3(vP.xy * .5, vP.z * 3.4)).r, c2 = texture(uNoise, vec3(vP.xy * 1.4, vP.z * 9.)).b, hh = -vW.z - ${T.toFixed(1)}; s.albedo *= (.62 + .7 * smoothstep(.35, .62, cr)) * (.86 + c2 * .28); s.albedo = mix(s.albedo, vec3(.07, .035, .025), smoothstep(.5, .16, hh + (cr - .5) * .5)); s.albedo = mix(s.albedo, vec3(.6, .63, .76), smoothstep(.62, .72, texture(uNoise, vP * 1.1 + 2.).r + (-vPN.z) * .12) * .8); s.rough = .7 + c2 * .2; }
+    float cr = texture(uNoise, vec3(vP.xy * .5, vP.z * 3.4)).r, c2 = texture(uNoise, vec3(vP.xy * 1.4, vP.z * 9.)).b, hh = -vW.z - ${T.toFixed(1)}; s.albedo *= (.62 + .7 * smoothstep(.35, .62, cr)) * (.86 + c2 * .28); s.albedo = mix(s.albedo, vec3(.07, .035, .025), smoothstep(.5, .16, hh + (cr - .5) * .5)); s.albedo = mix(s.albedo, vec3(.6, .63, .76), smoothstep(.34, .52, -vPN.z + (texture(uNoise, vP * 1.1 + 2.).r - .5) * .55) * .85); s.rough = .7 + c2 * .2; }
   else if (pt == 14.) { // wicker
     vec2 u = (an.y > .7 ? vP.xz : an.z > .7 ? vP.xy : vP.zy) / vec2(.12, .045); float w = sin(u.x * 3.1416) * (mod(floor(u.y), 2.) * 2. - 1.), e = abs(fract(u.y) - .5); s.albedo *= (.62 + .4 * w * w) * mix(1., .35, smoothstep(.36, .5, e)) * (.85 + hash12(floor(u)) * .3); s.rough = .85; }
   else if (pt == 13.) { // limewashed boards
@@ -360,6 +360,9 @@ export function houseWorld(game: Game): World {
     for (const q of full) q.lamp.c.copy(q.c).multiplyScalar(q.far ? (inYard ? 1 : away) : (inHall ? 1 : near)); burning = lamps.filter((l) => l.c.r + l.c.g + l.c.b > dark);
   };
 
+  /** Which of the six floors the walker stands on. */
+  const under = (gm: Game) => UPS.reduce((best, u, k) => u.dot(gm.walker.up) > UPS[best].dot(gm.walker.up) ? k : best, 0);
+
   const world: World = {
     key: 'house', name: 'The House With Three Floors', shader: ws, scene, collider, wonders, tesserae, get lamps() { return burning; }, route,
     footing: { mode: 'cling', edge: 'hold', normal: upAt, sided: true, skirt: true, climb: (_n, p) => Math.abs(clearance(p)) < .08 },
@@ -371,6 +374,13 @@ export function houseWorld(game: Game): World {
     /** Stepping into the well: the same step, seen from the other room, is a step out of the air over the cushions. */
     wrap(gm: Game) { const k = gm.walker; if (k.up.z < .9 || k.pos.z > .5 || Math.hypot(k.pos.x - Pc.x, k.pos.y - Pc.y) > WELL.r - .25) return null; k.grounded = false; k.vy = -1; k.body = null; falling = true; gm.ripple(HANG); return M; },
     placed() { falling = false; ride.forget(); basket.forget(); },
+    sound(gm) {
+      const p = gm.walker.pos, far = THREE.MathUtils.smoothstep(-lift(p), T * .3, T), near = (k: number, x: number, z: number, a: number, b: number) => 1 - THREE.MathUtils.smoothstep(p.distanceTo(on(k, x, 0, z)), a, b), side = under(gm);
+      const cup = 1 - THREE.MathUtils.smoothstep(p.distanceTo(CUP), 3, 12), green = side === GARDEN ? 1 : .15;
+      if (far > .5) return { wind: side === ROOF ? 1 : side === WINTER ? .8 : .45, paper: side === YARD ? 1 : 0, clock: side === ROOF ? .7 : .1, fire: side === WINTER ? near(WINTER, POT.z, POT.x, 4, 14) : 0, deep: .6 };
+      return { clock: side === MAPS ? 1 : .55, paper: side === READING ? 1 : .25, water: cup * .9 + green * .35, crickets: green, leaves: green, deep: .5, fire: cup * .4 };
+    },
+    step(gm) { const side = under(gm); return side === WINTER ? 'snow' : side === GARDEN ? 'grass' : side === READING ? 'wood' : 'stone'; },
     draw(gl, cam, gm) {
       // the engine burns the ten nearest lamps itself; of the others the house takes the nearest ones that are lit
       const eye = V().setFromMatrixPosition(cam.matrixWorld), taken = (l: Lamp) => { for (let i = 0; i < U.uLampN.value; i++) { const q = U.uLampPos.value[i]; if (Math.abs(q.x - l.p.x) + Math.abs(q.y - l.p.y) + Math.abs(q.z - l.p.z) < 1e-4) return true; } return false; };

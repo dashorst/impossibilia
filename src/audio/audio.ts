@@ -11,7 +11,7 @@ export interface Score { root: number; scale: number[]; tempo: number; tone: 'gl
 const PLAN: Record<string, { amb: Ambience; score: Score; step: Step }> = {
   stair: { amb: { wind: .5, leaves: .6, birds: .5, bells: .5, water: .35 }, score: { root: 50, scale: [0, 2, 4, 7, 9], tempo: 50, tone: 'glass' }, step: 'stone' },
   canal: { amb: { water: .8, birds: .4, leaves: .3, crickets: .15 }, score: { root: 53, scale: [0, 2, 5, 7, 10], tempo: 46, tone: 'pluck' }, step: 'stone' },
-  house: { amb: { clock: .7, paper: .3, deep: .3, water: .5, crickets: .4, leaves: .4, fire: .5 }, score: { root: 45, scale: [0, 2, 3, 7, 8], tempo: 54, tone: 'reed' }, step: 'wood' },
+  house: { amb: { wind: .45, clock: .7, paper: .3, deep: .3, water: .5, crickets: .4, leaves: .4, fire: .5 }, score: { root: 45, scale: [0, 2, 3, 7, 8], tempo: 54, tone: 'reed' }, step: 'wood' },
   city: { amb: { city: .8, rain: .6, deep: .3 }, score: { root: 48, scale: [0, 3, 5, 7, 10], tempo: 58, tone: 'glass' }, step: 'metal' },
   meadow: { amb: { wind: .35, leaves: .4, birds: .7, crickets: .6, water: .7 }, score: { root: 55, scale: [0, 2, 4, 6, 9], tempo: 44, tone: 'pluck' }, step: 'grass' },
   town: { amb: { surf: .7, wind: .35, birds: .3, bells: .2 }, score: { root: 52, scale: [0, 2, 4, 7, 11], tempo: 52, tone: 'glass' }, step: 'stone' },
