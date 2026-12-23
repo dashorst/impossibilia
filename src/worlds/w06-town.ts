@@ -10,7 +10,7 @@ import { bench, flight, rock } from '../engine/kit';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
-import { LOOK } from '../engine/pipeline';
+import { LAYER, LOOK } from '../engine/pipeline';
 import { Rescue } from '../engine/rescue';
 import { U } from '../engine/uniforms';
 import { waterMaterial, waterPlane } from '../engine/water';
@@ -103,7 +103,9 @@ export function townWorld(game: Game): World {
       jetG.mesh(P, N, I, { flex: F }); for (let i = 0; i <= n; i++) for (let j = 0; j <= S; j++) jetG.mat[(from + i * (S + 1) + j) * 4 + 3] = i / n; } }
   const jet = new THREE.InstancedMesh(jetG.build(), inkMaterial(ws, { side: THREE.DoubleSide, solid: true, hatch: 0, grain: 0, castShadow: false, surface: '{ float w = vMat.w, k = vMat.z, n = texture(uNoise, vec3(w * 19. - uTime * .3, k * 5.3, k * 2.1)).r, m = texture(uNoise, vec3(w * 83. - uTime * 1.3, k * 3.7 + .4, vPN.x * .2)).g; if (n * .55 + m * .45 < mix(.3, .56, smoothstep(0., .5, w)) ) discard; }', finish: 'col = mix(vec3(.75, .9, 1.05), vec3(1.5), pow(1. - nv, 2.)) * (uSkyAmb + uSunColor * .26);' }), copies.powers.length); jet.frustumCulled = false; copies.powers.forEach((c, i) => jet.setMatrixAt(i, c.m)); scene.add(jet);
 
-  const flock = new Foldwings(ws, 26, { center: V3(0, 26, 0), radius: 46, height: 12, colors: ['#ffffff', '#eef3f8', '#ffffff'], size: 1.7 }), flocks = copies.powers.filter((c) => c.n > -4 && c.n < 2).map((c) => { const m = new THREE.InstancedMesh(flock.mesh.geometry, flock.mesh.material, 26); m.instanceMatrix = flock.mesh.instanceMatrix; m.instanceColor = flock.mesh.instanceColor; m.matrixAutoUpdate = false; m.matrix.copy(c.m); m.frustumCulled = false; m.userData.noShadow = true; scene.add(m); return m; }); void flocks;
+  // boats that sail the spiral channel outward for ever; each is larger by the time it comes round
+  const sg2 = [T.blue, T.red].map((c) => { const g = new Geo(77); g.paint({ collide: false }); caique(g, 0, c, true); return g; }), SAIL = [40, 175, 300], ships = sg2.map((g) => { const m = new THREE.InstancedMesh(g.build(), stone, SAIL.length * copies.powers.length); m.frustumCulled = false; scene.add(m); return m; });
+  const flock = new Foldwings(ws, 26, { center: V3(0, 17, 0), radius: 38, height: 6, colors: ['#ffffff', '#eef3f8', '#ffffff'], size: 1.7 }), flocks = copies.powers.filter((c) => c.n > -4 && c.n < 2).map((c) => { const m = new THREE.InstancedMesh(flock.mesh.geometry, flock.mesh.material, 26); m.instanceMatrix = flock.mesh.instanceMatrix; m.instanceColor = flock.mesh.instanceColor; m.matrixAutoUpdate = false; m.matrix.copy(c.m); m.frustumCulled = false; m.userData.noShadow = true; scene.add(m); return m; }); void flocks;
   const wicks = [new Wickstilt(ws, at(88, 5, street(88)), sigma(88), '#1f5fb4', 7), new Wickstilt(ws, at(168, 3.2, street(168)), sigma(168) * .9, '#c8482f', 23)], homes = wicks.map((w) => w.pos.clone()), footing = castGround(game), wickEcho = wicks.map((w) => { scene.add(w.root); return new Echo(scene, w.root, [-2, -1, 1].map(G)); }); let echo: Echo | null = null;
 
   // ---- the walker ----------------------------------------------------------------------------
@@ -118,7 +120,7 @@ export function townWorld(game: Game): World {
 
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, copies: [-2, -1, 0, 1].map(G), look: LOOKS,
-    cam: { ...CAM, start: 10, pitch: .2, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45 },
+    cam: { ...CAM, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45 },
     spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate() },
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {
@@ -145,7 +147,8 @@ export function townWorld(game: Game): World {
     update(gm: Game, dt) {
       const k = gm.walker, cam = gm.orbit.cam, u = U.uUnit.value; sunAt(); U.uFog.value.set(LOOKS.fog[0] * (1 - .75 * glass) / u, LOOKS.fog[1] / u, 0, LOOKS.fog[3]); copies.cull(cam, [24, 130], 1.35, cam.fov / world.cam.fov); sea.scale.set(9000 * u, 1, 9000 * u); sea.position.set(cam.position.x, 0, cam.position.z); sea.updateMatrixWorld();
       let i = 0; for (const c of copies.powers) hubs.forEach((h, j) => { wheel.setMatrixAt(i++, M.multiplyMatrices(c.m, h).multiply(RZ.makeRotationZ(gm.time * .35 + j))); }); wheel.instanceMatrix.needsUpdate = true;
-      flock.update(gm, dt); wicks.forEach((w, q) => { w.update(gm, footing, homes[q], 5 * w.size, dt); wickEcho[q].update(); }); echo ??= new Echo(scene, gm.avatar.root, [1, -1, 2, -2, 3, -3].map(G), { shadow: true }); echo.update();
+      ships.forEach((m, j) => { let q = 0; SAIL.forEach((x, n) => { const X = x + j * 62 + gm.time * 1.5, turns = Math.floor(X / LEN), z = 33 + j * 7 + Math.sin(X * .05 + n) * 3; M.copy(frame(X - turns * LEN)).multiply(RZ.makeRotationFromEuler(new THREE.Euler(Math.sin(gm.time * .9 + n) * .05, 0, Math.sin(gm.time * .7 + n * 2) * .035)).setPosition(0, .06, z)); for (const c of copies.powers) m.setMatrixAt(q++, RZ.multiplyMatrices(c.m, M)); }); m.instanceMatrix.needsUpdate = true; });
+      flock.update(gm, dt); wicks.forEach((w, q) => { w.update(gm, footing, homes[q], 5 * w.size, dt); wickEcho[q].update(); const close = w.pos.distanceTo(cam.position) < 40 * k.scale; w.root.traverse((o) => { if (((o as THREE.Mesh).material as { shadowTwin?: unknown } | undefined)?.shadowTwin) { if (close) o.layers.enable(LAYER.shadow); else o.layers.disable(LAYER.shadow); } }); }); echo ??= new Echo(scene, gm.avatar.root, [1, -1, 2, -2, 3, -3].map(G)); echo.update();
       const fp = at(FOUNTAIN.x, FOUNTAIN.z, fy), fd = Math.min(...[-1, 0, 1].map((n) => fp.clone().applyMatrix4(G(n)).distanceTo(k.pos) / (sigma(FOUNTAIN.x) * RATIO ** n))), look = V3(0, 0, -1).applyQuaternion(cam.quaternion); let along = 0; for (const n of [-2, -1, 0]) for (const t of [.55, .7, .82]) along = Math.max(along, arcAt(t).applyMatrix4(G(n)).sub(cam.position).normalize().dot(look)); wet = fd < 5 && along > .9 ? wet + dt : 0; if (wet > 2) gm.wonder('fountain');
       let sx = th * R0; for (let i = 0; i < 4; i++) sx += localOf(sx, k.pos).x; const sz = localOf(sx, k.pos).z; (world as any).debug = { th, x: th * R0, sx, sz, acc, scale: k.scale, lift, knocked, slipped, pier: onPier(k.pos), PIER, gateX, gateZ, ratio, FOUNTAIN, VIEW, LEN, at, street, sigma, outward, frame, G, LANE_IN, LANE_OUT, QUAY, GLASS, gy, glass, wet, jetIn: (q: THREE.Vector3) => { const n = Math.round(Math.log(q.length() / at(FOUNTAIN.x, FOUNTAIN.z).length()) / Math.log(RATIO)); return arcAt(.72).applyMatrix4(G(n - 1)); }, counts: copies.meshes.reduce((a, m) => a + m.count, 0) };
     },
@@ -153,6 +156,6 @@ export function townWorld(game: Game): World {
   settle({ walker: { pos: world.spawn.p, scale: 1 } } as Game); game.walker.scale = size(); sunAt(); void STEP;
   return world;
 }
-const LOOKS = { ...LOOK, sunDir: [.72, .62, -.46] as [number, number, number], sunColor: '#fff3dc', sunPower: 2.5, skyAmb: '#8fb6f2', midAmb: '#a9bcd8', lowAmb: '#c7b594', ambPower: .56, zenith: '#1557b8', horizon: '#c4e2f4', nadir: '#5f9fd0', skyPower: 1, cloud: [.42, .22, .9, 1.05] as [number, number, number, number], cloudTint: '#ffffff', fogColor: '#bfdcf0', fog: [.0011, .008, 0, .1] as [number, number, number, number], mist: [0, 0, .1, .02] as [number, number, number, number], shafts: .12, exposure: .74, contrast: 1.1, saturation: 1.16, shadowTint: '#cddcff', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .55, vignette: .26, aoTint: '#1c2c55', aoRadius: 1.5 };
+const LOOKS = { ...LOOK, sunDir: [.72, .62, -.46] as [number, number, number], sunColor: '#fff3dc', sunPower: 2.38, skyAmb: '#8fb6f2', midAmb: '#a9bcd8', lowAmb: '#c7b594', ambPower: .56, zenith: '#1557b8', horizon: '#c4e2f4', nadir: '#5f9fd0', skyPower: 1, cloud: [.42, .22, .9, 1.05] as [number, number, number, number], cloudTint: '#ffffff', fogColor: '#a8cdf2', fog: [.0015, .008, 0, .1] as [number, number, number, number], mist: [0, 0, .1, .02] as [number, number, number, number], shafts: .12, exposure: .74, contrast: 1.1, saturation: 1.16, shadowTint: '#cddcff', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .55, vignette: .26, aoTint: '#1c2c55', aoRadius: 1.5, lamp: .3 };
 /** Silver-green crown on the trunk that the stone mesh carries. */
 function olive(g: Geo, R: ReturnType<typeof rng>, h: number, lod: number) { const c = ['#8fa67c', '#a9ba92', '#77916a']; for (let i = 0; i < 6; i++) { const a = i * 2.4, r = i ? .62 + R() * .25 : 0, s = .5 + R() * .25; g.at(Math.cos(a) * r, h * .74 + (i ? R() * .7 - .35 : .35), Math.sin(a) * r, () => { bush(g, R, s, s * .85, s, c, [], lod ? .5 : 1.7); g.at(0, .02, 0, () => bush(g, R, s, s * .6, s, c, [], lod ? .4 : 1.2), 0, 1, Math.PI); }); } }
