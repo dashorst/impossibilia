@@ -130,7 +130,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         s.albedo *= 1. + (g1 * .22 + g2 * .1) * uM.y;
         s.rough = sat(s.rough + g1 * .3 * uM.y);
         ${o.surface ?? ''}
-        if (left < ign(gl_FragCoord.xy)) discard;   // a grain that is even over any nine pixels, for the last pass to blur away
+        if (left < ign(gl_FragCoord.xy)) discard;   // an even grain, for the last pass to blur away
         vec3 N = s.N;
         float dith = ign(gl_FragCoord.xy);
         float ndl = dot(N, uSunDir);
@@ -178,7 +178,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         float fade = exp(-dist * uFog.x * .9);
         col = applyFog(col, vW);
         ${ws.air ?? ''}
-        oColor = vec4(min(col, vec3(60.)), 1.);
+        oColor = vec4(min(col, vec3(60.)), left);   // how far this has faded, for the last pass
         oGeo = vec4(octEnc(normalize((viewMatrix * vec4(N, 0.)).xyz)), ink, s.hatch * fade);
       }`,
   }) as InkMaterial;
