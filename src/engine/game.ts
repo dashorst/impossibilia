@@ -10,7 +10,7 @@ import { Walker } from './walker';
 import type { Lamp, World, WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean } }
 
 export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number }
 const KEY = 'impossibilia.v1';
@@ -20,7 +20,7 @@ export class Game {
   world!: World; index = -1; avatar!: Avatar; time = 0; paused = false;
   readonly save: Save; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
-  private tiles!: THREE.InstancedMesh; private tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
+  tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   private pending: number | null = null; private fadeT = 0; private ringSpeed = 34;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;

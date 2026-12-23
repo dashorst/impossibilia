@@ -8,6 +8,10 @@ export interface WorldShader {
   sky?: string;
   /** Must define `vec3 warp(vec3 worldPos)`. Runs on every vertex, shadow pass included. */
   warp?: string;
+  /** GLSL run in every material after the lamps. May add to `light` and `spec`; `s`, `N`, `V`, `nv`, `vW` are ready. */
+  light?: string;
+  /** GLSL run in every material on `vec3 col` after fog: glowing air, haze. */
+  air?: string;
   /** Extra uniforms visible to every material of the world. */
   uniforms?: Record<string, THREE.IUniform>;
 }
@@ -158,6 +162,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           vec3 H = normalize(V + L);
           spec += uLampCol[i] * at * nl * min(ggx(sat(dot(N, H)), max(s.rough, .12)), 12.) * .06;
         }
+        ${ws.light ?? ''}
         vec3 col = s.albedo * light * (1. - s.metal) + spec + s.emissive;
         ${o.finish ?? ''}
         float tone = luma(light) * .5 + luma(s.albedo) * .16;
@@ -167,6 +172,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         if (s.hatch > 0.) { ink = engrave(vP, normalize(vPN), tone); }
         float fade = exp(-dist * uFog.x * .9);
         col = applyFog(col, vW);
+        ${ws.air ?? ''}
         oColor = vec4(min(col, vec3(60.)), 1.);
         oGeo = vec4(octEnc(normalize((viewMatrix * vec4(N, 0.)).xyz)), ink, s.hatch * fade);
       }`,
