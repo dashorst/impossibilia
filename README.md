@@ -39,9 +39,11 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | --- | --- |
 | `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
+| `tools/all.sh <outdir>` | All of the checks below that give a yes or a no, over one build. |
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |
 | `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
+| `tools/town.mjs` | Does somebody with only keys and mouse find each wonder of the town in more than one way, and does holding W keep them going? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
 | `tools/canal.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the canal in more than one way? |
 | `tools/cut.mjs <dir> <worlds>` | What does it look like where the picture is cut open to show the walker? |
