@@ -113,7 +113,7 @@ void measure(vec2 q, out float dc, out float dn, out float ds, out float dv, out
 }`;
 
 export function discWorld(_game: Game): World {
-  const ws: WorldShader = { common: PLANE, light: LIGHT, sky: SKY }, scene = new THREE.Scene(), R = rng(71);
+  const ws: WorldShader = { tallCut: 5.6, common: PLANE, light: LIGHT, sky: SKY }, scene = new THREE.Scene(), R = rng(71);
   const NAVY = '#12305f', LAPIS = '#1f56a8', TEAL = '#2a9a9c', IVORY = '#d9cfb4', GOLD = '#e2a63a', CORAL = '#e0715a', ROSE = '#f0a48c', LIGHTC = '#ffc566';
   const tiles = patch(6.5), MAX = tiles.length;
 

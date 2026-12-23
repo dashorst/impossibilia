@@ -1,0 +1,7 @@
+// Films a stretch of the bot's route. Put `const SKIP = seconds to walk first, FAR = [[from, to], ...], WIDE = distance;` in front of it.
+const o = g.orbit, V = g.walker.pos.constructor;
+if (!g.__init) { g.__init = 1; let leg = 0; const R = g.world.route, flat = (q) => q.addScaledVector(g.walker.up, -q.dot(g.walker.up));
+  g.script = (gm, d) => { for (let k = 0; k < 6 && leg < R.length; k++) { const L = R[leg]; if (typeof L === 'function') { const p = L(gm, d); if (!p) { leg++; continue; } if (SKIP > 0 || g.__cam) { gm.input.yaw += p.yaw ?? 0; gm.input.pitch += p.pitch ?? 0; gm.input.zoom += p.zoom ?? 0; } return { wish: p.wish ?? new V(), run: true, jump: !!p.jump }; } const q = flat(L.clone().sub(gm.walker.pos)); if (q.length() < .6) { leg++; continue; } return { wish: q.normalize(), run: true }; } return { wish: new V(), run: false }; };
+  for (let i = 0; i < SKIP * 60; i++) g.update(1 / 60); g.pitch0 = Math.max(.22, g.world.cam.pitch ?? .25); if (FAR[0]?.[0] === 0) o.want = o.dist = WIDE; else o.want = o.dist = g.world.cam.start; }
+const far = FAR.some(([a, b]) => t >= a && t < b); o.want += ((far ? WIDE : g.world.cam.start) - o.want) * Math.min(1, dt * 1.7);
+if (far) { g.input.yaw += dt * .13; } else { o.pitch += (g.pitch0 - o.pitch) * dt; const f = g.walker.fwd.clone(); f.addScaledVector(o.up, -f.dot(o.up)); if (f.length() > .1) o.dir.lerp(f.normalize(), dt * 1.1).normalize(); }

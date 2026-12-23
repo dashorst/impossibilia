@@ -357,12 +357,19 @@ export function meadowWorld(game: Game): World {
     },
     placed(gm: Game) { here = locate(gm.walker.pos, gm.walker.up); cover = start = here.u; hugged = 0; touch = 0; uPulse.value.y = -1; },
 
+    /** Seen from far off the band is neither edge-on nor a flat ring, and the eye does not stare up into the sun. */
+    camera(gm: Game, dt) {
+      const o = gm.orbit, a = o.overview; if (a < .05) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
+      const h = Math.sqrt((1 - lim * lim) / Math.max(1e-6, 1 - y * y)), want = new V3(v.x * h, lim, v.z * h); if (want.lengthSq() < .5) want.set(Math.sqrt(1 - lim * lim), lim, 0); v.lerp(want.normalize(), 1 - Math.exp(-dt * 3 * a)).normalize();
+      const s = v.dot(o.up); o.pitch = Math.asin(Math.max(-1, Math.min(1, -s))); const d = v.addScaledVector(o.up, -s); if (d.lengthSq() > 1e-4) o.dir.copy(d.normalize());
+    },
     update(gm: Game, dt) {
       const k = gm.walker, cam = gm.orbit.cam, t = gm.time, e = sunAt(here.u);
       // the shadow map can serve one light only: it changes hands at dusk, while both lights are too low to throw any
       const lead = e > 0; shade += ((lead === sunLeads ? step(Math.abs(e), .02, .14) : 0) - shade) * Math.min(1, dt * 4); if (lead !== sunLeads && (shade < .06 || Math.abs(e) > .2)) sunLeads = lead;
       const day = step(e, -.25, .3); uDay.value.set(sunLeads ? 1 : 0, dt ? shade : step(Math.abs(e), .02, .14), day, 0); U.uSunDir.value.copy(SUN).multiplyScalar(sunLeads ? 1 : -1); U.uSunColor.value.setRGB(...(sunLeads ? [2.6, 1.9, 1.2] : [.3, .42, .8]) as [number, number, number]);
       const o = gm.orbit.overview, ex = (.86 + (1 - day) * .34) * (1 - o) + (.92 + (1 - day) * .4) * o; gm.pipe.passUniforms.uGrade.value.x += (ex - gm.pipe.passUniforms.uGrade.value.x) * (dt ? Math.min(1, dt * 2) : 1); U.uFogColor.value.setRGB(.5 * day + .07, .42 * day + .08, .44 * day + .2);
+      gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8);
       uPatch.value.x = mod(here.u * R + gm.orbit.dir.dot(frame(here.u).t) * 5, ALL * R);
       if (uPulse.value.y >= 0) { uPulse.value.y += dt * .72; if (uPulse.value.y > LAP && uPulse.value.y < LAP + .4 && Math.abs(wrapU(here.u - pulseU)) < .4) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
       sail.matrixAutoUpdate = false; sail.matrix.copy(hub).multiply(M.makeRotationZ(-t * .55)); sail.matrixWorldNeedsUpdate = true;

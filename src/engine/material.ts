@@ -15,6 +15,8 @@ export interface WorldShader {
    * the light depends on the place: may recolour the sun, replace the ambient term and add unshadowed light to it.
    */
   light?: string;
+  /** Up to this height above the walker's feet, what stands between eye and walker is cut away from top to bottom: for halls of columns. */
+  tallCut?: number;
   /** Extra uniforms visible to every material of the world. */
   uniforms?: Record<string, THREE.IUniform>;
 }
@@ -116,6 +118,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           float t = dot(vW - uEye, f);
           if (t < fl - 1.4) {
             float r = length(vW - uEye - f * t);
+            ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
             float R = uCut.x * mix(.35, 1., sat(t / fl));
             if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard;
           }
