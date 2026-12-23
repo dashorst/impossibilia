@@ -82,7 +82,7 @@ export function canalWorld(game: Game): World {
 
   // ---- the lake and its far shore ------------------------------------------------------------
   const lakeM = waterMaterial(ws, game.pipe, { deep: '#2a7f76', shallow: '#9adcc4', clarity: 1.6, ripple: .3, foam: 0, speed: .35, endless: 'vW.xz' }), lake = waterPlane(1400, 1400, lakeM); lake.position.y = LAKE; scene.add(lake);
-  const far = new Geo(61); far.paint({ color: '#8fae98', rough: 1, vary: .05, collide: false }); for (let i = 0; i < 30; i++) { const a = i * 2.39996, r = 170 + (i / 30) * 420 + R() * 40, h = 34 + R() * R() * 95 + r * .12; far.at(Math.cos(a) * r, LAKE, Math.sin(a) * r, () => far.with({ color: R.pick(['#86a78f', '#7c9f8c', '#93b19a']) }, () => karst(far, 13 + R() * 13 + r * .02, h, i + 3)), R() * 6); } mesh(far.build(), stone);
+  const far = new Geo(61); far.paint({ color: '#6f9f88', rough: 1, vary: .05, collide: false }); for (let i = 0; i < 30; i++) { const a = i * 2.39996, r = 170 + (i / 30) * 420 + R() * 40, h = 34 + R() * R() * 95 + r * .12; far.at(Math.cos(a) * r, LAKE, Math.sin(a) * r, () => far.with({ color: R.pick(['#86a78f', '#7c9f8c', '#93b19a']) }, () => karst(far, 13 + R() * 13 + r * .02, h, i + 3)), R() * 6); } mesh(far.build(), stone);
 
   // ---- the hill in the middle ----------------------------------------------------------------
   const st = new Geo(31), lf = new Geo(32), wd = new Geo(33); st.paint({ color: C.stone, vary: .05 }); const linkAt = LINKED.map((e) => ring.rest(ring.corner[e])), inward = LINKED.map((e) => { const t = ring.heading(ring.corner[e]); return V3(-Math.sin(t), 0, Math.cos(t)); });
@@ -132,7 +132,7 @@ export function canalWorld(game: Game): World {
     for (let s = 0; s < 4; s++) st.at(0, 0, 0, () => { st.with({ color: C.tile, rough: .42 }, () => st.at(0, 2.78, 2.35, () => st.box(4.7, .08, 1.25, 0, 0, 0, .03), 0, 1, .5)); for (let k = 0; k < 13; k++) st.with({ color: C.tile2, rough: .42 }, () => st.at((k - 6) * .37, 2.84, 2.35, () => st.box(.09, .07, 1.3, 0, 0, 0, .03), 0, 1, .5)); }, s * Math.PI / 2); }); }, yaw(2));
   const wellWater = waterMaterial(ws, game.pipe, { deep: '#0d5c58', shallow: '#8fe0c8', ripple: .8, foam: .3, speed: .8, clarity: 1.5 }); for (const [p, y] of [[WELL, -1.6], [V3(), TOP + .42]] as const) { const m = clear(mesh(new THREE.CircleGeometry(SHAFT + .02, 32).rotateX(-Math.PI / 2), wellWater)); m.position.set(p.x, y, p.z); }
   // the jet of the spring, and the last drops of it
-  scene.add(drift(ws, 260, { colors: ['#eafff4', '#bff0dc'], size: .05, period: 1.25, shape: 'mote', glow: 1.1, path: `float a = rnd.x * 6.283, r = .12 + rnd.y * .75; pos = vec3(cos(a) * r * t * 1.3, ${(TOP + .4).toFixed(2)} + (6.2 + rnd.z) * t - 7.4 * t * t, sin(a) * r * t * 1.3);` }));
+  scene.add(drift(ws, 900, { colors: ['#eafff4', '#bff0dc'], size: .024, period: 1.25, shape: 'mote', glow: 1.1, path: `float a = rnd.x * 6.283, r = .12 + rnd.y * .75; pos = vec3(cos(a) * r * t * 1.3, ${(TOP + .4).toFixed(2)} + (6.2 + rnd.z) * t - 7.4 * t * t, sin(a) * r * t * 1.3);` }));
   scene.add(drift(ws, 150, { colors: ['#fdf6e3', '#ffe2ea', '#dff2c0'], size: .06, period: 16, path: `float a = rnd.x * 6.283 + t * .8; float r = 4. + rnd.y * 34.; pos = vec3(cos(a) * r, mix(9., -5.8, t), sin(a) * r) + vec3(sin(uTime * .6 + rnd.z * 9.), 0., cos(uTime * .5 + rnd.w * 9.));` }));
 
   // planting on the still parts
@@ -170,7 +170,7 @@ export function canalWorld(game: Game): World {
 
   const world: World = {
     key: 'canal', name: 'The Perpetual Canal', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps,
-    look: { ...LOOK, sunDir: [-.42, .5, -.62], sunColor: '#fff0cc', sunPower: 2.6, skyAmb: '#8ccbd2', midAmb: '#93b8b4', lowAmb: '#5c8076', ambPower: .6, zenith: '#2f8f9e', horizon: '#fbe6d2', nadir: '#a4d2c6', skyPower: .96, cloud: [.5, .3, .8, 1], cloudTint: '#f7f6e2', fogColor: '#cfe8e2', fog: [.004, .03, LAKE, .2], mist: [.05, LAKE - 1.6, .16, .012], mistColor: '#f4fffb', shafts: .5, exposure: .86, contrast: 1.12, saturation: 1.18, shadowTint: '#d3ecf0', highTint: '#fffdf4', bloom: .3, hatch: .55, outline: .5, vignette: .34, aoTint: '#12302c', aoRadius: 1.7 },
+    look: { ...LOOK, sunDir: [-.42, .5, -.62], sunColor: '#fff0cc', sunPower: 2.6, skyAmb: '#8ccbd2', midAmb: '#93b8b4', lowAmb: '#5c8076', ambPower: .6, zenith: '#2a93a0', horizon: '#ffe0a6', nadir: '#a4d2c6', skyPower: 1.42, cloud: [.5, .3, .8, 1], cloudTint: '#f7f6e2', fogColor: '#d3f0df', fog: [.0034, .03, LAKE, .2], mist: [.05, LAKE - 1.6, .16, .012], mistColor: '#f4fffb', shafts: .5, exposure: .86, contrast: 1.12, saturation: 1.18, shadowTint: '#d3ecf0', highTint: '#fffdf4', bloom: .3, hatch: .55, outline: .5, vignette: .34, aoTint: '#12302c', aoRadius: 1.7 },
     cam: { ...CAM, start: 8.5, pitch: .3, max: 110, focus: V3(0, -1, 0), focusFrom: 14, focusTo: 50, minPitch: -.3 },
     spawn: { p: local(0, 0, .3), fwd: inward[0].clone() },
     tile: [[1, 0], [.62, .3], [.5, .87], [.05, .69], [-.5, .87], [-.57, .39], [-1, 0], [-.62, -.3], [-.5, -.87], [-.05, -.69], [.5, -.87], [.57, -.39]], tileColor: '#2fa58c',
