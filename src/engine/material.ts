@@ -28,7 +28,7 @@ export interface WorldShader {
 }
 
 export interface InkOptions {
-  /** GLSL run in the vertex stage. May change `p` (local position), `nrm`, `wp` is computed afterwards. */
+  /** GLSL run in the vertex stage. May change `p` (local position), `nrm`, `lead`, `wp` is computed afterwards. */
   vertex?: string;
   /** GLSL declarations for both stages (varyings go here as `VARY vec3 vFoo;`). */
   common?: string;
@@ -77,7 +77,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
   const sky = ws.sky ?? SKY_DEFAULT;
   const warp = `${ws.common ?? ''}\n${ws.warp ?? 'vec3 warp(vec3 p){ return p; }'}\n`;
   const vertexBody = /* glsl */ `
-    vec3 p = position; vec3 nrm = normal;
+    vec3 p = position; vec3 nrm = normal; float lead = 0.;   // lead: how far ahead of its true place it is in the depth buffer, for layers that lie closer together than the buffer can tell
     vMat = aMat; vSeed = 0.;
     #ifdef USE_COLOR
       vCol = color;
@@ -114,7 +114,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     vertexShader: `${COMMON}${VERT}${warp}${o.common ?? ''}
       void main(){ ${vertexBody} ${warpBody}
         vW = wp; vN = wn;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); gl_Position.z -= lead * gl_Position.w;
       }`,
     fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){

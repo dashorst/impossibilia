@@ -226,13 +226,15 @@ const CUT = /* glsl */ `if (uCut.y > .5) { vec3 f = uFocus - uEye; float fl = le
 const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
-/** Drawings on a page: full depth in the source, pressed flat along local z. */
-export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; p.z = max(p.z, -7.4) * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
+/** What is `z` deep in the source keeps its order when it is pressed flat, from any distance: a door is only a third of a millimetre in front of its wall then. */
+const ORDER = (z: string) => `lead = (clamp(${z}, -8., 1.) + 8.5 + (aMat.w == ${ST.ink}. ? .15 : 0.)) * 1e-5;`;
+/** Drawings on a page: full depth in the source, pressed flat along local z. What is deeper than the paper lies behind it. */
+export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; ${ORDER('p.z')} p.z = max(p.z, -7.9) * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
 /** The same press on the other face of a sheet, where it is night: midnight blue paper, white line, lamps behind the windows. */
 export const nightPrint = (ws: WorldShader, o: InkOptions = {}) => pagePrint(ws, { ...o, common: `#define NIGHT\n${o.common ?? ''}` });
 /** Fold-outs: instanced, hinged on the line y = 0, z = 0. `aUp` says how far each of them stands. */
 export const foldPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { ...o, common: `#ifdef attribute\nin float aUp;\n#endif\n${o.common ?? ''}`, vertex: `{
   float up = aUp * uAhead.y, over = sin(up * 3.1416) * .10;
   float th = (1. - up) * 1.5708 - over, k = mix(.004, 1., smoothstep(.15, .95, up)), c = cos(th), sn = sin(th); vFlat = 1. - smoothstep(.35, .9, up);
-  p.z = p.z * k + (aMat.w == ${ST.ink}. ? .002 * (1. - up) : 0.); p = vec3(p.x, p.y * c + p.z * sn + .05 * (1. - up), -p.y * sn + p.z * c);
+  ${ORDER('p.z')} lead *= 1. - up; p.z = p.z * k + (aMat.w == ${ST.ink}. ? .002 * (1. - up) : 0.); p = vec3(p.x, p.y * c + p.z * sn + .05 * (1. - up), -p.y * sn + p.z * c);
   nrm = up > .5 ? vec3(nrm.x, nrm.y * c + nrm.z * sn, -nrm.y * sn + nrm.z * c) : vec3(0., sn, c); }${o.vertex ?? ''}` });
