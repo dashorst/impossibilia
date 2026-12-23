@@ -41,6 +41,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
 | `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
+| `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
 | `tools/cut.mjs <dir> <worlds>` | What does it look like where the picture is cut open to show the walker? |
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
 | `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
