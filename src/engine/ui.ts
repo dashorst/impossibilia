@@ -26,27 +26,32 @@ const CSS = `
 #folio .pip{display:flex;align-items:center;gap:calc(.42*var(--u))}#folio .pip u{width:calc(.72*var(--u));height:calc(.72*var(--u));border-radius:50%;border:1px solid #1f1a17;box-sizing:border-box}#folio .pip u.y{background:#1f1a17}#folio .pip s{width:1px;height:calc(.72*var(--u));background:#1f1a1740}#folio .pip u+s{margin-left:calc(.7*var(--u))}#folio .pip s.y{background:#b4552d;box-shadow:0 0 0 1px #b4552d}
 #folio button.on{flex-direction:row;align-items:center;gap:18px}#folio button.shut{cursor:default;font-style:italic;color:#6d5c4a}#folio .shut .im{border-style:dashed;background:none}#folio .on .im{width:calc(8*var(--u))}
 #folio p{margin:0;text-align:center;font-style:italic;font-size:clamp(12.5px,calc(1.12*var(--u)),20px);max-width:calc(86*var(--u));line-height:1.45}#folio .end{font-size:clamp(17px,calc(1.7*var(--u)),30px)}
-#folio ul{list-style:none;margin:0;padding:0;width:calc(86*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em calc(3*var(--u));font-size:clamp(13px,calc(1.3*var(--u)),25px);line-height:1.28}#folio li.no{font-style:italic;color:#6d5c4a}`;
+#folio ul{list-style:none;margin:0;padding:0;width:calc(86*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em calc(3*var(--u));font-size:clamp(13px,calc(1.3*var(--u)),25px);line-height:1.28}#folio li.no{font-style:italic;color:#6d5c4a}#folio li.tape{padding-bottom:.28em;background:repeating-linear-gradient(90deg,#1f1a17 0 1px,#0000 1px .62em) 0 100%/var(--t) .2em no-repeat,linear-gradient(#e0a02c,#e0a02c) 0 100%/var(--t) .2em no-repeat}
+body.print #ttl,body.print #cap{opacity:0!important;transition:opacity .3s}`;
 
+interface Line { s: string; wonder: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: string[] = []; private busy = 0; private wet = 0; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null;
+  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null;
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
-    g.on('wonder', (e) => this.say(e.line));
+    g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `It is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'It is stitched on your cloak now.' }; });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Walk into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Walk into it, or stay as long as you like.`); });
     g.on('tessera', (e) => { if (g.save.plates.length === 0) this.once('tile', `Twelve tiles lie in every plate. They will frame its print.`); void e; });
     g.on('wedged', () => this.say('H goes back to the door.'));
+    g.on('reeled', () => this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'));
     g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
     g.on('close', () => { this.queue = []; this.title(`Ten plates, sixty impossibilities, ${this.spent()}.`, 'None of it can be built.', 13, true); });
     g.on('leave', (e) => { this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
     g.on('enter', (e) => { this.told.delete('more'); this.title(nameOf(e.index), g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''); });
   }
-  say(s: string) { this.queue.push(s); }
+  say(s: string) { this.queue.push({ s, wonder: false }); }
+  /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
+  private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .5); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
   private once(what: string, s: string) { if (this.told.has(what)) return; this.told.add(what); this.say(s); }
   /** A name in ink on bare paper, for as long as a world is being built. */
   card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
@@ -65,8 +70,8 @@ export class Ui {
       b.append(picture(i, KEYS[i], f / 6), name, pip); b.onclick = () => { this.toggle(false); g.go(i); }; p.append(b);
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
-    const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? ['']; l.append(mk('li', got ? '' : 'no', got ? x.line : (g.stuck > PLAIN || g.nearly.has(x.id)) && plain ? plain : hint)); }
-    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Four tiles of a plate hold a second jump there, twelve frame its print. The number keys go straight to a plate. Shift runs, Space jumps, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come.`);
+    const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? x.line : said ? plain : hint)); if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
+    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Four tiles of a plate hold a second jump there, twelve frame its print. The number keys go straight to a plate. Shift runs, Space jumps, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come, and a hint is underlined with it.`);
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${this.spent()}. None of it can be built.`;
     // the last sheet lies there from the beginning, blank for as long as the plates are not all finished
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)).length, on = mk('button', `on${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`); on.append(open ? picture(PLATES, 'coda', g.save.found.coda ? 1 : 0) : mk('div', 'im'), mk('span', '', open ? LAST : `An eleventh sheet, still blank. ${left === PLATES ? 'It belongs to whoever finishes all ten.' : `${COUNT[left]} ${left > 1 ? 'plates' : 'plate'} to go.`}`)); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else (on as HTMLButtonElement).disabled = true;
@@ -75,12 +80,13 @@ export class Ui {
   /** Only a finished plate can be printed, and the place behind the last one. */
   print() { const g = this.g; if (g.printable) g.print = !g.print ? 'ink' : g.print === 'ink' && g.framed ? 'negative' : ''; }
   update(dt: number) {
-    const g = this.g; if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
+    const g = this.g; document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
     if (g.led && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';
-    if (this.busy > 0) { this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; } else if (this.queue.length && this.t <= 0) { this.cap.replaceChildren(Object.assign(document.createElement('span'), { textContent: this.queue.shift()! })); this.cap.style.opacity = '1'; this.busy = 6.5; }
+    if (this.busy > 0) { this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; } else if (this.queue.length && this.t <= 0) { this.shown = this.queue.shift()!; this.cap.replaceChildren(Object.assign(document.createElement('span'), { textContent: this.shown.s })); this.cap.style.opacity = '1'; this.busy = 6.5; }
   }
 }

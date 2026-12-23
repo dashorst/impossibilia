@@ -13,7 +13,7 @@ import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string } }
 
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 
@@ -27,7 +27,7 @@ export class Game {
   private tread = { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: 9, s: 1 }; private spare = false;
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
-  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; /** Wonders of this place that somebody came near to. */ readonly nearly = new Set<string>(); private gauge = 0; private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
+  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; /** How far the tape has been out for each wonder at best, by world and wonder. */ private best = new Map<string, number>(); /** What the tape is out for now: how far it has been, how far it is and for how many seconds it has been less than half of that. */ private counts = new Map<string, { peak: number; now: number; gone: number }>(); private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
   private ringSpeed = 34; private ringEnd = 520; private ringWide = 1; private fallen = 0; private returning = false; private homing = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
@@ -74,7 +74,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.nearly.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
     this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
@@ -124,9 +124,16 @@ export class Game {
     this.ripple(at ?? this.walker.pos); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
   }
   /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. Safe to call every frame. */
-  measure(id: string, part: number) { if (this.got(id)) return; if (part > this.gauge) this.gauge = part; if (part > .4) this.close(id); }
-  /** Worlds tell here that somebody has come near a wonder without getting it. The folio says outright what is still to be done. */
-  close(id: string) { this.nearly.add(id); }
+  measure(id: string, part: number) {
+    if (this.got(id)) return; if (part > this.gauge) this.gauge = part; if (part > .4) this.close(id);
+    const c = this.counts.get(id) ?? { peak: 0, now: 0, gone: 0 }, k = `${this.world.key}.${id}`; c.now = Math.max(c.now, part); c.peak = Math.max(c.peak, part); this.counts.set(id, c); this.best.set(k, Math.min(1, Math.max(this.best.get(k) ?? 0, part)));
+  }
+  /** How far the tape has been out for a wonder of this place, 0 to 1. */
+  far(id: string) { return this.best.get(`${this.world.key}.${id}`) ?? 0; }
+  /** Worlds tell here that somebody has come near a wonder without getting it. From then on the folio says outright what is still to be done. */
+  close(id: string) { const l = this.save.plain[this.world.key] ??= []; if (!l.includes(id)) l.push(id); }
+  /** Whether the folio speaks plainly about a wonder of this place. */
+  plain(id: string) { return this.save.plain[this.world.key]?.includes(id) ?? false; }
   /** Keep the next picture as the print of this world. */
   keep() { this.proof = true; }
   ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 34; this.ringEnd = 520; this.ringWide = 1; }
@@ -191,6 +198,10 @@ export class Game {
   private stepTape(dt: number) {
     const part = Math.min(1, this.gauge), was = this.paid; this.gauge = 0; this.paid += (part - was) * (1 - Math.exp(-dt * (part > was ? 5 : 3))); this.avatar.pay = this.paid;
     for (const [i, q] of [.25, .5, .75].entries()) if (was < q && this.paid >= q) this.emit('chime', { note: i, far: false, level: .3 });
+    for (const [id, c] of this.counts) {
+      c.gone = c.now < .5 * c.peak ? c.gone + dt : 0; c.now = 0; if (this.got(id) || c.gone > .9) this.counts.delete(id);
+      if (c.gone > .9 && c.peak > .5 && !this.got(id)) { this.emit('reeled', { id }); [2, 0].forEach((note, i) => this.emit('chime', { note, far: i > 0, level: .22 })); }
+    }
   }
   private stepLamps() {
     const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP.clone().multiplyScalar((this.world.look.lamp ?? 1) * (1 + .7 * this.paid)) };
