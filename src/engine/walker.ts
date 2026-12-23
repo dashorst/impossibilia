@@ -123,6 +123,8 @@ export class Walker {
     const dy = this.vy * h;
     if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, 1.4 * s), this.up, .3 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy); return; }
     const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), b.copy(this.up).negate(), .5 * s - dy);
+    // come down against the side of something that stands on the next floor, one turns towards that floor and falls on
+    if (t && this.footing.mode === 'cling' && this.footing.normal) { const n = this.footing.normal(t.p.clone(), t.n.clone()).clone().normalize(); if (!this.footing.sided && n.dot(t.n) < 0) n.negate(); if (n.dot(t.n) < .5) { this.pos.copy(t.p).addScaledVector(t.n, .34 * s); this.setUp(n); this.vy = 0; return; } }
     if (t && t.n.dot(this.up) > .4) { this.pos.copy(t.p); this.grounded = true; this.vy = 0; this.body = t.body; } else this.pos.addScaledVector(this.up, dy);
   }
   /** Carry the whole state through a symmetry of the world (rotation, translation, uniform scale). */
