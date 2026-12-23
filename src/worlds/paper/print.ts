@@ -181,11 +181,11 @@ const FINISH = /* glsl */ `{
   else if (st == ${ST.pages}) { float a = rule(q.y + n1 * .010 + sin(q.x * .7) * .008, .12 + dark * .75, 4.4), b = step(.55, hash11(floor(q.y * 5.) + 3.)) * pen(abs(fract(q.y * 5.) - .5) / 5., .006) * step(fract(q.x * .06 + hash11(floor(q.y * 5.)) ), .7); ink = max(a, b * .8); hatchK = 0.; }
   else if (st == ${ST.metal}) { float g = turned ? vE.x : dot(q, d1); ink = rule(g + wob * .02, sat(dark * .9 + .06) * .8, px * .8); ink *= 1. - smoothstep(.35, 1.1, luma(spec)); paper += spec * .7; hatchK = 0.; }
   else if (st == ${ST.wood}) {
-    // white-line engraving: the plank is ink, light is what the burin took away
+    // white-line engraving: the plank is ink, light is what the burin took away; shade keeps thin, cool lines
     vec3 w = vP; float pl = floor(w.z / 15.), hp = hash11(pl + 2.); w.x += hp * 90.; float g = w.z * .95 + .8 * sin(w.x * .047 + pl * 2.) + .34 * sin(w.x * .12 + w.z * .21 + pl) + .07 * sin(w.x * .41 + w.z * .7);
     vec2 kc = vec2(floor(w.x / 44.), pl), kp = (vec2(kc.x, 0.) + vec2(.25 + .5 * hash12(kc + 3.), 0.)) * 44.; float kd = length(vec2((w.x - kp.x) * .3, vP.z - (pl + .3 + .4 * hash12(kc)) * 15.)); g += 5. * exp(-kd * kd * .10) * step(.35, hash12(kc + 11.));
-    float seam = min(fract(w.z / 15.), 1. - fract(w.z / 15.)) * 15.; float cut = rule(g, sat(t * .62 - .06) * (.40 + .5 * sat(n1 * 2. + .5)), px * 1.25); cut *= 1. - pen(seam, .06);
-    ink = 1. - cut * .85; paper = vec3(.50, .33, .19) * (.5 + .5 * max(pool, lit)); if (uBake > .5) { ink = rule(g * .8, .16, 9.) * .75; paper = vec3(.95); lit = t = 1.; } hatchK = 0.; press = 1.; inkCol = vec3(.012, .0105, .016) * (.6 + pool * .8);
+    float seam = min(fract(w.z / 15.), 1. - fract(w.z / 15.)) * 15.; float cut = rule(g, max(t * .62 - .06, .24) * (.40 + .5 * sat(n1 * 2. + .5)), px * 1.25); cut *= 1. - pen(seam, .06);
+    ink = 1. - cut * .85; paper = mix(vec3(1.5, 1.6, 2.), vec3(.50, .33, .19), smoothstep(.16, .42, t)) * (.5 + .5 * max(pool, lit)); if (uBake > .5) { ink = rule(g * .8, .16, 9.) * .75; paper = vec3(.95); lit = t = 1.; } hatchK = 0.; press = 1.; inkCol = vec3(.012, .0105, .016) * (.6 + pool * .8);
   }
   else if (st == ${ST.ink}) { ink = 1.; inkCol = s.albedo; hatchK = 0.; }
   else if (st == ${ST.map}) { vec2 uv = vE.xy / max(vE.zw, .01); float l = texture(uMap, uv).r * uMapOn + (1. - uMapOn); l = smoothstep(.10, .62, l); ink = 1. - l; vec2 b = min(vE.xy, vE.zw - vE.xy); ink = max(ink, pen(abs(min(b.x, b.y) - .5), .05)); if (min(b.x, b.y) < .5) ink = 0.; hatchK = .4; }

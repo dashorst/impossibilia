@@ -27,7 +27,7 @@ export class Avatar {
   visible = true;
   /** Which way the lamp should drift to show something, or null while it just keeps the walker company. */
   lure: THREE.Vector3 | null = null;
-  private body: THREE.Mesh; private head = new THREE.Group(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
+  private body: THREE.Mesh; private head = new THREE.Group(); /** The tip of the hood, in the world. */ readonly tip = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
   private sash: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
   private foot = [0, 1].map((i) => ({ at: V(), from: V(), to: V(), t: 1, side: i ? 1 : -1 }));
@@ -102,7 +102,7 @@ export class Avatar {
     const put = (o: THREE.Object3D, m: THREE.Matrix4) => { m.decompose(o.position, o.quaternion, o.scale); };
     put(this.body, M);
     const idle = Math.sin(time * 1.3) * .008; const look = Math.sin(time * .37) * .25 * (1 - mv);
-    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1))));
+    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1)))); this.tip.set(0, .42, -.13).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
 
     // feet: planted in the world, stepping when the body has moved on
     const stride = (.34 + run * .34) * s;
