@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Foldwings, Wickstilt, type Ground } from '../../creatures/creatures';
 import type { Game } from '../../engine/game';
 import { Geo } from '../../engine/geo';
-import { inkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
+import { inkMaterial, type InkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
+import { LAYER } from '../../engine/pipeline';
 import type { Lamp } from '../../engine/world';
 import { cupling, CUPLING } from '../canal/life';
 import { brollyGeo } from '../city/build';
@@ -26,14 +27,14 @@ const own = (o: InkOptions): InkOptions => ({ ...o, solid: true, vertex: `vSeed 
 
 /** Whoever lives in a world waits beside the road behind its sheet, and falls in behind the walker when they have come by. */
 export class Parade {
-  readonly lamps: Lamp[] = []; private all: Beast[] = []; private line: Beast[] = []; private walked = 0; private last: number | null = null; private face = 1; private back = 0; private pal: Beast | null = null; private wait = 14; private still = 0;
+  readonly lamps: Lamp[] = []; private all: Beast[] = []; private line: Beast[] = []; private walked = 0; private last: number | null = null; private face = 1; private back = 0; private pal: Beast | null = null; private wait = 14; private still = 0; private cast: THREE.Mesh[] = [];
   constructor(private scene: THREE.Scene, private ws: WorldShader, paper: WorldShader, order: string[], private spot: (k: number) => number) { order.forEach((key, k) => (this as unknown as Record<string, (k: number, p: WorldShader) => void>)[key](k, paper)); }
   /** How much of the train has gathered, 0 to 1. */
   get gathered() { return new Set(this.line.map((b) => b.world)).size / SHEETS; }
 
   private add(world: number, n: number, o: { fly?: boolean; long?: number }, show: (i: number) => Beast['show']) { for (let i = 0; i < n; i++) { const j = this.all.filter((b) => b.world === world).length, side = (world + j) % 2 ? 1 : -1; this.all.push({ world, fly: o.fly ?? false, long: o.long ?? 1, side, s: this.spot(world) + 11 + j * 1.9, v: side * (o.fly ? 3.4 : 1.7), y: o.fly ? 1.9 + (j % 3) * .7 : 0, yaw: PI - side * .6, go: 0, step: j, joined: false, show: show(i) }); } }
   private many(world: number, n: number, geo: THREE.BufferGeometry, mat: THREE.Material, o: { fly?: boolean; long?: number; size: number; turn?: number; tints?: string[] }, extra?: (b: Beast, i: number, dt: number) => number) {
-    const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; this.scene.add(m); for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color(o.tints?.[i % o.tints.length] ?? '#ffffff'));
+    const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; this.scene.add(m); if ((m.material as InkMaterial).shadowTwin) this.cast.push(m); for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color(o.tints?.[i % o.tints.length] ?? '#ffffff'));
     this.add(world, n, o, (i) => (b, _g, dt) => { const hop = extra?.(b, i, dt) ?? 0, k = o.size * (1 + .12 * ((i * .618) % 1)); m.setMatrixAt(i, this.stand(b, hop, o.turn ?? 0, k)); m.instanceMatrix.needsUpdate = true; }); return m;
   }
   private stand(b: Beast, hop: number, turn: number, k: number) { const f = frame(b.s); return new THREE.Matrix4().makeBasis(f.a, f.n, f.t).setPosition(f.p).multiply(new THREE.Matrix4().compose(V(b.v, b.y + hop + (b.fly ? 0 : rise(b.v)), 0), new THREE.Quaternion().setFromAxisAngle(Y, b.yaw + turn), V(k, k, k))); }
@@ -42,7 +43,7 @@ export class Parade {
 
   private stair(k: number) {
     const ground: Ground = (p) => { const q = locate(p, near), v = Math.max(-2.3, Math.min(2.3, q.v)), f = frame(q.s); return { p: f.p.addScaledVector(f.a, v).addScaledVector(f.n, rise(v)), up: f.n }; }; let near = 0;
-    this.add(k, 2, { long: 1.3 }, (i) => { const w = new Wickstilt(this.ws, point(this.spot(k) + 11, 1.7), [.86, .72][i], ['#5a2f2a', '#2b4a63'][i], 7 + i * 12); w.root.children.slice(1).forEach((o) => { o.userData.noShadow = true; }); this.scene.add(w.root); this.lamps.push(w.lamp); return (b, g, dt) => { near = b.s; const f = frame(b.s), fwd = f.t.clone().multiplyScalar(Math.cos(b.yaw)).addScaledVector(f.a, Math.sin(b.yaw)); w.lead(g.time, { p: f.p.addScaledVector(f.a, b.v).addScaledVector(f.n, rise(b.v)), up: f.n, fwd }, Math.abs(b.go), this.still > 2.5 && b === this.line[0] ? .8 : 0, ground, dt); }; });
+    this.add(k, 2, { long: 1.3 }, (i) => { const w = new Wickstilt(this.ws, point(this.spot(k) + 11, 1.7), [.86, .72][i], ['#5a2f2a', '#2b4a63'][i], 7 + i * 12); w.root.children.slice(1).forEach((o) => { o.userData.noShadow = true; }); this.scene.add(w.root); this.lamps.push(w.lamp); return (b, g, dt) => { w.root.visible = g.orbit.overview < .95; near = b.s; const f = frame(b.s), fwd = f.t.clone().multiplyScalar(Math.cos(b.yaw)).addScaledVector(f.a, Math.sin(b.yaw)); w.lead(g.time, { p: f.p.addScaledVector(f.a, b.v).addScaledVector(f.n, rise(b.v)), up: f.n, fwd }, Math.abs(b.go), this.still > 2.5 && b === this.line[0] ? .8 : 0, ground, dt); }; });
   }
   private canal(k: number) { let a: THREE.InstancedBufferAttribute; const m = this.many(k, 3, this.geo(cupling), inkMaterial(this.ws, own(CUPLING)), { size: 1.7, long: .8, turn: -PI / 2 }, (b, i) => { a.setXYZW(i, b.step * 5, Math.min(1, Math.abs(b.go)), 1, .16 * Math.sin(b.step * 2.5) * Math.min(1, Math.abs(b.go))); a.needsUpdate = true; return 0; }); a = this.attr(m, 'aCup', 4); }
   private house(k: number) { this.many(k, 4, this.geo(moth), inkMaterial(this.ws, own(MOTH)), { fly: true, size: 1.7 }); }
@@ -66,11 +67,12 @@ export class Parade {
     let slot = 1.9, wing = 0; const top = Math.max(4.6, speed * 1.35);
     for (const b of this.line) {
       const by = b === this.pal, off = along(b.s, here); let want: number, v: number, y = 0;
-      if (b.fly) { const n = wing++; want = -this.face * (.5 + (n >> 1) * 1.5); v = b.side * (3.2 + (n % 3) * .55 + .3 * Math.sin(g.time * .7 + n)); y = 1.7 + (n * .618 % 1) * 1.7 + .3 * Math.sin(g.time * 1.1 + n * 2); }
+      if (b.fly) { const n = wing++; want = -this.face * (.5 + (n >> 1) * 1.5); v = b.side * (3.2 + (n % 3) * .55 + .3 * Math.sin(g.time * .7 + n)); const aside = b.v - lens.v, room = 3.2 - Math.hypot(along(b.s, lens.s), aside); if (low && room > 0) v += Math.sign(aside) * room; y = 1.7 + (n * .618 % 1) * 1.7 + .3 * Math.sin(g.time * 1.1 + n * 2); }
       else { if (!by) { if (slot + b.long > gap - 2.4 && slot < gap + 1.4) slot = gap + 1.4; slot += b.long / 2; want = -this.face * slot; slot += b.long / 2 + .3; } else want = this.face * .5; const past = Math.abs(off) < 1.7 || off * want < 0; v = b.side * (by || past ? 1.75 : -want * this.face < gap ? 1.5 : .5 + .25 * Math.sin(g.time * .3 + b.world)); }
       const d = want - off, lazy = Math.abs(d) < .3 && speed < .4 ? 0 : Math.max(-top, Math.min(top, d * 1.7 + (speed > .4 ? Math.sign(step) * speed * .85 : 0))), was = b.v; b.go += (lazy - b.go) * ease(5, dt); b.s += b.go * dt; b.v += Math.max(-2.2 * dt, Math.min(2.2 * dt, (v - b.v) * ease(2.2, dt))); b.y += (y - b.y) * ease(1.4, dt); b.step += Math.abs(b.go) * dt;
       const eye = Math.atan2(-b.v, -off) + Math.sin(g.time * .55 + b.world * 2.1 + b.side) * .8, aim = Math.abs(b.go) > .35 ? Math.atan2((b.v - was) / Math.max(dt, 1e-3), b.go) : eye; b.yaw += wrap(aim - b.yaw) * ease(Math.abs(b.go) > .35 ? 5 : 1.8, dt);
     }
+    const far = g.orbit.overview > .9; for (const m of this.cast) if (far) m.layers.disable(LAYER.shadow); else m.layers.enable(LAYER.shadow); // from there nobody sees whose shadow it is
     for (const b of this.all) { if (!b.joined) { const off = along(b.s, here); if (Math.abs(off) < 16) b.yaw += wrap(Math.atan2(-b.v, -off) - b.yaw) * ease(2, dt); } b.show(b, g, dt); }
   }
 }
