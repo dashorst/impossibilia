@@ -37,17 +37,25 @@ Nothing blocks, nothing hurts, nothing is explained. Each world holds six *wonde
 you have experienced them) and twelve *tesserae* (floating pieces of that world's tiling). Finding one is a chord, an ink
 ring and one line of small type that fades. `Tab` opens the folio, the only screen in the game.
 
-What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when
-the count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or
-has found nothing for three minutes. At the fifth wonder a sheet of paper with a picture of the next unfinished plate unrolls
-in the air nearby, which is the door to it: nobody has to find the last one to go on. Six wonders finish a plate. Its band is
-stitched on the cloak and its picture in the folio gets its colours. The twelve tiles are a second layer for who wants to
-stay: they frame the picture and turn the print white on black.
+What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when the
+count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
+found nothing for three minutes. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
+side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. At the fifth wonder a
+sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
+find the last one to go on. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
+colours. The twelve tiles are a second layer for who wants to stay. Four of them hold a second jump in that world: they come
+together under the feet in the air, in the world's own tiling. All twelve frame the picture and turn the print white on black.
+
+The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
+walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. With a wall at
+its back it climbs, and when that means looking straight down for more than a moment it goes round to an open side. After that
+it follows again only once the walker is somewhere else.
 
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens
-with the tenth plate: a last sheet hangs near the walker, and the folio shows a way there from then on. The Surveyor walks along their own measuring tape,
+with the tenth plate: a last sheet hangs near the walker, and the folio shows a way there from then on. Until then the folio
+shows that sheet blank, with the number of plates to go. The Surveyor walks along their own measuring tape,
 680 m of it, hung in space as a closed knot. The ten prints stand across it in the order in which they were made; each tears open,
 and the light, the weather, the sound and a few animals of its world come along. The numbers only go up, and whoever comes round
 stands on 0. The camera then draws back until the whole knot is in view, and the last line is set on the picture.
