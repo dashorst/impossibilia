@@ -9,12 +9,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     leaves: ['The garden is below. Jump where the leaves go up.'],
   },
   canal: {
-    down: ['Follow the water all the way.'],
-    up: ['Walk against the water all the way.'],
-    turn: ['Step back until it is small, then walk your eyes around it.'],
-    wake: ['The boats take passengers.'],
-    season: ['Stand still beside the round pool and look down.'],
-    well: ['Not every well is for water.'],
+    down: ['Follow the water all the way.', 'Walk along the canal in one direction, over 140 m, until you are back where you began.'],
+    sluice: ['This canal has no other source than its own end.', 'Stand on the round stone by the red gate, at the first bridge. Then watch the water above the gate.'],
+    moon: ['Behind one round gate it is already night.', 'Past the well lies an evening island. Walk out on the moonlight to its end, and look at the moon.'],
+    wake: ['The boats take passengers.', 'Walk up to the water. A boat comes; keep walking and you are in it. Stay aboard for one round.'],
+    season: ['The round pool does not keep the same time as you.', 'Go to the island with the maple tree, stand at the round pool and look into the water.'],
+    well: ['Not every well is for water.', 'On the island with the tiled frame there is an open well. Walk into it.'],
   },
   house: {
     floors: ['Stand on each of the three floors.'],

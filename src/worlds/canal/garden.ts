@@ -6,6 +6,12 @@ import { rng } from '../../engine/noise';
 export const C = { stone: '#bccac0', pale: '#e2e6dc', path: '#cfc9b2', moss: '#749a5c', tile: '#2c8a78', tile2: '#3fa58c', wood: '#5d3f38', coral: '#d8604a', gold: '#d9b36a', deep: '#8fa394', earth: '#6d6a4c' };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+const GUARDS = new WeakMap<Geo, [from: number, to: number][]>();
+/** Collision added by `f` holds the walker but not the eye: railings, posts and walls that the material cuts open. */
+export const guard = (g: Geo, f: () => void) => { const a = g.cpos.length; f(); const l = GUARDS.get(g) ?? []; l.push([a, g.cpos.length]); GUARDS.set(g, l); };
+/** What the eye may not pass through. */
+export const solids = (g: Geo) => { const l = GUARDS.get(g) ?? []; return g.cpos.filter((_, i) => !l.some(([a, b]) => i >= a && i < b)); };
+
 /** Willow: a leaning trunk, a fan of arching limbs and curtains that stop just above the ground. */
 export function willow(wood: Geo, leaves: Geo, o: { h?: number; seed?: number; strands?: number; floor?: number; leaf?: string[]; spread?: number } = {}) {
   const R = rng(o.seed ?? 1), H = o.h ?? 8, pal = o.leaf ?? ['#8fae4c', '#a9c45c', '#7a9c45', '#c2d071'], tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [], lean = R() * 6.28, sp = o.spread ?? 1;
@@ -17,7 +23,7 @@ export function willow(wood: Geo, leaves: Geo, o: { h?: number; seed?: number; s
       wood.tube(pts, (t) => H * .022 * (1 - t * .85), 6); for (let k = 2; k < 9; k++) tips.push({ p: pts[k], d: V(Math.cos(a), 0, Math.sin(a)) });
     }
   });
-  wood.hullCyl(H * .07, H * .5, 0, 7);
+  guard(wood, () => wood.hullCyl(H * .07, H * .5, 0, 7));
   const n = o.strands ?? 230; for (let i = 0; i < n; i++) { const t = tips[(R() * tips.length) | 0], a = R() * 6.283, q = t.p.clone().add(V(Math.cos(a) * R() * H * .11, (R() - .4) * H * .06, Math.sin(a) * R() * H * .11)), d = V(q.x, 0, q.z).normalize(), len = Math.min(q.y - (o.floor ?? .7), H * (.24 + R() * .42)); if (len > .5) strand(leaves, R, q, len, d, pal, H * .032, H * .024); }
 }
 
@@ -38,7 +44,7 @@ const flip = (I: number[]) => { const o: number[] = []; for (let i = 0; i < I.le
 function fixWinding(P: number[], N: number[], I: number[]) { for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = V(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]), v = V(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]); if (u.cross(v).dot(V(N[a], N[a + 1], N[a + 2])) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } }
 
 /** Slim post on a stone foot, with a bracket under the beam. */
-export function post(g: Geo, h: number, r = .1) { g.with({ color: C.pale }, () => g.lathe([[r * 2, 0], [r * 2.1, .1], [r * 1.5, .2]], 10)); g.with({ color: C.coral, rough: .55, vary: .03 }, () => { g.lathe([[r, .18], [r * .94, h - .25], [r * 1.5, h - .12], [r * 1.5, h]], 10); }); g.hullCyl(r * 1.6, h, 0, 5); }
+export function post(g: Geo, h: number, r = .1) { g.with({ color: C.pale }, () => g.lathe([[r * 2, 0], [r * 2.1, .1], [r * 1.5, .2]], 10)); g.with({ color: C.coral, rough: .55, vary: .03 }, () => { g.lathe([[r, .18], [r * .94, h - .25], [r * 1.5, h - .12], [r * 1.5, h]], 10); }); guard(g, () => g.hullCyl(r * 1.6, h, 0, 5)); }
 
 /** Freestanding ring of stone. The opening is a full circle whose centre hangs at height cy. */
 export function moonGate(g: Geo, r: number, cy: number, o: { d?: number; w?: number; cap?: boolean } = {}) {
