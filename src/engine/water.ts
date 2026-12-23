@@ -46,5 +46,7 @@ export function waterRibbon(pts: THREE.Vector3[], width: number | ((t: number) =
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(T), 2)); g.setIndex(I); return clear(new THREE.Mesh(g, mat));
 }
 export function waterPlane(w: number, d: number, mat: THREE.Material) { const g = new THREE.PlaneGeometry(w, d, 1, 1).rotateX(-Math.PI / 2), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w, u.getY(i) * d); return clear(new THREE.Mesh(g, mat)); }
+/** Round pool of radius r. */
+export function waterDisc(r: number, mat: THREE.Material) { const g = new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - .5) * r * 2, (u.getY(i) - .5) * r * 2); return clear(new THREE.Mesh(g, mat)); }
 /** Move a mesh to the clear stage, after ambient occlusion and mist. */
 export function clear<T extends THREE.Mesh>(m: T): T { m.layers.set(LAYER.clear); return m; }

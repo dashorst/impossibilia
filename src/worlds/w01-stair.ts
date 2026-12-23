@@ -3,9 +3,10 @@ import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
 import { drift, grass, leafMaterial } from '../engine/flora';
 import { Geo } from '../engine/geo';
-import { archBay, bench, column, cornice, cypress, dome, lantern, pot, railing, rock, tree, windowBay } from '../engine/kit';
+import { archBay, bench, column, cornice, cypress, dome, flight, lantern, pot, railing, rock, tree, windowBay } from '../engine/kit';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
+import { waterDisc, waterMaterial } from '../engine/water';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import type { Game } from '../engine/game';
@@ -117,7 +118,7 @@ export function stairWorld(game: Game): World {
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 4.6 + R() * 2.6; g.at(Math.cos(a) * r, GARDEN, Math.sin(a) * r, () => g.with({ color: '#9b8f80' }, () => rock(g, .16 + R() * .3, i, .7, 1))); }
   add(g); col.cpos.push(...g.cpos);
   const wood = new Geo(41), leaves = new Geo(42);
-  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 2.3, leafSize: .36, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.45, leafSize: .44, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
   add(wood, inkMaterial(ws, { grain: 1.6 })); add(leaves, leaf); col.at(0, GARDEN, 0, () => col.hullCyl(2.6, 1.6, 0, 12));
   const spots = []; for (let i = 0; i < 15000; i++) { const x = (R() - .5) * well * 2, z = (R() - .5) * well * 2, r = Math.hypot(x, z); if (r < 2.9 || (r > 3.05 && r < 4.1)) continue; spots.push({ p: new THREE.Vector3(x, GARDEN, z), h: .16 + .2 * R() * (r > 6 ? 1.7 : 1) }); }
   scene.add(grass(ws, spots, { color: '#4d6a2c', tip: '#d3c45c' }));
@@ -133,7 +134,7 @@ export function stairWorld(game: Game): World {
   tc.forEach((c, e) => o.at(c.x, 0, c.z, () => {
     under(pad); o.with({ color: PALE }, () => o.lathe([[pad, -.75], [pad + .3, -.6], [pad + .32, -.3], [pad + .12, -.2], [pad + .12, 0], [0, 0]], 48, { collide: false })); o.hullCyl(pad + .1, .6, -.6, 24);
     for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832; o.with({ color: i % 2 ? '#c98b62' : '#ead9b8', collide: false }, () => o.at(Math.cos(a) * (pad - .8), 0, Math.sin(a) * (pad - .8), () => o.box(.8, .025, .72, 0, 0, 0, .01), -a)); }
-    const gates = [Math.atan2(-c.z, -c.x), Math.atan2(tc[(e + 1) % 4].z - c.z, tc[(e + 1) % 4].x - c.x), Math.atan2(tc[(e + 3) % 4].z - c.z, tc[(e + 3) % 4].x - c.x)], seg = 26;
+    const gates = [Math.atan2(c.z, c.x), Math.atan2(-c.z, -c.x), Math.atan2(tc[(e + 1) % 4].z - c.z, tc[(e + 1) % 4].x - c.x), Math.atan2(tc[(e + 3) % 4].z - c.z, tc[(e + 3) % 4].x - c.x)], seg = 26;
     for (let i = 0; i < seg; i++) { const a = (i + .5) / seg * 6.2832; if (gates.some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < .27)) continue; const l = 2 * Math.PI * pad / seg; o.with({ color: PALE }, () => o.at(Math.cos(a) * (pad - .06), 0, Math.sin(a) * (pad - .06), () => railing(o, l, { posts: i % 2 === 0 }), -a + Math.PI / 2)); }
   }));
   // galleries: level arcaded bridges between terraces
@@ -143,6 +144,25 @@ export function stairWorld(game: Game): World {
       for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => { o.box(1.0, 46, 1.5, 0, -46, 0, .05); o.with({ color: PALE }, () => { o.box(1.25, .22, 1.75, 0, -.22, 0, .04); o.box(1.2, .2, 1.7, 0, -9, 0, .04); }); }));
       for (let i = 0; i < n; i += 1) for (const z of [-1, 1]) o.with({ color: STONE }, () => o.at((i + .5) * bwL - L / 2, 0, z * 1.4, () => { if (i % 2) lantern(o, { post: 1.9, s: 1.15 }); else o.with({}, () => o.at(0, 1, 0, () => pot(o, .24, TERRA))); }));
     }, Math.atan2(-d.z, d.x)); }
+  // ---- four outer isles, each at the end of a long level causeway ---------------------------
+  const ISLE = 46, ir = 8.4, ic = tc.map((c) => c.clone().addScaledVector(c.clone().normalize(), ISLE)), iWood = new Geo(53), iLeaf = new Geo(54);
+  ic.forEach((c, e) => {
+    const n = c.clone().normalize(), back = Math.atan2(-n.z, -n.x), L = ISLE - pad - ir + .7, m = c.clone().addScaledVector(n, -(ir + L / 2 - .35));
+    o.at(m.x, 0, m.z, () => { const k = Math.round(L / 4.2), w = L / k; o.box(L, .5, 2.8, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.1, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.3, () => railing(o, L - .5, { posts: false })); });
+      for (let i = 0; i < k; i++) o.at((i + .5) * w - L / 2, -5.8, 0, () => archBay(o, { w, h: 5.3, d: 1.4, pier: .5, spring: 2.5, pointed: .25, trim: PALE, collide: false }));
+      for (let i = 1; i < k; i++) { o.at(i * w - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => o.box(.95, 46, 1.35, 0, -46, 0, .05))); if (i % 2) o.at(i * w - L / 2, 0, i % 4 === 1 ? 1.3 : -1.3, () => lantern(o, { post: 1.9, s: 1.15 })); }
+    }, Math.atan2(-n.z, n.x));
+    o.at(c.x, 0, c.z, () => { under(ir); o.with({ color: PALE }, () => o.lathe([[ir, -.75], [ir + .3, -.6], [ir + .32, -.3], [ir + .12, -.2], [ir + .12, 0], [0, 0]], 56, { collide: false })); o.hullCyl(ir + .1, .6, -.6, 28);
+      const seg = 38; for (let i = 0; i < seg; i++) { const a = (i + .5) / seg * 6.2832; if (Math.abs(Math.atan2(Math.sin(a - back), Math.cos(a - back))) < .2) continue; o.with({ color: PALE }, () => o.at(Math.cos(a) * (ir - .06), 0, Math.sin(a) * (ir - .06), () => railing(o, 2 * Math.PI * ir / seg, { posts: i % 2 === 0 }), -a + Math.PI / 2)); }
+      if (e === 0) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + .3, x = Math.cos(a) * 5.4, z = Math.sin(a) * 5.4; o.at(x, 0, z, () => o.with({ color: PALE }, () => o.lathe([[1, 0], [1.05, .32], [1.14, .36], [1.14, .46], [.86, .46], [.86, .36], [0, .36]], 20))); iWood.at(c.x + x, .3, c.z + z, () => iLeaf.at(c.x + x, .3, c.z + z, () => tree(iWood, iLeaf, { h: 4.6, seed: 60 + i, depth: 3, density: .8, leafSize: .32, leaf: ['#8a9a3e', '#a9ab4a', '#e0a23a'], bark: '#6a4a38' }))); }
+      if (e === 1) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; o.at(Math.cos(a) * 5.6, 0, Math.sin(a) * 5.6, () => archBay(o, { w: 3.5, h: 4.4 + (i % 3) * .7, d: .55, pier: .5, spring: 2.5, trim: PALE }), -a + Math.PI / 2); }
+      if (e === 2) o.with({ color: PALE }, () => { o.lathe([[4.7, 0], [4.7, .34], [4.3, .34], [4.3, .05], [0, .05]], 48, { collide: false }); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832; o.at(Math.cos(a) * 4.5, 0, Math.sin(a) * 4.5, () => o.hull(.4, .9, 1.25), -a); } for (let i = 0; i < 4; i++) { const a = i / 4 * 6.2832; o.at(Math.cos(a) * 6.6, 0, Math.sin(a) * 6.6, () => bench(o, 1.7), -a - Math.PI / 2); } });
+      if (e === 3) o.at(0, 0, 0, () => { for (let i = 0; i < 3; i++) o.box(7.6 - i * 2.2, 1.2, 7.6 - i * 2.2, 0, i * 1.2, 0, .05); for (let i = 0; i < 3; i++) o.at(0, i * 1.2, -(3.8 - i * 1.1) - 1.1 + .02, () => flight(o, 6, 1.5, .2, .1834)); o.at(1.1, 3.6, 1.1, () => lantern(o, { post: 2.4, s: 1.8 })); }, Math.atan2(n.x, n.z));
+    });
+    warm(c.x, 2.8, c.z, 11, 2.4);
+  });
+  add(iWood, inkMaterial(ws, { grain: 1.6 })); add(iLeaf, leaf); col.cpos.push(...iWood.cpos);
+  { const pool = waterDisc(4.28, waterMaterial(ws, game.pipe, { deep: '#12405a', shallow: '#5fb0b4', clarity: 5, ripple: .1, foam: 0, speed: .25 })); pool.position.set(ic[2].x, .24, ic[2].z); scene.add(pool); }
   // terrace 0: domed pavilion where the walk begins
   o.at(tc[0].x, 0, tc[0].z, () => { for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.2832; o.at(Math.cos(a) * 3, 0, Math.sin(a) * 3, () => column(o, 3.7, .2)); } o.with({ color: PALE, collide: false }, () => o.lathe([[2.6, 3.7], [3.5, 3.7], [3.55, 3.95], [3.75, 4.05], [3.75, 4.25], [3.4, 4.3], [2.6, 4.3], [2.6, 3.7]], 40)); o.at(0, 4.25, 0, () => o.with({ collide: false }, () => dome(o, 3.1, { color: VERD, ribs: 16 }))); });
   // terrace 1: bell tower
@@ -184,7 +204,8 @@ export function stairWorld(game: Game): World {
   ];
   const at = (e: number, u: number) => ring.rest(e + u).clone();
   ring.solve(0, new THREE.Vector3(-20, 8, -20));
-  const tesserae = [at(0, .5), at(1, .5), at(2, .5), at(3, .5), ...tc.map((c, e) => c.clone().add(new THREE.Vector3(e === 1 ? 0 : 2.4, 0, e === 1 ? 0 : -1.4))), new THREE.Vector3(5, GARDEN, 0.2), new THREE.Vector3(-1, GARDEN, -5.8), tc[1].clone().add(tc[2]).multiplyScalar(.5), tc[3].clone().add(tc[0]).multiplyScalar(.5)].map((p) => ({ p }));
+  const inward = (e: number, r: number) => ic[e].clone().addScaledVector(ic[e].clone().normalize(), -r), sideOf = (e: number, r: number) => { const n = ic[e].clone().normalize(); return ic[e].clone().add(new THREE.Vector3(-n.z * r, 0, n.x * r)); };
+  const tesserae = [at(0, .5), at(1, .5), at(2, .5), at(3, .5), inward(0, -1.2), inward(1, 0), sideOf(2, 6.4), ic[3].clone().setY(3.6), new THREE.Vector3(5, GARDEN, 0.2), new THREE.Vector3(-1, GARDEN, -5.8), tc[1].clone().add(tc[2]).multiplyScalar(.5), tc[3].clone().add(tc[0]).multiplyScalar(.5)].map((p) => ({ p }));
   const M = new THREE.Matrix4(), X = new THREE.Vector3(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), Z = new THREE.Vector3(), U = new THREE.Vector3();
 
   /** Lay every moving block where the solver wants it. */
@@ -212,9 +233,15 @@ export function stairWorld(game: Game): World {
   const withBall: Leg = (gm) => { if (gm.got('ball')) return null; const s = onRing(); if (s === null) return null; const d = mod(ballS - s + 2, 4) - 2; return Math.abs(d) * SIDE < 1.6 ? {} : { wish: along(d > 0 ? 1 : -1) }; };
   const turnIt: Leg = (gm, dt) => gm.got('turn') ? null : gm.orbit.overview < .95 || gm.orbit.pitch < .75 ? { zoom: dt * 1.2, pitch: dt * .4 } : { yaw: dt * .8 };
   const garden = (x: number, z: number) => new THREE.Vector3(x, GARDEN, z), bridge = (e: number) => bridgeA[e].clone().addScaledVector(CORNER[e].clone().normalize(), .5);
+  /** Points round the middle of terrace e from one bearing to another, clear of whatever stands there. */
+  const round = (e: number, from: THREE.Vector3, to: THREE.Vector3, r = [4.35, 3.1, 3.1, 2.3][e]): THREE.Vector3[] => { const c = tc[e], a = Math.atan2(from.z - c.z, from.x - c.x), d = Math.atan2(to.z - c.z, to.x - c.x), w = Math.atan2(Math.sin(d - a), Math.cos(d - a)), k = Math.max(1, Math.ceil(Math.abs(w) / .5)); return Array.from({ length: k + 1 }, (_, i) => { const q = a + w * i / k; return new THREE.Vector3(c.x + Math.cos(q) * r, 0, c.z + Math.sin(q) * r); }); };
+  const mouth = (e: number) => tc[e].clone().addScaledVector(tc[e].clone().normalize(), pad + 1), O = new THREE.Vector3();
+  const isle = (e: number, from: THREE.Vector3, to: THREE.Vector3, stops: Leg[]): Leg[] => [...round(e, from, mouth(e)), mouth(e), inward(e, ir + .5), ...stops, inward(e, ir + .5), mouth(e), ...round(e, mouth(e), to)];
   const route: Leg[] = [
-    tesserae[4].p, bridge(0), cross(0, -1, 'landing'), flights(1, 4.3), flights(-1, 4.3), withBall, toCorner(1, -1), cross(1, 1, 'ground'), tesserae[5].p, tesserae[10].p, tesserae[6].p,
-    bridge(2), cross(2, -1, 'landing'), toCorner(3, 1), cross(3, 1, 'ground'), tesserae[7].p, ...[[2.35, -1], [2.35, -1.7], [4.9, -1.7]].map(([r, a]) => tc[3].clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r))), tesserae[11].p, tc[0], bridge(0), cross(0, -1, 'landing'), toCorner(0, 1), cross(0, -1, 'ground'), spiralDown(0),
+    bridge(2), cross(2, -1, 'landing'), flights(1, 4.3), flights(-1, 4.3), withBall, toCorner(2, 1), cross(2, 1, 'ground'),
+    ...isle(2, O, tc[1], [...[Math.PI, 2.2, 1.57].map((a) => { const n = ic[2].clone().normalize(), r = 6.4; return ic[2].clone().add(new THREE.Vector3(n.x * Math.cos(a) * r - n.z * Math.sin(a) * r, 0, n.z * Math.cos(a) * r + n.x * Math.sin(a) * r)); }), inward(2, 6.4)]),
+    tesserae[10].p, ...isle(1, tc[2], O, [tesserae[5].p]), bridge(1), cross(1, -1, 'landing'), toCorner(0, -1), cross(0, 1, 'ground'),
+    ...isle(0, O, tc[3], [tesserae[4].p]), tesserae[11].p, ...isle(3, tc[0], O, [inward(3, 5.2), tesserae[7].p, inward(3, 5.2)]), bridge(3), cross(3, -1, 'landing'), toCorner(0, 1), toCorner(0, 1), cross(0, -1, 'ground'), spiralDown(0),
     garden(-3.6, -3.6), tesserae[9].p, garden(3.6, -3.6), tesserae[8].p, garden(3.6, 3.6), garden(0, 4.4), garden(lift.x + .4, lift.z), () => place.on === 'landing' ? null : { jump: true }, turnIt,
   ];
 
@@ -282,7 +309,7 @@ export function stairWorld(game: Game): World {
       for (let i = 0; i < 4; i++) { tesserae[i].p.copy(ringP(nearestDrawn(i + .5), 0)); }
       (world as any).debug = { place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
-    camera(gm, dt) { const c = gm.orbit; if (c.overview > .2) { const min = .5 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
+    camera(gm, dt) { const c = gm.orbit; if (c.overview > .2) { const min = .72 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
   };
   const nearestDrawn = (s: number) => { const lo = ring.seam - 4; return lo + mod(s - lo, 4); };
   lay();
