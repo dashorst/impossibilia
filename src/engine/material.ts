@@ -46,7 +46,7 @@ const FRAG_HEAD = /* glsl */ `
 layout(location = 0) out vec4 oColor;
 layout(location = 1) out vec4 oGeo;
 VARY vec3 vW; VARY vec3 vN; VARY vec3 vP; VARY vec3 vPN; VARY vec4 vMat; VARY vec3 vCol; VARY float vSeed;
-struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; float trans; float metal; float ao; };
+struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; float trans; float metal; float ao; float ink; };   // ink: own line work for the print, -1 for the standard engraving
 uniform vec4 uM;            // rough bias, grain, hatch, translucency
 uniform vec3 uTint;
 uniform vec4 uCut;          // walker cut-out: radius, on, 0, 0
@@ -116,7 +116,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;
-        s.hatch = uM.z; s.trans = uM.w; s.metal = 0.; s.ao = 1.;
+        s.hatch = uM.z; s.trans = uM.w; s.metal = 0.; s.ao = 1.; s.ink = -1.;
         // stone: broad stains, fine grain
         float g1 = texture(uNoise, vP * .13 + vSeed * 7.).r - .5;
         float g2 = texture(uNoise, vP * .9 + vSeed * 3.).b - .5;
@@ -164,7 +164,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         tone = tone / (tone + .42) * 1.32;
         tone += luma(s.emissive);
         float ink = 1.;
-        if (s.hatch > 0.) { ink = engrave(vP, normalize(vPN), tone); }
+        if (s.ink >= 0.) ink = s.ink; else if (s.hatch > 0.) ink = engrave(vP, normalize(vPN), tone);
         float fade = exp(-dist * uFog.x * .9);
         col = applyFog(col, vW);
         oColor = vec4(min(col, vec3(60.)), 1.);
