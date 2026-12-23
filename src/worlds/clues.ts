@@ -1,12 +1,12 @@
 /** What the folio says about a wonder that has not been found yet, and what it says to somebody who has been looking for minutes. By world, then by wonder. */
 export const CLUES: Record<string, Record<string, [hint: string, plain?: string]>> = {
   stair: {
-    up: ['Climb, and do not stop at the top.'],
-    down: ['The same stair, the other way.'],
-    turn: ['Step back until it is small, then walk your eyes around it.'],
-    level: ['Go by the level path, come back by the stair.'],
-    ball: ['Something is rolling downstairs. Keep it company.'],
-    leaves: ['The garden is below. Jump where the leaves go up.'],
+    up: ['Climb, and do not stop at the top.', 'Walk up the square stair in the middle, all four flights, until you are back at the first step. Down works too.'],
+    tower: ['The lighthouse has two doors, one above the other.', 'Go in at the foot of the lighthouse and take the stair down. There is no other. Leave by the door at its bottom.'],
+    turn: ['Step back until it is small, then walk your eyes around it.', 'Zoom all the way out with the wheel, then drag the view once around the stair.'],
+    level: ['Go by the level path, come back by the stair.', 'Take the stair from one round terrace to the next, then walk between the same two terraces along the straight gallery.'],
+    ball: ['Something is rolling downstairs. Keep it company.', 'A golden ball rolls down the square stair. Stay near it for a few seconds. It waits for you.'],
+    leaves: ['The garden is below. Go where the leaves go up.', 'Take one of the winding stairs down to the garden and step into the ring where leaves rise.'],
   },
   canal: {
     down: ['Follow the water all the way.'],
