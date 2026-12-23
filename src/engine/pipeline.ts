@@ -311,8 +311,10 @@ export class Pipeline {
   }
 
   /** Swap in the sky of a world and its look. */
+  /** The sky hangs in the scene of the world but belongs to the engine. */
+  clearSky() { this.skyMesh.removeFromParent(); }
   setWorld(look: Look, ws: WorldShader) {
-    this.look = look; this.skyMesh.removeFromParent(); (this.skyMesh.material as THREE.Material).dispose();
+    this.look = look; this.clearSky(); (this.skyMesh.material as THREE.Material).dispose();
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
       vertexShader: FULLSCREEN_VERT,

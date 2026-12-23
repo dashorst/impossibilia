@@ -116,7 +116,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
       }`,
     fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
-        vec3 V = uEye - vW; float dist = length(V); V /= dist;
+        vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         ${o.solid ? '' : `
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
@@ -158,7 +158,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           float sp = ggx(sat(dot(N, H)), r) * .25 / max(nv, .25);
           spec += sunC * dif * sh * min(sp, 24.) * (F0 + (1. - F0) * pow(1. - sat(dot(V, H)), 5.));
           vec3 R = reflect(-V, N);
-          float fr = pow(1. - nv, 5.);
+          float fr = pw(1. - nv, 5.);
           vec3 env = skyBase(normalize(mix(R, N, r * r))) * mix(1., .35, r);
           spec += env * (F0 + (max(vec3(1. - r), F0) - F0) * fr) * (1. - r * .75) * s.ao;
         }

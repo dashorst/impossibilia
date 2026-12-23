@@ -44,9 +44,9 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
           g += vec2(ax - a, ay - a) / e * w; lace += texture(uNoise, vec3(q * 2.1 - d * 2., t * .04)).g * w; }
         lace /= 3.; return g / 3.; }
       void main(){
-        vec3 V = uEye - vW; float dist = length(V); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) G = -G; float fo = 0., lace;
+        vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) G = -G; float fo = 0., lace;
         ${o.endless ? `
-        vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pow(1. - max(dot(G, V), 0.), 3.)); mat2 wd = mat2(dFdx(vW.xz), dFdy(vW.xz)); mat2 un = abs(determinant(wd)) > 1e-5 * (dot(wd[0], wd[0]) + dot(wd[1], wd[1])) ? inverse(wd) : mat2(0.); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `
+        vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pw(1. - max(dot(G, V), 0.), 3.)); mat2 wd = mat2(dFdx(vW.xz), dFdy(vW.xz)); mat2 un = abs(determinant(wd)) > 1e-5 * (dot(wd[0], wd[0]) + dot(wd[1], wd[1])) ? inverse(wd) : mat2(0.); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `
         float e = .05 + dist * .002, h = hgt(vF), hx = hgt(vF + vec2(e, 0.)) - h, hy = hgt(vF + vec2(0., e)) - h; lace = texture(uNoise, vec3(vF.x * .9, vF.y * .55 - uTime * uWp.w * .35, uTime * .04)).g;
         vec3 T = normalize(dFdx(vW) * dFdy(vF.y) - dFdy(vW) * dFdx(vF.y) + 1e-6), B = cross(G, T);
         vec3 N = normalize(G - (T * hx + B * hy) / e * uWp.y * .42 / (1. + dist * .012));`}
@@ -63,7 +63,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
         // reflection: march the picture first, fall back to the sky
         vec3 R = reflect(-V, N); vec3 refl = skyColor(normalize(vec3(R.x, abs(R.y) + .02, R.z))); vec3 rv = (viewMatrix * vec4(R, 0.)).xyz, vp = (viewMatrix * vec4(vW, 1.)).xyz; float st = .25 * uUnit + dist * .02, j = ign(gl_FragCoord.xy); vec3 q = vp + rv * st * j;
         for (int i = 0; i < 20; i++) { q += rv * st; st *= 1.18; vec4 c = uProj * vec4(q, 1.); vec2 s = c.xy / c.w * .5 + .5; if (c.w < 0. || any(lessThan(s, vec2(0.))) || any(greaterThan(s, vec2(1.)))) break; float sd = lz(texture(tDepth, s).r), dz = -q.z - sd; if (dz > 0. && dz < st * 1.6 && sd < uNearFar.y * .5) { vec2 ed = smoothstep(vec2(0.), vec2(.12), s) * smoothstep(vec2(1.), vec2(.88), s); refl = mix(refl, texture(tColor, s).rgb, ed.x * ed.y); break; } }
-        float fr = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.); col = mix(col, refl, fr);
+        float fr = .03 + .97 * pw(1. - max(dot(N, V), 0.), 5.); col = mix(col, refl, fr);
         vec3 H = normalize(V + uSunDir); col += uSunColor * sun * (pow(max(dot(N, H), 0.), 420.) * 5. + pow(max(dot(N, H), 0.), 60.) * .12);
         float edge = 1. - smoothstep(0., .32, thick); fo = max(fo * mix(smoothstep(.3, .62, lace + fo * .3), 1., fo * fo * .8), smoothstep(.62 - edge * .3, .72, lace * (.6 + edge * .5 + (1. - G.y) * .55))); col = mix(col, (uSkyAmb + uSunColor * .35 * mix(.4, 1., sun)) * .95, sat(fo) * uWp.z);
         o = vec4(applyFog(col, vW), 1.); }`,

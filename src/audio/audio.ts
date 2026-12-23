@@ -35,14 +35,14 @@ export class Audio {
   private layers: { g: GainNode; stop: () => void }[] = []; private timers: { at: number; every: () => number; f: (t: number) => void }[] = [];
   private live: Ambience = {}; private buses: Partial<Record<keyof Ambience, GainNode>> = {}; private kind: keyof Ambience = 'wind'; private key = 'stair'; private beat = 0; private nextBeat = 0; private R = rng(99); private motif: number[] = []; muted = false; private foot = 0; private side = 1; /** Chimes still sounding. A chord is hardly louder than one note. */ private rung = 0; private rungAt = 0;
   constructor(private g: Game) {
-    g.input.onPress.push(() => this.start());
+    g.input.onPress.push(() => { if (g.world) this.start(); });
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
     const own = (f: () => void) => { if (this.c) this.on('self', f); };
     g.on('wonder', () => own(() => this.found())); g.on('tessera', (e) => own(() => this.tile(e.count))); g.on('land', (e) => own(() => this.step(Math.min(1, e.speed * .12 + .4)))); g.on('complete', () => own(() => this.found(12))); g.on('chime', (e) => own(() => this.chime(e.note, e.far, e.level))); g.on('flutter', (e) => own(() => this.flutter(e.count)));
   }
   private start() {
     if (this.c) { if (this.c.state !== 'running') void this.c.resume(); return; }
-    const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(.8, c.currentTime + 3);
+    const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(this.muted ? 0 : .8, c.currentTime + 3);
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; this.out.connect(lim).connect(c.destination);
     const n = c.sampleRate * 4; this.noise = c.createBuffer(1, n, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 4.5, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); let lp = 0; for (let i = 0; i < b.length; i++) { const t = i / b.length; lp += ((Math.random() * 2 - 1) - lp) * (.75 - t * .62); b[i] = lp * (1 - t) ** 3.2; } }
@@ -50,7 +50,7 @@ export class Audio {
     const chan = () => { const o = { dry: c.createGain(), wet: c.createGain() }; o.dry.connect(this.out); o.wet.connect(hall); return o; }; this.chans = { place: chan(), score: chan(), self: chan() }; this.ch = this.chans.place; this.scene();
   }
   private on(k: Chan, f: () => void) { this.ch = this.chans[k]; f(); this.ch = this.chans.place; }
-  mute() { this.muted = !this.muted; if (this.c) this.out.gain.setTargetAtTime(this.muted ? 0 : .8, this.c.currentTime, .2); }
+  mute() { this.muted = !this.muted; if (!this.c) return; const g = this.out.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(this.muted ? 0 : .8, t, .2); }
 
   /** Filtered noise bed with a slow swell. */
   private bed(level: number, type: BiquadFilterType, f: number, q: number, o: { lfo?: number; depth?: number; sweep?: number; pan?: number; wet?: number } = {}) {
@@ -76,9 +76,9 @@ export class Audio {
   private use(k: keyof Ambience) { this.kind = k; const g = this.buses[k] = this.c!.createGain(); g.connect(this.ch.dry); return this; }
 
   private scene() {
-    const c = this.c!, p = PLAN[this.key] ?? PLAN.stair, a = this.live = { ...p.amb }, R = this.R, rp = () => R() * 1.6 - .8; const old = this.layers; this.layers = []; this.timers = []; this.buses = {};
+    const c = this.c!, p = PLAN[this.key] ?? PLAN.stair, a = this.live = { ...p.amb }, R = this.R, rp = () => R() * 1.6 - .8; const old = this.layers, gone = Object.values(this.buses); this.layers = []; this.timers = []; this.buses = {};
     const [pl, sc] = LEVEL[this.key] ?? [12, 12], db = { place: pl, score: sc, self: 13 }; for (const k of ['place', 'score', 'self'] as const) for (const g of [this.chans[k].dry, this.chans[k].wet]) g.gain.setTargetAtTime(10 ** (db[k] / 20), c.currentTime, .4);
-    old.forEach((l) => { l.g.gain.cancelScheduledValues(c.currentTime); l.g.gain.setTargetAtTime(0, c.currentTime, .5); setTimeout(l.stop, 3000); });
+    old.forEach((l) => { l.g.gain.cancelScheduledValues(c.currentTime); l.g.gain.setTargetAtTime(0, c.currentTime, .5); setTimeout(l.stop, 3000); }); setTimeout(() => gone.forEach((b) => b.disconnect()), 3000);
     if (a.wind) { this.use('wind'); this.bed(a.wind * .075, 'bandpass', 320, .7, { lfo: .07, depth: .7, sweep: .5, pan: -.3 }); this.bed(a.wind * .04, 'bandpass', 760, 1.6, { lfo: .11, depth: .8, sweep: .4, pan: .4 }); }
     if (a.leaves) this.use('leaves').bed(a.leaves * .028, 'highpass', 3600, .4, { lfo: .13, depth: .8, sweep: .2, pan: .2 });
     if (a.water) { this.use('water'); this.bed(a.water * .085, 'bandpass', 900, .5, { lfo: .3, depth: .2, sweep: .12, pan: -.2 }); this.bed(a.water * .045, 'bandpass', 2600, .7, { lfo: .5, depth: .25, sweep: .1, pan: .3 }); this.every((t) => this.tone(500 + R() * 900, t, .09, a.water! * .025, { to: 1100 + R() * 900, pan: rp(), wet: .2 }), .08, .5); }

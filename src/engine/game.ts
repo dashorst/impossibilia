@@ -19,7 +19,7 @@ export class Game {
   readonly save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
-  private pending: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
+  private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper. */
   print = false;
   private ringSpeed = 34; private fallen = 0; private returning = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }[] = [];
@@ -37,12 +37,12 @@ export class Game {
   persist() { writeSave(this.save); }
 
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
-  go(i: number) { if (this.factories[i]) this.pending = i === this.index ? null : i; }
+  go(i: number) { if (!this.factories[i]) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
   /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
   private catchFall(dt: number) {
     const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
     if (k.grounded) { this.fallen = 0; this.returning = false; if (k.body) return; const [last] = this.steps, d = last ? last.p.distanceTo(k.pos) / k.scale : 1e9; if (d > 6) this.steps = [now(), now()]; else if (d > 1.5) this.steps = [now(), last]; return; }
-    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null && this.steps.length) this.pending = this.index;
+    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) this.pending = this.index;
   }
   private dropIn() {
     const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
@@ -51,14 +51,14 @@ export class Game {
   /** Let the picture come up out of bare paper. */
   rise() { this.fadeT = 1; }
   load(i: number) {
-    this.world?.dispose?.(); if (this.world) disposeScene(this.world.scene);
+    this.world?.dispose?.(); this.pipe.clearSky(); if (this.world) disposeScene(this.world.scene);
     this.index = i; this.lampBus.length = 0; this.script = null;
     U.uW.value.set(0, 0, 0, 0); U.uW2.value.set(0, 0, 0, 0); U.uUnit.value = 1;
     const w = this.world = this.factories[i](this);
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); this.quiet = this.fallen = 0; this.steps = []; this.print = false; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = false; this.steps = [door, door]; this.print = false; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
   }
   /** Put the walker somewhere, camera and cloth included. */
@@ -109,7 +109,10 @@ export class Game {
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
     // the next world is built only once a frame of bare paper is on the screen
-    if (this.pending !== null) { if (this.fadeT < 1) { this.fadeT = Math.min(1, this.fadeT + dt * 2.6); if (this.fadeT === 1 && this.pending !== this.index) this.emit('leave', { index: this.pending }); } else { const i = this.pending; this.pending = null; if (i === this.index) this.dropIn(); else this.load(i); } }
+    if (this.pending !== null) {
+      const i = this.pending, back = i === this.index; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; if (back) this.dropIn(); else this.load(i); }
+      if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
+    }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
     this.inked += ((this.print ? 1 : 0) - this.inked) * (1 - Math.exp(-dt * 3)); this.pipe.inkBase = Math.max(Math.min(1, this.fadeT * (this.pending !== null ? 1.6 : 1.9)), this.inked < .004 ? 0 : this.inked);
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); 
@@ -136,7 +139,7 @@ export class Game {
   }
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
-    const p = this.pipe, ink = p.inkBase, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.ring.w = -1; this.draw(); p.inkBase = ink; p.ring.w = r;
+    const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r;
     const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key, r2 = new FileReader(); r2.onload = () => this.prints.set(key, r2.result as string); c.toBlob((b) => { if (b) r2.readAsDataURL(b); }, 'image/jpeg', .72);   // encoded beside the game, not in the frame
   }
   draw() { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
@@ -144,11 +147,11 @@ export class Game {
 /** Seconds without a find before the lamp starts to help. */
 const QUIET = 70;
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
-const SHARED = new Set(Object.values(U).map((u) => u.value as unknown));
 /** Frees what a world made for itself. Pictures it shares with the engine stay. */
 function disposeScene(s: THREE.Scene) {
+  const shared = new Set(Object.values(U).map((u) => u.value as unknown));
   s.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m as unknown as THREE.InstancedMesh).dispose?.();
-    for (const k of [m.material].flat() as (THREE.ShaderMaterial & { shadowTwin?: THREE.ShaderMaterial })[]) { for (const u of Object.values(k.uniforms ?? {})) for (const t of [u?.value].flat()) if (t?.isTexture && !t.isRenderTargetTexture && !SHARED.has(t)) t.dispose(); k.shadowTwin?.dispose(); k.dispose(); }
+    for (const k of [m.material].flat() as (THREE.ShaderMaterial & { shadowTwin?: THREE.ShaderMaterial })[]) { for (const u of Object.values(k.uniforms ?? {})) for (const t of [u?.value].flat()) if (t?.isTexture && !t.isRenderTargetTexture && !shared.has(t)) t.dispose(); k.shadowTwin?.dispose(); k.dispose(); }
   });
 }

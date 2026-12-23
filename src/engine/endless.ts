@@ -107,7 +107,7 @@ export const ENDLESS_LIGHT = /* glsl */ `
   light += gf * s.trans * max(0., -dot(N, gd)) * .8;
   vec3 gH = normalize(V + gd / gl); spec += gf * gl * F0 * min(ggx(sat(dot(N, gH)), max(s.rough, .16)), 9.) * sat(dot(N, gd / gl)) * .5;
   // the lamps of the other walkers
-  if (uLampN > 0) { vec3 l = uLampPos[0].xyz - vW, c = home(l); if (dot(l - c, l - c) > 1.) { float d2 = dot(c, c), R = uLampPos[0].w; if (d2 < R * R) { float w = sat(1. - d2 / (R * R)); light += uLampCol[0] * w * w / (d2 * .35 + .6) * sat(dot(N, c / sqrt(d2)) * .8 + .2); } } } }`;
+  if (uLampN > 0) { vec3 l = uLampPos[0].xyz - vW, c = home(l); if (dot(l - c, l - c) > 1.) { float d2 = dot(c, c), R = uLampPos[0].w; if (d2 < R * R) { float w = sat(1. - d2 / (R * R)); light += uLampCol[0] * w * w / (d2 * .35 + .6) * sat(dot(N, c / sqrt(d2 + 1e-3)) * .8 + .2); } } } }`;
 /** The other pieces lie in the haze, deeper the further they are. */
 export const OTHERS_AIR = `if (uAir.z > 0.) { vec3 mid = vW - pieceAt(vW), a = uClip.xyz - uEye; if (distance(mid, uClip.xyz) > 1.) col = mix(col, mix(uFogColor, skyBase(-V), .55), 1. - .62 * exp(-max(length(mid - uEye) / length(a) - 1.4, 0.) * .85)); }`;
 export const ENDLESS_AIR = `if (gCut < .5) col += airGlow(uEye, -V, dist, dith);`;
@@ -133,7 +133,7 @@ export class Torus {
   wrap(g: Game) {
     const p = g.walker.pos, L = this.L, x = Math.round(p.x / L), y = Math.round(p.y / L), z = Math.round(p.z / L);
     const over = Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > L / 2 + .05; if (!over || (!x && !y && !z)) return null;
-    this.turns.x += x; this.turns.y += y; this.turns.z += z; this.M.makeTranslation(-x * L, -y * L, -z * L); const r = g.pipe.ring; r.x -= x * L; r.y -= y * L; r.z -= z * L; return this.M;
+    this.turns.x += x; this.turns.y += y; this.turns.z += z; this.M.makeTranslation(-x * L, -y * L, -z * L); return this.M;
   }
   /** Where the walker would be had the world never been closed. */
   far(p: THREE.Vector3, out = new THREE.Vector3()) { return out.copy(p).addScaledVector(this.turns, this.L); }
@@ -177,15 +177,15 @@ export function wetMaterial(ws: WorldShader, pipe: Pipeline, o: { mask: string; 
     fragmentShader: `${COMMON}${ws.sky}
       in vec3 vW; in vec3 vN; in vec3 vP; layout(location=0) out vec4 o; uniform sampler2D tColor, tDepth; uniform mat4 uProj; uniform vec2 uNearFar;
       float lz(float d){ float z = d * 2. - 1.; return 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
-      void main(){ vec3 V = uEye - vW; float dist = length(V); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) discard; vec3 N = G; float wet = 0.; vec3 tint = vec3(1.);
+      void main(){ vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) discard; vec3 N = G; float wet = 0.; vec3 tint = vec3(1.);
         ${o.mask}
         if (wet < .004) discard;
         ${o.ripple ?? ''}
         N = normalize(N); vec3 R = reflect(-V, N); float up = dot(R, G); if (up < .02) R = normalize(R + G * (.04 - up)); float j = ign(gl_FragCoord.xy);
         vec3 refl = glowTrace(vW + G * .2, R, j) * .55 + airGlow(vW + G * .2, R, 30., j) + skyBase(R) * .12;
         vec3 rv = (viewMatrix * vec4(R, 0.)).xyz, vp = (viewMatrix * vec4(vW, 1.)).xyz; float st = .1 + dist * .022; vec3 q = vp + rv * st * j;
-        for (int i = 0; i < 22; i++) { q += rv * st; st *= 1.2; vec4 c = uProj * vec4(q, 1.); vec2 s = c.xy / c.w * .5 + .5; if (c.w < 0. || any(lessThan(s, vec2(0.))) || any(greaterThan(s, vec2(1.)))) break; float z0 = lz(texture(tDepth, s).r), dz = -q.z - z0; if (dz > 0. && dz < st * 1.7 + .1 && z0 < uNearFar.y * .5) { vec2 ed = smoothstep(vec2(0.), vec2(.1), s) * smoothstep(vec2(1.), vec2(.9), s); refl = mix(refl, min(texture(tColor, s).rgb, vec3(14.)), ed.x * ed.y); break; } }
-        float fr = .04 + .96 * pow(1. - max(dot(N, V), 0.), 4.); float k = wet * fr * ${(o.strength ?? 1).toFixed(2)}; k *= exp(-dist * uFog.x); o = vec4(refl * tint * k, 1. - k * .6); }`,
+        for (int i = 0; i < 22; i++) { q += rv * st; st *= 1.2; vec4 c = uProj * vec4(q, 1.); vec2 s = c.xy / c.w * .5 + .5; if (c.w < 0. || any(lessThan(s, vec2(0.))) || any(greaterThan(s, vec2(1.)))) break; float z0 = lz(textureLod(tDepth, s, 0.).r), dz = -q.z - z0; if (dz > 0. && dz < st * 1.7 + .1 && z0 < uNearFar.y * .5) { vec2 ed = smoothstep(vec2(0.), vec2(.1), s) * smoothstep(vec2(1.), vec2(.9), s); refl = mix(refl, min(textureLod(tColor, s, 0.).rgb, vec3(14.)), ed.x * ed.y); break; } }
+        float fr = .04 + .96 * pw(1. - max(dot(N, V), 0.), 4.); float k = wet * fr * ${(o.strength ?? 1).toFixed(2)}; k *= exp(-dist * uFog.x); o = vec4(refl * tint * k, 1. - k * .6); }`,
   });
 }
 export const onClear = <T extends THREE.Object3D>(m: T): T => { m.layers.set(LAYER.clear); return m; };

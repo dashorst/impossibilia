@@ -22,6 +22,8 @@ uniform sampler3D uNoise;
 uniform vec4 uW;         // free per-world parameters
 uniform vec4 uW2;
 
+/** A power whose base may fall a hair below nought by rounding, which plain pow leaves undefined. */
+float pw(float x, float e){ return pow(max(x, 0.), e); }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }

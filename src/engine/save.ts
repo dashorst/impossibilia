@@ -18,7 +18,7 @@ export function readSave(): Save { try { const text = localStorage.getItem(KEY);
 export function writeSave(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* see readSave */ } }
 
 /** Saves from before 23 December 2026 hold the pictures as well. */
-function movePrints(text: string | null) { if (!text?.includes('"prints"')) return; const old = (JSON.parse(text) as { prints?: unknown }).prints; if (isRecord(old)) for (const [k, v] of Object.entries(old)) if (isText(v)) localStorage.setItem(PRINT + k, v); }
+function movePrints(text: string | null) { if (!text?.includes('"prints"')) return; const old = (JSON.parse(text) as { prints?: unknown }).prints; if (isRecord(old)) for (const [k, v] of Object.entries(old)) if (isText(v)) try { localStorage.setItem(PRINT + k, v); } catch { /* a full disk costs a picture, never the progress */ } }
 
 /** The latest find in each world as a small picture. Kept apart, so that a full disk costs a picture and never the progress. */
 export class Prints {
