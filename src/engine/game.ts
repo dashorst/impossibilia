@@ -55,7 +55,7 @@ export class Game {
     if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
   }
   private feelStuck(trying: boolean, dt: number) {
-    const k = this.walker; if (k.body || !k.grounded || this.pending !== null || (this.world.slides?.(this) ? k.travelled - this.went > 6 : k.pos.distanceTo(this.from) > 2 * k.scale)) { this.from.copy(k.pos); this.went = k.travelled; this.tried = 0; return; }
+    const k = this.walker; if (k.body || !k.grounded || this.pending !== null || (this.world.slides?.(this) ? Math.abs(k.travelled - this.went) > 6 : k.pos.distanceTo(this.from) > 2 * k.scale)) { this.from.copy(k.pos); this.went = k.travelled; this.tried = 0; return; }
     if (trying && (this.tried += dt) > 9) { this.tried = -60; this.emit('wedged', {}); }
   }
   private dropIn() {
@@ -125,7 +125,7 @@ export class Game {
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
     const w = this.world; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key) || w.wonders.some((x) => !this.got(x.id))) return;
-    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(10); this.emit('complete', { world: w, count: this.save.plates.length });
+    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
   private showWay(dt: number) {
