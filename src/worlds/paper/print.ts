@@ -228,8 +228,12 @@ const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { 
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
 /** What is `z` deep in the source keeps its order when it is pressed flat, from any distance: a door is only a third of a millimetre in front of its wall then. */
 const ORDER = (z: string) => `lead = (clamp(${z}, -8., 1.) + 8.5 + (aMat.w == ${ST.ink}. ? .15 : 0.)) * 1e-5;`;
-/** Drawings on a page: full depth in the source, pressed flat along local z. What is deeper than the paper lies behind it. */
-export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; ${ORDER('p.z')} p.z = max(p.z, -7.9) * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
+/** The deeper, the closer together, so that everything lies before the paper of a night page, which is 7.4 deep. */
+const DEEP = 'if (p.z < -6. && abs(p.z + 7.4) > 1e-3) p.z = -7.3 + 1.3 * exp((p.z + 6.) * .5);';
+/** Nobody sees a drawing from behind its page. It lies closer to the drawing on the other side than the lead reaches. */
+const FACE = 'if (dot(uEye - (M * vec4(p.xy, 0., 1.)).xyz, mat3(M) * vec3(0., 0., 1.)) < 0.) lead = -4.;';
+/** Drawings on a page: full depth in the source, pressed flat along local z. */
+export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; ${DEEP} ${ORDER('p.z')} ${FACE} p.z = p.z * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
 /** The same press on the other face of a sheet, where it is night: midnight blue paper, white line, lamps behind the windows. */
 export const nightPrint = (ws: WorldShader, o: InkOptions = {}) => pagePrint(ws, { ...o, common: `#define NIGHT\n${o.common ?? ''}` });
 /** Fold-outs: instanced, hinged on the line y = 0, z = 0. `aUp` says how far each of them stands. */
