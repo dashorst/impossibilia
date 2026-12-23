@@ -20,6 +20,8 @@ export type Leg = THREE.Vector3 | ((g: Game, dt: number) => Press | null);
 export interface World {
   key: string; name: string;
   look: Look; shader: WorldShader; scene: THREE.Scene; collider: Collider; footing: Footing; cam: CamSpec;
+  /** What the camera may not pass through, where that is less than what holds the walker: without railings and posts, which the material cuts open. */
+  eye?: Collider;
   spawn: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3 };
   wonders: Wonder[];
   /** Outline of this world's interlocking tile, unit sized, counter-clockwise. */

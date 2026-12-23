@@ -43,6 +43,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |
 | `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
+| `tools/canal.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the canal in more than one way? |
 | `tools/cut.mjs <dir> <worlds>` | What does it look like where the picture is cut open to show the walker? |
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
 | `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
