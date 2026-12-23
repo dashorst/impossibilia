@@ -19,19 +19,24 @@ export function guide(L: number, F: THREE.Matrix4[][], towers: { r: number; k: n
   for (const a of ends) for (const b of ends) if (a !== b && off(a.mid, b.mid).length() < .3) a.s.next.push({ to: b.s, foot: a.foot });
 
   const at = (s: Street, x: number, z: number) => s.o.clone().addScaledVector(s.a, x).addScaledVector(s.z, z);
-  /** The street someone stands on, or null on a wall or a roof. */
-  const under = (w: Walker) => streets.find((s) => { if (w.up.dot(s.u) < .9) return false; const d = off(s.o, w.pos); return Math.abs(d.dot(s.u)) < .5 && Math.abs(d.dot(s.z)) < 5.2; }) ?? null;
-  const first = (from: Street, to: Street): Hop => { const back = new Map<Street, Hop>(), queue = [to]; while (queue.length) { const q = queue.shift()!; for (const s of streets) for (const n of s.next) if (n.to === q && s !== to && !back.has(s)) { back.set(s, n); queue.push(s); } } return back.get(from)!; };
+  /** The street someone stands on, back walls included, or null on a front or a tower. */
+  const under = (w: Walker) => streets.find((s) => { if (w.up.dot(s.u) < .9) return false; const d = off(s.o, w.pos); const z = d.dot(s.z); return Math.abs(d.dot(s.u)) < .5 && z > -5.2 && z < 13.7; }) ?? null;
+  const paths = (to: Street) => { const back = new Map<Street, Hop & { left: number }>(), queue = [to]; while (queue.length) { const q = queue.shift()!; for (const s of streets) for (const n of s.next) if (n.to === q && s !== to && !back.has(s)) { back.set(s, { ...n, left: (back.get(q)?.left ?? 0) + 1 }); queue.push(s); } } return back; }, first = (from: Street, to: Street): Hop => paths(to).get(from)!;
+  /** Down the tower someone hangs on, at the end that is nearer to where they are going. */
+  const down = (w: Walker, to: Street) => { const back = paths(to), left = (s: Street) => s === to ? 0 : back.get(s)!.left, on = ends.filter((e) => { const d = off(e.mid, w.pos); return Math.abs(d.dot(e.s.a)) < 1.6 && Math.abs(d.dot(e.s.z)) < 1.6 && Math.abs(d.dot(e.s.u)) < gap / 2 + .1; }).sort((a, b) => left(a.s) - left(b.s))[0]; return on ? on.s.u.clone().negate() : null; };
 
+  /** The next step towards p along a street, past the near side of the tower that stands on it. */
+  const past = (s: Street, from: V3, p: V3) => { const d = p.clone().sub(from), x1 = d.dot(s.a), z0 = off(s.o, from).dot(s.z), z1 = z0 + d.dot(s.z); for (const e of ends) if (e.s === s) { const x = off(from, e.foot).dot(s.a), at = z0 + (z1 - z0) * x / (x1 || 1), dir = Math.sign(x1); if (x * dir > -1.7 && x * dir < x1 * dir + 1.4 && (at > 2 || z0 > 2) && Math.abs(x1) > .5) return from.clone().addScaledVector(s.a, x * dir > 1.8 ? x - 1.7 * dir : 1.5 * dir).addScaledVector(s.z, 1.7 - z0); } return p; };
   /** Walk to a spot on a street, from wherever the walker is. */
   const to = (r: number, k: number, x: number, z: number, near = .6): Leg => {
-    const goal = streets[r * 4 + k], spot = at(goal, x, z); let here: Street | null = null, hop: Hop | null = null, climbing = false;
+    const goal = streets[r * 4 + k], spot = at(goal, x, z); let here: Street | null = null, hop: Hop | null = null, climbing = false, home = false;
     return toward((g) => {
-      const w = g.walker, s = under(w); if (s === goal) { const p = fold(spot, w.pos, L); return p.distanceTo(w.pos) < near ? null : p; }
-      if (s && s !== here) { here = s; hop = first(s, goal); climbing = false; } if (!hop || !here) return w.pos.clone().add(w.fwd);
+      const w = g.walker, s = under(w); if (s === goal) { home = true; const p = fold(spot, w.pos, L); return p.distanceTo(w.pos) < near ? null : past(goal, w.pos, p); }
+      if (!s && home && off(goal.o, w.pos).dot(goal.u) < 4 && w.up.dot(goal.u) < .5) return w.pos.clone().addScaledVector(goal.u, -3); if (!s && home) return fold(spot, w.pos, L); if (s) home = false; // walked up something that stands in the way
+      if (s && s !== here) { here = s; hop = first(s, goal); climbing = false; } if (!hop || !here) return w.pos.clone().add(down(w, goal)?.multiplyScalar(3) ?? w.fwd);
       if (!hop.foot && Math.abs(w.up.dot(here.a)) > .9) return w.pos.clone().addScaledVector(hop.to.u, 3); // on the side of a house, in an alley
       if (!hop.foot) return w.pos.clone().addScaledVector(here.a.clone().cross(w.up), 3 * Math.sign(here.a.clone().cross(here.u).dot(hop.to.u)));
-      const base = fold(hop.foot, w.pos, L), door = base.clone().addScaledVector(here.z, -2.4); if (s && !climbing) { if (door.distanceTo(w.pos) > .6) return door; climbing = true; }
+      const base = fold(hop.foot, w.pos, L), door = base.clone().addScaledVector(here.z, -2.4); if (s && !climbing) { if (door.distanceTo(w.pos) > .6) return past(here, w.pos, door); climbing = true; }
       return w.up.dot(here.u) > .5 ? base : w.pos.clone().addScaledVector(here.u, 3);
     }, 0);
   };
