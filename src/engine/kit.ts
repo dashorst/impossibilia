@@ -93,14 +93,14 @@ export function lantern(g: Geo, o: { post?: number; color?: THREE.ColorRepresent
   if (y) g.hullCyl(.1, y, 0, 5);
 }
 
-export interface TreeOpts { h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number }
+export interface TreeOpts { h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number; /** Two-triangle leaves and no twigs, for trees that stand in numbers. */ lite?: boolean }
 /** Branching tree. Wood goes to `wood`, leaf clusters go to `leaves` (use a double-sided, translucent material). */
 export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
   const R = rng(o.seed ?? 5), H = o.h ?? 6, spread = o.spread ?? .62, gn = o.gnarl ?? .28, maxD = o.depth ?? 4, tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
   const grow = (p: THREE.Vector3, d: THREE.Vector3, len: number, r: number, k: number) => {
     const n = 5, pts = [p.clone()], q = p.clone(), dir = d.clone();
     for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .42) * .8 - (o.droop ?? 0) * k * .16, R() - .5).multiplyScalar(gn)).normalize(); q.addScaledVector(dir, len / n); pts.push(q.clone()); if (k >= maxD - 1 && i > 1) tips.push({ p: q.clone(), d: dir.clone() }); }
-    const r1 = r * .62; wood.tube(pts, (t) => r + (r1 - r) * t + (k === 0 ? r * .75 * Math.pow(1 - t, 5) : 0), k < 2 ? 10 : 6);
+    const r1 = r * .62; if (!o.lite || k < maxD) wood.tube(o.lite && k ? [pts[0], pts[2], pts[n]] : pts, (t) => r + (r1 - r) * t + (k === 0 ? r * .75 * Math.pow(1 - t, 5) : 0), o.lite ? (k ? 4 : 7) : k < 2 ? 10 : 6);
     if (k >= maxD) { tips.push({ p: q, d: dir }); return; }
     const c = k === 0 ? 4 : R() < .5 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i / c * 6.283 + R() * .6, s = spread * (.75 + R() * .5); const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); const nd = dir.clone().multiplyScalar(Math.cos(s)).addScaledVector(side, Math.sin(s)).normalize(); grow(q, nd, len * (.62 + R() * .2), r1 * (.62 + R() * .16), k + 1); }
@@ -108,7 +108,7 @@ export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
   wood.with({ color: o.bark ?? '#5b4636', rough: .95, collide: false, vary: .04 }, () => grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), H * .34, o.r ?? H * .045, 0));
   wood.hullCyl((o.r ?? H * .045) * 1.5, H * .4, 0, 7);
   const pal = o.leaf ?? ['#7a8f45', '#93a24d', '#5f7a3c'], ls = o.leafSize ?? .34, per = Math.round((o.density ?? 1) * 9), cc = new THREE.Vector3(); tips.forEach((t) => cc.add(t.p)); cc.multiplyScalar(1 / Math.max(1, tips.length));
-  for (const t of tips) for (let i = 0; i < per; i++) leafCard(leaves, R, t.p.clone().add(new THREE.Vector3(R() - .5, R() - .5, R() - .5).multiplyScalar(ls * 4.2)), cc, ls * (.7 + R() * .7), R.pick(pal));
+  for (const t of tips) for (let i = 0; i < per; i++) (o.lite ? leafFold : leafCard)(leaves, R, t.p.clone().add(new THREE.Vector3(R() - .5, R() - .5, R() - .5).multiplyScalar(ls * 4.2)), cc, ls * (.7 + R() * .7), R.pick(pal));
 }
 /** Pointed oval leaf made of 4 triangles; its normal leans away from the crown centre so the crown shades as a volume. */
 export function leafCard(g: Geo, R: () => number, p: THREE.Vector3, centre: THREE.Vector3, s: number, color: THREE.ColorRepresentation, flex = 1) {
@@ -119,6 +119,13 @@ export function leafCard(g: Geo, R: () => number, p: THREE.Vector3, centre: THRE
   prof.forEach((h, i) => { const t = i / 4, u = (t - .5) * s, k = -s * curl * (2 * t - 1) ** 2; put(u, 0, k, 0); put(u, h * s, k + h * s * .28, -.45); put(u, -h * s, k + h * s * .28, .45); });
   for (let i = 0; i < 4; i++) { const q = i * 3, r = q + 3; I.push(q, r, q + 1, q + 1, r, r + 1, q, q + 2, r, q + 2, r + 2, r); }
   g.with({ color, rough: .7, flex, vary: .16, collide: false }, () => g.mesh(P, N, I));
+}
+
+/** The cheapest leaf that still catches light on two sides: one sheet folded along its midrib. */
+export function leafFold(g: Geo, R: () => number, p: THREE.Vector3, centre: THREE.Vector3, s: number, color: THREE.ColorRepresentation, flex = 1) {
+  const out = p.clone().sub(centre).normalize(), a = new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize(), b = new THREE.Vector3().crossVectors(a, new THREE.Vector3(R() - .5, R() - .5, R() - .5)).normalize(), n = new THREE.Vector3().crossVectors(a, b), m = n.clone().multiplyScalar(.35).add(out).normalize(), P: number[] = [], N: number[] = [];
+  for (const [u, v, k, t] of [[-.55, 0, 0, 0], [.55, 0, 0, 0], [-.04, .36, .13, -.5], [-.04, -.36, .13, .5]]) { P.push(p.x + (a.x * u + b.x * v + n.x * k) * s, p.y + (a.y * u + b.y * v + n.y * k) * s, p.z + (a.z * u + b.z * v + n.z * k) * s); const q = m.clone().addScaledVector(b, t).normalize(); N.push(q.x, q.y, q.z); }
+  g.with({ color, rough: .7, flex, vary: .16, collide: false }, () => g.mesh(P, N, [0, 1, 2, 0, 3, 1]));
 }
 
 export function cypress(g: Geo, h = 5, color: THREE.ColorRepresentation = '#3f5a3a', seed = 1) {
