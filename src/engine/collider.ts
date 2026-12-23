@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
-export interface Hit { p: THREE.Vector3; n: THREE.Vector3; dist: number; body: Body | null }
+export interface Hit { p: THREE.Vector3; n: THREE.Vector3; dist: number; body: Body | null; /** The ray goes out of something here, not into it. */ out: boolean }
 /** A moving solid. Set `matrix` each frame; the walker is carried when standing on it. */
 export class Body {
   readonly matrix = new THREE.Matrix4(); readonly prev = new THREE.Matrix4(); private inv = new THREE.Matrix4();
@@ -25,13 +25,13 @@ export class Collider {
   /** First surface along d (unit). The normal always faces the ray origin. */
   cast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     let best: Hit | null = null;
-    if (this.bvh) { ray.origin.copy(o); ray.direction.copy(d); const h = this.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far); if (h) best = { p: h.point.clone(), n: h.face!.normal.clone(), dist: h.distance, body: null }; }
+    if (this.bvh) { ray.origin.copy(o); ray.direction.copy(d); const h = this.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far); if (h) best = { p: h.point.clone(), n: h.face!.normal.clone(), dist: h.distance, body: null, out: false }; }
     for (const b of this.bodies) {
       ray.origin.copy(o).applyMatrix4(b.inverse); ray.direction.copy(d).transformDirection(b.inverse);
       const h = b.bvh.raycastFirst(ray, THREE.DoubleSide, 0, best ? best.dist : far);
-      if (h) { const p = h.point.clone().applyMatrix4(b.matrix), dist = p.distanceTo(o); if (!best || dist < best.dist) best = { p, n: h.face!.normal.clone().transformDirection(b.matrix), dist, body: b }; }
+      if (h) { const p = h.point.clone().applyMatrix4(b.matrix), dist = p.distanceTo(o); if (!best || dist < best.dist) best = { p, n: h.face!.normal.clone().transformDirection(b.matrix), dist, body: b, out: false }; }
     }
-    if (best && best.n.dot(d) > 0) best.n.negate();
+    if (best && best.n.dot(d) > 0) { best.n.negate(); best.out = true; }
     return best;
   }
 }

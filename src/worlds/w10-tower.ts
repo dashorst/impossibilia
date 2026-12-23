@@ -117,7 +117,9 @@ export function towerWorld(game: Game): World {
     s.albedo = c; s.rough = .95; s.hatch *= .8; }`;
   const earth = mat({ castShadow: false, solid: true, grain: .6, vertex: '{ vec3 b = (M * vec4(p, 1.)).xyz; float n = texture(uNoise, vec3(b.xz * .05, .3)).r; p.y += snowK(yr(b)) * (.09 + .1 * n) * smoothstep(1.4, 2.6, abs(length(b.xz) - 25.)) * smoothstep(7.4, 8.6, length(b.xz)); }', common: `uniform vec3 uTrees[${TREES.length}];`, uniforms: treeU, surface: SOIL + SNOW + 's.albedo *= 1. - hedge * snowK(yr(vW)) * vec3(.42, .36, .24);' });
   const gn = ground(nearR, 200, true); add(gn, earth); soup(gn.cpos); add(ground(farR, 150, false), earth);
+  const fence = col.cpos.length;
   for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; col.at(Math.cos(a) * EDGE, -1, Math.sin(a) * EDGE, () => col.hull(.4, 4.2, EDGE * TAU / 40 + .3), -a); }
+  const beyond = col.cpos.length;   // the eye goes over the low wall that ends the walk
   // the path: one ring of flags, and a spur to the door
   const flags = new Geo(3); flags.paint({ color: '#b8a888', vary: .09, collide: false }); for (let k = 0; k < 4; k++) { const r = PATH - 1.2 + k * .8, n = Math.round(r * TAU / (.85 + (k % 2) * .25)); for (let i = 0; i < n; i++) { const a = (i + (k % 2) * .5) / n * TAU; flags.at(Math.cos(a) * r, -.03 + RN() * .012, Math.sin(a) * r, () => flags.box(.72, .07, r * TAU / n - .05, 0, 0, 0, .025, false), -a + (RN() - .5) * .03); } } for (let i = 0; i < 6; i++) for (const s of [-1, 0, 1]) { const p = polar(DOOR, TOWER + 1.2 + i * .66); flags.at(p.x, -.02, p.z + s * .7, () => flags.box(.6, .07, .64, 0, 0, 0, .025, false), (RN() - .5) * .05); }
   add(flags, mat({ surface: SNOW.replace('float c = ', 'sn *= .74 + .3 * sat(abs(length(vW.xz) - 12.6) - .5); float c = ') , castShadow: false }));
@@ -244,7 +246,7 @@ export function towerWorld(game: Game): World {
   { const c = polar(.72, 32.4), path = `pos = vec3(${(c.x + .3).toFixed(2)}, ${(land(c.x, c.z) + 5.7).toFixed(2)}, ${(c.z + 1.5).toFixed(2)}) + vec3(t * t * 3. + sin(uTime * .6 + rnd.x * 9.) * .3 * t, t * 6., t * 1.5 + cos(uTime * .5 + rnd.y * 9.) * .3 * t); p *= (1. + t * 5.) * (1. - t) * smoothstep(1.1, .6, away(yr(pos), 3.2));`, m = drift(ws, 40, { path, colors: ['#c9c4d2', '#b5b0c4'], size: .12, period: 7, shape: 'mote' }); m.material = airMat(ws, { path }); scene.add(m); }
 
   // ---- living things ------------------------------------------------------------------------------------------------------
-  const collider = new Collider(col.collision()), iceHull = new Geo(41); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, b = (i + 1) / 90 * TAU, q = (t: number, r: number) => [Math.cos(t) * r, 0, Math.sin(t) * r]; iceHull.hullQuad(q(a, CANAL - 2), q(b, CANAL - 2), q(b, CANAL + 2), q(a, CANAL + 2)); } const iceBody = collider.add(iceHull.collision(), new THREE.Matrix4().makeTranslation(0, -60, 0));
+  const collider = new Collider(col.collision()), eye = new Collider(new Float32Array(col.cpos.filter((_, i) => i < fence || i >= beyond))), iceHull = new Geo(41); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, b = (i + 1) / 90 * TAU, q = (t: number, r: number) => [Math.cos(t) * r, 0, Math.sin(t) * r]; iceHull.hullQuad(q(a, CANAL - 2), q(b, CANAL - 2), q(b, CANAL + 2), q(a, CANAL + 2)); } const iceBody = collider.add(iceHull.collision(), new THREE.Matrix4().makeTranslation(0, -60, 0));
   const wicks = [[2.6, 14.8, .95, '#3b4a6e', 7], [5.4, 19.5, .75, '#6a3f52', 19], [.9, 28.8, .85, '#3d5f56', 31]].map(([a, r, s, c, e]) => { const q = polar(a as number, r as number); q.y = land(q.x, q.z); const w = new Wickstilt(ws, q, s as number, c as string, e as number); scene.add(w.root); lamps.push(w.lamp); return { w, home: q.clone() }; }), stand = castGround(game);
   const flock = new Foldwings(ws, 36, { center: V(0, 19, 0), radius: 15, height: 13, colors: ['#fff3dd', '#f0c9b0', '#cfe0ea'] }); scene.add(flock.mesh);
 
@@ -296,7 +298,7 @@ export function towerWorld(game: Game): World {
 
   const world: World = {
     leads: () => ({ seed: planted === null ? BED : null, door: polar(DOOR, TOWER + 1.5), rooms: polar(DOOR, TOWER - 1.5) }),
-    key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, wonders, tesserae, lamps, route, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
+    key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, eye, wonders, tesserae, lamps, route, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
     cam: { ...CAM, near: 21, start: 11, pitch: .03, max: 128, fov: 50, focus: V(0, 7, 0), focusFrom: 14, focusTo: 62, minPitch: -.2 },
     spawn: { p: START, fwd: V(.38, 0, .92).normalize() },
     tile: [[0, -1], [.45, -.45], [1, 0], [.45, .45], [0, 1], [-.2, .35], [-1, 0], [-.2, -.35]], tileColor: '#d98a3a',

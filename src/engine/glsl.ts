@@ -34,6 +34,23 @@ vec3 octDec(vec2 e){ e = e * 2. - 1.; vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y))
 float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 `;
 
+/**
+ * What stands between eye and walker fades, and so does what is right before the eye. Nothing is cut: a thing half in the way is half gone.
+ * With uShut, things at the edge of the picture do so only when they are much nearer, so that a house one looks past stays shut. Leaves always do.
+ * uCut: how wide around the line of sight, on or off, how far from the eye, and up to which height above the walker's feet a column goes as a whole.
+ */
+export const STAYS = /* glsl */ `
+uniform vec4 uCut, uFeet; uniform float uShut;
+float stays(vec3 w, bool leaf){
+  vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), near = length(d), r = length(d - f * t), foot = uFeet.w, up = dot(w, uFeet.xyz) - foot;
+  if (uCut.w > 0. && up > -.2 && up < uCut.w) { vec3 u = uFeet.xyz, q = d - u * dot(d, u); r = length(q - normalize(f - u * dot(f, u)) * dot(q, normalize(f - u * dot(f, u)))); near = length(q); }
+  float wide = leaf ? .82 : mix(.82, .3, uShut * smoothstep(.22, .5, length(d - f * t) / length(d)));
+  float R = uCut.x * mix(.35, 1., sat(t / fl)) * .8, a = smoothstep(0., 1., min((r - R) / (R * .75), (near - uCut.z * wide) / (uCut.z * .4)));
+  a = max(a, smoothstep(fl - 2. * uUnit, fl - 1.2 * uUnit, t));
+  return dot(uEye, uFeet.xyz) < foot ? a : max(a, 1. - smoothstep(0., .3 * uUnit, up));
+}
+`;
+
 /** Default sky: gradient, sun, engraved cloud bands. Worlds replace skyColor() when they need something else. */
 export const SKY_DEFAULT = /* glsl */ `
 uniform vec3 uZenith;

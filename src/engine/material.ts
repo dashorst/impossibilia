@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON, HATCH, LIGHTING, SHADOW, SKY_DEFAULT } from './glsl';
+import { COMMON, HATCH, LIGHTING, SHADOW, SKY_DEFAULT, STAYS } from './glsl';
 import { U } from './uniforms';
 
 /** GLSL a world can swap in for all of its materials. */
@@ -19,7 +19,7 @@ export interface WorldShader {
   extraLight?: string;
   /** GLSL run in every material on `vec3 col` after fog: glowing air, haze. */
   air?: string;
-  /** Up to this height above the walker's feet, what stands between eye and walker is cut away from top to bottom: for halls of columns. */
+  /** Up to this height above the walker's feet, what stands between eye and walker goes as a whole: for halls of columns. */
   tallCut?: number;
   /** Things in the middle of the picture give way within 5.5 m of the eye. With this set, those at its edge do so only when they are much nearer, so that a house one looks past stays shut. Leaves always give way. */
   shut?: boolean;
@@ -43,7 +43,7 @@ export interface InkOptions {
   hatch?: number;
   translucency?: number;
   side?: THREE.Side;
-  /** Skip the camera cut-out that keeps the walker visible behind walls. */
+  /** Fades only right before the eye, and not where it stands between eye and walker. */
   solid?: boolean;
   castShadow?: boolean;
 }
@@ -52,7 +52,7 @@ export type InkMaterial = THREE.ShaderMaterial & { shadowTwin: THREE.ShaderMater
 
 const VERT = /* glsl */ `
 #define VARY out
-attribute vec4 aMat;        // rough, emissive, flex, pattern (-1: ground, which the cut round the walker leaves alone)
+attribute vec4 aMat;        // rough, emissive, flex, pattern (-1: ground, which never fades)
 VARY vec3 vW; VARY vec3 vN; VARY vec3 vP; VARY vec3 vPN; VARY vec4 vMat; VARY vec3 vCol; VARY float vSeed;
 `;
 
@@ -64,8 +64,7 @@ VARY vec3 vW; VARY vec3 vN; VARY vec3 vP; VARY vec3 vPN; VARY vec4 vMat; VARY ve
 struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; float trans; float metal; float ao; float ink; };   // ink: own line work for the print, -1 for the standard engraving
 uniform vec4 uM;            // rough bias, grain, hatch, translucency
 uniform vec3 uTint;
-uniform vec4 uFeet;
-uniform vec4 uCut;          // walker cut-out: radius, on, how far from the eye everything gives way, 0
+${STAYS}
 `;
 
 export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
@@ -119,18 +118,8 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
-        float cutLine = 0.;   // what stands between eye and walker is cut open like a drawing: a clean edge with a line along it
-        ${o.solid ? '' : `
-        if (uCut.y > .5) {
-          vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
-          float t = dot(vW - uEye, f), r = length(vW - uEye - f * t), wide = ${!ws.shut || o.side === THREE.DoubleSide ? '.82' : 'mix(.82, vMat.z > 0. ? .82 : .3, smoothstep(.22, .5, r / dist))'}${ws.tallCut ? ', near = dist' : ''};
-          ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); near = length(q); }` : ''}
-          float e = min(r - uCut.x * mix(.35, 1., sat(t / fl)) * .8, ${ws.tallCut ? 'near' : 'dist'} - uCut.z * wide), px = min(fwidth(e), dist * .012) + 1e-5;   // taken out here: inside the branch it is undefined along the edge of the branch, and draws a dotted line there
-          if (t < fl - 1.4 * uUnit && vMat.w > -.5 && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
-            if (e < 0.) discard;
-            cutLine = smoothstep(px * 2.6, px * 1.4, e);
-          }
-        }`}
+        float left = 1.;   // how much of this is still there between eye and walker
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.2, .45, dist / uCut.z)' : `stays(vW, ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0.'})`};
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;
@@ -141,6 +130,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         s.albedo *= 1. + (g1 * .22 + g2 * .1) * uM.y;
         s.rough = sat(s.rough + g1 * .3 * uM.y);
         ${o.surface ?? ''}
+        if (left < ign(gl_FragCoord.xy)) discard;   // a grain that is even over any nine pixels, for the last pass to blur away
         vec3 N = s.N;
         float dith = ign(gl_FragCoord.xy);
         float ndl = dot(N, uSunDir);
@@ -186,7 +176,6 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         float ink = 1.;
         if (s.ink >= 0.) ink = s.ink; else if (s.hatch > 0.) ink = engrave(vP, normalize(vPN), tone);
         float fade = exp(-dist * uFog.x * .9);
-        col = mix(col, vec3(.012, .009, .012), cutLine); ink = mix(ink, 0., cutLine);
         col = applyFog(col, vW);
         ${ws.air ?? ''}
         oColor = vec4(min(col, vec3(60.)), 1.);

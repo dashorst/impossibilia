@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Input } from './input';
 import type { Walker } from './walker';
-import type { Collider } from './collider';
+import type { Collider, Hit } from './collider';
 
 export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** How far the eye climbs at most to look over a wall behind the walker. Under a ceiling less is more. */ climb?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
@@ -9,8 +9,10 @@ export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch:
 const FAR = 2400;
 /** Up to this distance the eye respects walls. Further out it looks at the structure and passes through. */
 const NEAR = 14;
-/** How far the eye climbs, in steps, to keep this many metres between itself and the walker. The last step looks straight down. */
-const RAISES = [0, .3, .6, .9, 9], ROOM = 4.5, OVER = 1.5;
+/** How far the eye climbs, in steps, to keep this many metres between itself and the walker. The last step looks straight down, for where nothing else gives even TIGHT metres. */
+const RAISES = [0, .3, .6, .9, 9], ROOM = 4.5, TIGHT = 2.7, OVER = 1.5;
+/** An empty building behind the walker, or over them, takes the eye in when it is at least this deep. Its walls fade before it. */
+const DEPTH = 1.6;
 /** Closer than this it looks for another side, at these angles. */
 const PINNED = 2, SIDES = [.6, -.6, 1.2, -1.2];
 /** It also looks for another side after this many seconds of looking down more steeply than this. */
@@ -60,11 +62,11 @@ export class Orbit {
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // with a wall behind the walker the eye climbs over them; only where that gives no room either does it come closer
-    let v = this.view(this.pitch + this.raise), pull = 1; const held = s.near ?? NEAR;
+    this.wall = Infinity; let v = this.view(this.pitch + this.raise), pull = 1; const held = s.near ?? NEAR;
     if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); this.slip = 0; v = this.view(this.pitch + this.raise); pull = Math.min(1, this.room(v.clone().negate()) / this.dist); }
     else if (col && this.dist < held) {
       const rays = this.dist * w.scale; let best = -1, up = 0;
-      for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch, s.climb ?? 9), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
+      for (const q of RAISES) { if (q > OVER && best * this.dist > TIGHT) break; const r = Math.min(q, OVER - this.pitch, s.climb ?? 9), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
       this.raise += (up - this.raise) * (1 - Math.exp(-dt * (up > this.raise ? 8 : 1.6))); v = this.view(this.pitch + this.raise); pull = this.free(w, col, v, rays);
       // pinned in a corner it swings round to the side with the most room, as long as nobody is steering it
       this.steep = this.pitch + up > STEEP && this.pitch < STEEP && this.idle > BORED ? this.steep + dt : 0; const pinned = best * this.dist <= PINNED;
@@ -76,10 +78,13 @@ export class Orbit {
     } else { this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) pull = this.outside(col, v, this.dist * w.scale); }
     if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
     const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : this.room ? 9 : 3)));
+    this.indoors += ((D * this.pull > this.wall ? 1 : 0) - this.indoors) * (1 - Math.exp(-dt * 7));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
     this.front = Math.max(.08 + .16 * THREE.MathUtils.smoothstep(this.dist * this.pull, 3.5, 7), this.dist > 30 ? this.dist * .0107 : 0); this.cam.near = Math.max(.03, this.front * w.scale); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
+  /** How far the wall behind the walker is that the eye may go through, and how much it is behind one, 0 to 1. */
+  private wall = Infinity; indoors = 0;
   /** How close to the eye something is still drawn, for a walker of size 1. */
   front = .08;
   /** Comes round behind whoever walks on. Whoever walks towards the eye wants to be seen from the front and is left alone. */
@@ -95,12 +100,20 @@ export class Orbit {
   private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
   /** Which part of the way from the walker back to the eye is open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */
   private free(w: Walker, col: Collider, v: THREE.Vector3, D: number) {
-    const side = this.up.clone().cross(v).normalize(), rise = v.clone().cross(side).normalize(), m = .2 * w.scale; let f = 1;
+    const side = this.up.clone().cross(v).normalize(), rise = v.clone().cross(side).normalize(), m = .2 * w.scale; let f = 1; this.wall = Infinity;
     for (const [x, y] of LENS) {
       const back = v.clone().multiplyScalar(-D).addScaledVector(side, x * m).addScaledVector(rise, y * m), far = back.length(); back.divideScalar(far);
-      const h = col.cast(this.target, back, far + .3 * w.scale); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, back, far, h.dist))) f = Math.min(f, Math.max(Math.min(.1, 1.1 * w.scale / far), (h.dist - .3 * w.scale) / far));
+      const h = col.cast(this.target, back, far + .3 * w.scale); if (!h || Math.abs(h.n.dot(this.up)) <= .55 && this.slight(w, col, back, far, h.dist)) continue;
+      let open = h.dist; if (this.spec.hollow && !h.out && h.n.dot(this.up) <= .55) { const deep = this.within(col, h, back, far + .3 * w.scale - h.dist, w.scale); if (deep > DEPTH * w.scale) { if (!x) this.wall = h.dist; open += deep; } }
+      f = Math.min(f, Math.max(Math.min(.1, 1.1 * w.scale / far), (open - .3 * w.scale) / far));
     }
     return f;
+  }
+  /** How far one gets behind the wall at `h` before coming out into the open. Houses built into or against each other count as one. */
+  private within(col: Collider, h: Hit, d: THREE.Vector3, far: number, scale: number) {
+    const p = h.p.clone(); let deep = 0, n = 1, end = 0;
+    for (let i = 0; i < 8; i++) { const q = col.cast(p.addScaledVector(d, .01 * scale), d, far - deep); if (!q) return n ? far : end; if (!n && q.dist > .5 * scale) return end; deep += q.dist + .01 * scale; p.copy(q.p); n += q.out ? -1 : 1; if (n <= 0) { n = 0; end = deep; } }
+    return n ? deep : end;
   }
   /** Which part of the way back to the eye there is when it may not end inside something: it stays before the wall it would be behind. */
   private outside(col: Collider, v: THREE.Vector3, D: number) {

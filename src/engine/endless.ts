@@ -25,7 +25,7 @@ export class TorusCollider extends Collider {
   override cast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     let best = this.images(this.tile, null, this.box, o, d, far);
     for (const b of this.bodies) { const box = BB.copy(b.bvh.getBoundingBox(TB)).applyMatrix4(b.matrix), h = this.images(b.bvh, b, box, o, d, best ? best.dist : far); if (h) best = h; }
-    if (best && best.n.dot(d) > 0) best.n.negate(); return best;
+    if (best && best.n.dot(d) > 0) { best.n.negate(); best.out = true; } return best;
   }
   /** A body that turns, turns round the copy of itself that is being ridden. */
   override carry(b: Body, p: THREE.Vector3) { const at = new THREE.Vector3().setFromMatrixPosition(b.prev), off = fold(p, at, this.L, new THREE.Vector3()).sub(p); return super.carry(b, p.add(off)).sub(off); }
@@ -35,7 +35,7 @@ export class TorusCollider extends Collider {
     for (let x = lo0.x; x <= hi0.x; x++) for (let y = lo0.y; y <= hi0.y; y++) for (let z = lo0.z; z <= hi0.z; z++) {
       O.set(o.x - x * L, o.y - y * L, o.z - z * L); rayD.origin.copy(O); rayD.direction.copy(d); if (body) { rayD.origin.applyMatrix4(body.inverse); rayD.direction.transformDirection(body.inverse); }
       const h = bvh.raycastFirst(rayD, THREE.DoubleSide, 0, best ? best.dist : far);
-      if (h) { const n = h.face!.normal.clone(); if (body) n.transformDirection(body.matrix); best = { p: o.clone().addScaledVector(d, h.distance), n, dist: h.distance, body }; }
+      if (h) { const n = h.face!.normal.clone(); if (body) n.transformDirection(body.matrix); best = { p: o.clone().addScaledVector(d, h.distance), n, dist: h.distance, body, out: false }; }
     }
     return best;
   }

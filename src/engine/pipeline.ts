@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMON, FULLSCREEN_VERT, HATCH, LIGHTING, SHADOW, SKY_DEFAULT } from './glsl';
+import { COMMON, FULLSCREEN_VERT, HATCH, LIGHTING, SHADOW, SKY_DEFAULT, STAYS } from './glsl';
 import { makeNoiseTexture } from './noise';
 import { U } from './uniforms';
 import type { InkMaterial, WorldShader } from './material';
@@ -253,7 +253,7 @@ export class Pipeline {
         s += texture(tSrc, vUv + t * vec2(-1., 0.)).rgb + texture(tSrc, vUv + t * vec2(1., 0.)).rgb + texture(tSrc, vUv + t * vec2(0., 1.)).rgb + texture(tSrc, vUv + t * vec2(0., -1.)).rgb;
         s = s * 2. + texture(tSrc, vUv + t * vec2(-1., 1.)).rgb + texture(tSrc, vUv + t).rgb + texture(tSrc, vUv - t).rgb + texture(tSrc, vUv + t * vec2(1., -1.)).rgb;
         o = vec4((s + texture(tSrc, vUv).rgb * 4.) / 16. * uDir.x, 1.); }`, { blending: THREE.AdditiveBlending, transparent: true });
-    this.pass('final', /* glsl */ `
+    this.pass('final', /* glsl */ `${STAYS}
       layout(location=0) out vec4 o;
       uniform vec4 uGrade; uniform vec3 uShadowTint, uHighTint, uPaper, uInkC; uniform vec4 uPrint; uniform vec4 uRing, uWho; uniform float uRingW, uInkBase, uNeg, uBloomK; uniform vec4 uFade;
       vec3 curve(vec3 x){ return x * (2.2 * x + .1) / (x * (2.1 * x + .72) + .17); }
@@ -273,6 +273,12 @@ export class Pipeline {
           nd = max(nd, 1. - dot(n0, octDec(texture(tGeo, vUv + vec2(t.x, 0.)).rg)));
           nd = max(nd, 1. - dot(n0, octDec(texture(tGeo, vUv + vec2(0., t.y)).rg)));
           e = max(smoothstep(.02, .09, cr), smoothstep(.25, .75, nd) * .8);
+        }
+        // what fades has no contour, and the grain it fades by adds up to nothing over the pixels round it
+        if (uCut.y > .5) {
+          float zn = z; for (int i = 0; i < 9; i++) if (i != 4) zn = min(zn, linZ(texture(tDepth, vUv + t * vec2(i % 3 - 1, i / 3 - 1)).r));
+          float a = stays((uInvView * vec4(viewPos(vUv, d) * (zn / z), 1.)).xyz, false);
+          if (a < .9995) { e *= smoothstep(.97, 1., a); c = vec3(0.); g.ba = vec2(0.); for (int i = 0; i < 9; i++) { vec2 q = vec2(i % 3 - 1, i / 3 - 1), u = vUv + t * q * 1.5; float w = (i == 4 ? 4. : q.x * q.y == 0. ? 2. : 1.) / 16.; c += texture(tColor, u).rgb * w; g.ba += texture(tGeo, u).ba * w; } if (wet) g.a = 0.; }
         }
         float far = exp(-z / uUnit * .009);
         c += texture(tBloom, vUv).rgb * uBloomK;
