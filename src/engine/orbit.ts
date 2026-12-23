@@ -10,23 +10,26 @@ export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch:
 export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, 2400);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
-  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5;
+  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; 
   reset(w: Walker, spec: CamSpec) {
     this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.updateProjectionMatrix();
   }
+  /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
+  arrive(from: number, seconds = 6.5) { this.intro = seconds; this.dist = from; this.pitch = Math.max(this.pitch, .62); }
   /** 0 beside the walker, 1 looking at the whole structure. */
   get overview() { const t = Math.min(1, Math.max(0, (this.dist - this.spec.focusFrom) / (this.spec.focusTo - this.spec.focusFrom))); return t * t * (3 - 2 * t); }
   update(w: Walker, inp: Input, col: Collider | null, dt: number) {
     const s = this.spec, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
     this.idle = yaw || inp.pitch ? 0 : this.idle + dt;
+    if (this.intro > 0) { this.intro -= dt; if (yaw || inp.pitch || inp.zoom || zk || this.intro <= 0) this.intro = 0; else { this.pitch += (s.pitch - this.pitch) * (1 - Math.exp(-dt * .55)); this.dir.applyAxisAngle(this.up, dt * .1 * Math.min(1, this.intro / 3)); } }
     const q = new THREE.Quaternion().setFromUnitVectors(this.up, this.up.clone().lerp(w.up, 1 - Math.exp(-dt * this.upRate)).normalize());
     this.up.applyQuaternion(q).normalize(); this.dir.applyQuaternion(q);
     this.dir.applyAxisAngle(this.up, yaw).addScaledVector(this.up, -this.dir.dot(this.up)).normalize();
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
     this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); inp.yaw = inp.pitch = inp.zoom = 0;
-    this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * 7));
+    this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * (this.intro > 0 ? .75 : 7)));
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     const v = this.dir.clone().multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, -Math.sin(this.pitch)), D = this.dist * w.scale;
