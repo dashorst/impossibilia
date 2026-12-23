@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { open } from './harness.mjs';
 // distance, pitch and turn of the eye; left out, the opening view
-const VIEW = { 4: [10, .25, .5], 10: [999, .5, 0], 11: [10, .25, .5] };
+const VIEW = { 4: [8, .05, 0], 10: [999, .5, 0], 11: [10, .25, .5] };
 const ws = process.argv[2]?.split(',').map(Number) ?? Array.from({ length: 11 }, (_, i) => i + 1); mkdirSync('public/plates', { recursive: true });
 for (const w of ws) {
   const { browser, page, errors } = await open({ w, width: 1920, height: 1080 });
