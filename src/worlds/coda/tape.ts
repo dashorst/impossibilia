@@ -45,7 +45,7 @@ export function locate(p: THREE.Vector3, near?: number) {
 }
 
 /** Cross-section, as sprung steel has it: the edges stand a little proud of the middle. */
-const rise = (v: number) => .16 * (v / HALF) ** 2;
+export const rise = (v: number) => .16 * (v / HALF) ** 2;
 export function collision() { const o: number[] = [], n = 1360, w = [-HALF, -1.4, 0, 1.4, HALF]; for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const q = (a: number, b: number) => point((i + a) * L / n, w[j + b], rise(w[j + b])); const [a, b, c, d] = [q(0, 0), q(1, 0), q(1, 1), q(0, 1)]; for (const p of [a, b, c, a, c, d]) o.push(p.x, p.y, p.z); } return new Float32Array(o); }
 
 /** The digits 0 to 9 side by side, soft at the edge so that the shader can cut them sharp at any size. */

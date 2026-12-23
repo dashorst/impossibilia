@@ -11,7 +11,7 @@ import { C, leafBoat, lotus, moonGate, post, roof, stoneLamp, willow } from '../
 import { house as cityHouse, Site, streetLamp, Town, tramGeo } from '../city/build';
 import { LANDMARKS } from '../gyroid/landmarks';
 import { house as paperHouse, lampPost, paperTree, pencil } from '../paper/props';
-import { Ink, printUniforms, solidPrint, ST } from '../paper/print';
+import { Ink, solidPrint, ST } from '../paper/print';
 import { potted } from '../stair/ways';
 import { church, house as townHouse, T, windmill as townMill } from '../town/houses';
 import { cottage, sails, STRAW, windmill } from '../w05-meadow';
@@ -38,7 +38,7 @@ const corbel = (g: Geo, r: number, h: number, a: string, b: string) => { g.with(
 export class Emblems {
   readonly lamps: Lamp[] = []; readonly hull: number[] = []; private spin: { o: THREE.Object3D; M: THREE.Matrix4; axis: THREE.Vector3; w: number }[] = []; private slide: { o: THREE.Object3D; at: (t: number) => THREE.Matrix4 }[] = [];
   private solid: THREE.Material; private leaf: THREE.Material;
-  constructor(private scene: THREE.Scene, private ws: WorldShader, private game: Game, order: string[], from: (k: number) => number) {
+  constructor(private scene: THREE.Scene, private ws: WorldShader, private game: Game, private print: WorldShader, order: string[], from: (k: number) => number) {
     this.solid = inkMaterial(ws, { grain: .8, surface: EARTH }); this.leaf = leafMaterial(ws, { translucency: 1.1, hatch: .3 }); order.forEach((k, i) => (this as unknown as Record<string, (s: number) => void>)[k](from(i)));
   }
   update(g: Game) { for (const q of this.spin) q.o.matrix.copy(q.M).multiply(new THREE.Matrix4().makeRotationAxis(q.axis, g.time * q.w)); for (const q of this.slide) q.o.matrix.copy(q.at(g.time)); }
@@ -138,7 +138,7 @@ export class Emblems {
 
   // ---- a village on the pages of open books
   paper(s: number) {
-    const ws: WorldShader = { ...this.ws, uniforms: { ...this.ws.uniforms, ...printUniforms() } }, mat = solidPrint(ws, { side: THREE.DoubleSide }), R = rng(61), book = (M: THREE.Matrix4, f: (g: Ink) => void) => { const g = new Ink(62); g.solid = false;
+    const mat = solidPrint(this.print, { side: THREE.DoubleSide }), R = rng(61), book = (M: THREE.Matrix4, f: (g: Ink) => void) => { const g = new Ink(62); g.solid = false;
       g.with({ color: '#d2452a' }, () => g.box(9.6, .16, 7, 0, -1.2, 0)); for (const q of [-1, 1]) { g.style(ST.pages, () => g.extrude([[0, -1.04], [q * 4.6, -1.04], [q * 4.62, -.5], ...Array.from({ length: 9 }, (_, i): [number, number] => { const u = 1 - i / 8; return [q * 4.55 * u, -.5 + .5 * sin(u * 2.7) * (1 - u * .25)]; })].slice(0, 12) as [number, number][], 6.6), { color: '#f6ecd2' }); } f(g); g.solid = true; g.hull(9.6, 1.2, 7, 0, -1.2, 0); this.put(new THREE.Mesh(g.build(), mat), M); const v = V(); for (let i = 0; i < g.cpos.length; i += 3) { v.set(g.cpos[i], g.cpos[i + 1], g.cpos[i + 2]).applyMatrix4(M); this.hull.push(v.x, v.y, v.z); } };
     const on = (g: Ink, x: number, z: number, f: () => void, ry = 0, k = 1) => g.at(x, -.5 + .5 * sin(Math.abs(x) / 4.55 * 2.7) * (1 - Math.abs(x) / 4.55 * .25) - .06, z, f, ry, k), pine = (g: Ink, x: number, z: number, h: number, k: number) => on(g, x, z, () => paperTree(g, h, R, k));
     book(turned(place(s + 15, 8.8, -.6), 0, -PI / 2 + .2, .08), (g) => { on(g, -2.2, .3, () => paperHouse(g, R, { w: 3.6, h: 4.6, d: 3, roof: 'gable', glow: 1.4, tile: '#c98a6a' })); on(g, 2.2, .2, () => paperHouse(g, R, { w: 3, h: 7, d: 2.8, roof: 'cone', tile: '#4d6f9e', shutters: '#4d6f9e', glow: 1.4 })); pine(g, .1, 1.6, 2.6, 0); pine(g, 4, 1.9, 2.2, 1); on(g, -3.9, 2.4, () => lampPost(g, 2.8)); });

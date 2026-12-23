@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { arc } from '../../engine/geo';
 import type { Game } from '../../engine/game';
-import { inkMaterial, type InkMaterial, type WorldShader } from '../../engine/material';
+import { inkMaterial, type InkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
 import { CREAM, INK, Ink, pagePrint, RED, solidPrint, ST, type PrintUniforms } from './print';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
@@ -44,15 +44,19 @@ export class TableMap {
   dispose() { this.rt.forEach((t) => t.dispose()); }
 }
 
+export const scrollSnail = (g: Ink) => {
+  g.solid = false; g.paint({ color: '#efe1c0', vary: 0, collide: false });
+  g.style(ST.stipple, () => g.sheet(20, 8, (u, v, o) => { const x = (u - .42) * 2.3, w = .3 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 4)) * (1 - .25 * u), a = v * Math.PI; o.set(x, Math.sin(a) * w * .62 + (u > .74 ? (u - .74) ** 2 * 5 : 0), Math.cos(a) * w); }, [2.3, .8], { edge: false }), { color: '#cdbd98' });
+  g.style(ST.script, () => g.sheet(70, 4, (u, v, o) => { const a = u * 3.4 * Math.PI * 2, r = .62 - u * .42; o.set(-.12 + Math.sin(a) * r, .82 - Math.cos(a) * r, (v - .5) * (.95 - u * .1)); }, [9, .95], { both: true }), { flex: .13, color: CREAM }); g.style(ST.ink, () => { for (const s of [-1, 1]) g.sheet(8, 1, (u, v, o) => o.set(-.12 + u * .1, .2 + v * .02, s * .3), [1, 1]); }); g.with({ color: RED }, () => g.box(.1, 1.28, .22, -.12, .19, 0));
+  g.style(ST.ink, () => { for (const s of [-1, 1]) { g.tube([V(1.18, .42, s * .1), V(1.3, .7, s * .16), V(1.36, .95, s * .22)], .022, 6); g.at(1.36, .97, s * .22, () => g.lathe([[0, -.05], [.06, .02], [.015, .13], [0, .22]], 8)); } }, { color: INK });
+};
+export const SNAIL: InkOptions = { side: THREE.DoubleSide, vertex: 'p.x += .05 * sin(p.x * 5. - uTime * 3.) * step(p.y, .3);' };
 /** Scrollsnail: a soft foot under a rolled-up letter. It writes its way across the table and the writing fades behind it. */
 export class ScrollSnail {
   readonly root = new THREE.Group(); private body: THREE.Mesh; private ribbon: THREE.Mesh; private pts: THREE.Vector3[] = []; private pos: THREE.Vector3; private home: THREE.Vector3; private a: number; private shy = 0; private t = 0; private len = 0; private static N = 34;
   constructor(ws: WorldShader, p: THREE.Vector3, private seed: number) {
-    this.pos = p.clone(); this.home = p.clone(); this.a = seed; const g = new Ink(seed); g.solid = false; g.paint({ color: '#efe1c0', vary: 0, collide: false });
-    g.style(ST.stipple, () => g.sheet(20, 8, (u, v, o) => { const x = (u - .42) * 2.3, w = .3 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 4)) * (1 - .25 * u), a = v * Math.PI; o.set(x, Math.sin(a) * w * .62 + (u > .74 ? (u - .74) ** 2 * 5 : 0), Math.cos(a) * w); }, [2.3, .8], { edge: false }), { color: '#cdbd98' });
-    g.style(ST.script, () => g.sheet(70, 4, (u, v, o) => { const a = u * 3.4 * Math.PI * 2, r = .62 - u * .42; o.set(-.12 + Math.sin(a) * r, .82 - Math.cos(a) * r, (v - .5) * (.95 - u * .1)); }, [9, .95], { both: true }), { flex: .13, color: CREAM }); g.style(ST.ink, () => { for (const s of [-1, 1]) g.sheet(8, 1, (u, v, o) => o.set(-.12 + u * .1, .2 + v * .02, s * .3), [1, 1]); }); g.with({ color: RED }, () => g.box(.1, 1.28, .22, -.12, .19, 0));
-    g.style(ST.ink, () => { for (const s of [-1, 1]) { g.tube([V(1.18, .42, s * .1), V(1.3, .7, s * .16), V(1.36, .95, s * .22)], .022, 6); g.at(1.36, .97, s * .22, () => g.lathe([[0, -.05], [.06, .02], [.015, .13], [0, .22]], 8)); } }, { color: INK });
-    this.body = new THREE.Mesh(g.build(), solidPrint(ws, { side: THREE.DoubleSide, vertex: 'p.x += .05 * sin(p.x * 5. - uTime * 3.) * step(p.y, .3);' })); this.body.frustumCulled = false; this.root.add(this.body);
+    this.pos = p.clone(); this.home = p.clone(); this.a = seed; const g = new Ink(seed); scrollSnail(g);
+    this.body = new THREE.Mesh(g.build(), solidPrint(ws, SNAIL)); this.body.frustumCulled = false; this.root.add(this.body);
     const n = ScrollSnail.N, b = new THREE.BufferGeometry(), nor = new Float32Array(n * 6), c = new Float32Array(n * 6).fill(1), ma = new Float32Array(n * 8), ix: number[] = []; for (let i = 0; i < n * 2; i++) { nor[i * 3 + 1] = 1; ma.set([.9, 0, .34, ST.script], i * 4); } for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     b.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); b.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); b.setAttribute('color', new THREE.BufferAttribute(c, 3)); b.setAttribute('aMat', new THREE.BufferAttribute(ma, 4)); b.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(n * 8), 4)); b.setIndex(ix);
     this.ribbon = new THREE.Mesh(b, pagePrint(ws, { side: THREE.DoubleSide, vertex: 'p = position; nrm = vec3(0., 1., 0.);', surface: 'if (script(vE.xy + vec2(3., .42), .34, vec2(0.)) < .5) discard;', finish: 'col = vec3(.02, .022, .04); s.ink = 0.;' })); this.ribbon.frustumCulled = false; this.root.add(this.ribbon); for (let i = 0; i < n; i++) this.pts.push(p.clone());
