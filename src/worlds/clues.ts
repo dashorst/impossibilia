@@ -65,12 +65,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     table: ['On this table lies a drawing of this table. Walk on it.'],
   },
   gyroid: {
-    twin: ['Stand on the glass, and keep still.'],
-    cross: ['Follow the thread to where it ends, and go on.'],
-    home: ['Choose a direction and keep to it.'],
-    chime: ['The round plates ring somewhere else. Try them all.'],
-    pool: ['There are pools overhead. Walk to one.'],
-    both: ['Step back until both show, then turn.'],
+    twin: ['Stand on the glass, and keep still.', 'Walk onto one of the round windows in the floor and stand there for two seconds.'],
+    cross: ['Follow the thread to where it ends, and go on.', 'The bright thread beside the first window ends at a round hole. Walk over its edge, or jump in.'],
+    home: ['Hook your tape to a milestone, and never turn back.', 'Walk past a round milestone, then follow the row of stones. Go on until you find your own yellow tape.'],
+    chime: ['The round plates ring somewhere else. Try them all.', 'Three round windows have plates about them. Step on every plate, and wait for the bells behind the glass.'],
+    pool: ['The water here falls up. See where it lands.', 'Step into a pool. Its water rises to the next one. Walk to that one too, until all four are joined.'],
+    bloom: ['Something grows where you walk, on the other side.', 'Go through the hole in the wall. Follow the flowers there: they stand under the way you came.'],
   },
   tower: {
     year: ['Walk round the tower. Count to four.'],
