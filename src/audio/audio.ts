@@ -3,7 +3,8 @@ import { rng } from '../engine/noise';
 
 /** Levels 0..1 for the synthesised layers a world can ask for. */
 export interface Ambience { wind?: number; water?: number; surf?: number; leaves?: number; birds?: number; crickets?: number; bells?: number; city?: number; rain?: number; clock?: number; paper?: number; choir?: number; drips?: number; deep?: number; fire?: number; frogs?: number; harbour?: number }
-export type Step = 'stone' | 'grass' | 'wood' | 'metal' | 'paper' | 'soft' | 'snow' | 'sand';
+export interface Ambience { tram?: number; neon?: number; voices?: number }
+export type Step = 'stone' | 'grass' | 'wood' | 'metal' | 'paper' | 'soft' | 'snow' | 'sand' | 'glass' | 'wet';
 export interface Score { root: number; scale: number[]; tempo: number; tone: 'glass' | 'reed' | 'pluck'; }
 
 /** Original material: ten moods for one generative canon. Root is a MIDI note. */
@@ -12,18 +13,18 @@ const PLAN: Record<string, { amb: Ambience; score: Score; step: Step }> = {
   stair: { amb: { wind: .5, leaves: .6, birds: .5, bells: .5, water: .35 }, score: { root: 50, scale: [0, 2, 4, 7, 9], tempo: 50, tone: 'glass' }, step: 'stone' },
   canal: { amb: { water: .8, birds: .4, leaves: .4, crickets: .5, frogs: .6 }, score: { root: 53, scale: [0, 2, 5, 7, 10], tempo: 46, tone: 'pluck' }, step: 'stone' },
   house: { amb: { wind: .45, clock: .7, paper: .3, deep: .3, water: .5, crickets: .4, leaves: .4, fire: .5 }, score: { root: 45, scale: [0, 2, 3, 7, 8], tempo: 54, tone: 'reed' }, step: 'wood' },
-  city: { amb: { city: .8, rain: .6, deep: .3 }, score: { root: 48, scale: [0, 3, 5, 7, 10], tempo: 58, tone: 'glass' }, step: 'metal' },
+  city: { amb: { city: .8, rain: .6, deep: .3, tram: .7, neon: .5, voices: .7, water: .5, bells: .5 }, score: { root: 48, scale: [0, 3, 5, 7, 10], tempo: 58, tone: 'glass' }, step: 'stone' },
   meadow: { amb: { wind: .35, leaves: .4, birds: .7, crickets: .6, water: .7 }, score: { root: 55, scale: [0, 2, 4, 6, 9], tempo: 44, tone: 'pluck' }, step: 'grass' },
   town: { amb: { surf: .7, wind: .6, birds: .3, bells: .2, water: .6, harbour: .6 }, score: { root: 52, scale: [0, 2, 4, 7, 11], tempo: 52, tone: 'glass' }, step: 'stone' },
   disc: { amb: { deep: .8, drips: .4, choir: .3 }, score: { root: 43, scale: [0, 2, 6, 7, 11], tempo: 38, tone: 'glass' }, step: 'soft' },
   paper: { amb: { paper: .8, clock: .35 }, score: { root: 57, scale: [0, 2, 3, 5, 7], tempo: 62, tone: 'pluck' }, step: 'paper' },
-  gyroid: { amb: { choir: .7, drips: .5, deep: .4 }, score: { root: 46, scale: [0, 2, 4, 6, 8, 10], tempo: 36, tone: 'reed' }, step: 'soft' },
+  gyroid: { amb: { choir: .7, drips: .6, deep: .6, water: .6, wind: .4, crickets: .4 }, score: { root: 46, scale: [0, 2, 4, 6, 8, 10], tempo: 36, tone: 'reed' }, step: 'soft' },
   tower: { amb: { wind: .6, birds: .6, crickets: .5, bells: .3, leaves: .6, water: .5, fire: .5 }, score: { root: 50, scale: [0, 2, 3, 7, 9], tempo: 48, tone: 'reed' }, step: 'stone' },
 };
 type Chan = 'place' | 'score' | 'self';
 /** Decibels that bring each world's ambience near -27 LUFS and its score near -29. Measured with tools/record.mjs. */
 const LEVEL: Record<string, [place: number, score: number]> = {
-  stair: [15, 9], canal: [7.5, 14], house: [16, 13.5], city: [7.5, 10], meadow: [8, 13.5], town: [5.5, 9.5], disc: [16, 9.5], paper: [20, 13], gyroid: [18, 14.5], tower: [15, 15.5],
+  stair: [15, 9], canal: [7.5, 14], house: [16, 13.5], city: [5, 9], meadow: [8, 13.5], town: [5.5, 9.5], disc: [16, 9.5], paper: [20, 13], gyroid: [16.5, 14], tower: [15, 15.5],
 };
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
@@ -56,6 +57,10 @@ export class Audio {
     const c = this.c!, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = .8 + this.R() * .4; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(level, c.currentTime + 2.5);
     const l = c.createOscillator(), lg = c.createGain(), lf = c.createGain(); l.frequency.value = o.lfo ?? .09; lg.gain.value = level * (o.depth ?? .4); lf.gain.value = f * (o.sweep ?? .25); l.connect(lg).connect(g.gain); l.connect(lf).connect(b.frequency); const p = c.createStereoPanner(); p.pan.value = o.pan ?? 0;
     const bus = this.buses[this.kind]!; s.connect(b).connect(g).connect(p).connect(bus); if (o.wet) { const w = c.createGain(); w.gain.value = o.wet; bus.connect(w).connect(this.ch.wet); } s.start(0, this.R() * 3); l.start(); this.layers.push({ g, stop: () => { s.stop(); l.stop(); } });
+  }
+  /** A note that never stops, dulled by a filter: motors and transformers. */
+  private drone(level: number, f: number, cut: number, o: { type?: OscillatorType; pan?: number; beat?: number; filter?: BiquadFilterType; q?: number } = {}) {
+    const c = this.c!, b = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), s = [f, f + (o.beat ?? .4)].map((x) => { const v = c.createOscillator(); v.type = o.type ?? 'sawtooth'; v.frequency.value = x; v.connect(b); v.start(); return v; }); b.type = o.filter ?? 'lowpass'; b.frequency.value = cut; b.Q.value = o.q ?? .7; g.gain.value = 0; g.gain.linearRampToValueAtTime(level, c.currentTime + 2.5); p.pan.value = o.pan ?? 0; b.connect(g).connect(p).connect(this.buses[this.kind]!); this.layers.push({ g, stop: () => s.forEach((v) => v.stop()) });
   }
   private tone(f: number, t: number, len: number, vol: number, o: { type?: OscillatorType; attack?: number; pan?: number; to?: number; wet?: number; dry?: number; fm?: [number, number] } = {}) {
     const c = this.c!, s = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(), a = o.attack ?? .01; s.type = o.type ?? 'sine'; s.frequency.setValueAtTime(f, t); if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + len);
@@ -91,6 +96,11 @@ export class Audio {
     if (a.fire) { this.use('fire'); this.bed(a.fire * .06, 'lowpass', 260, .6, { lfo: .7, depth: .5 }); this.every((t) => this.burst(t, .02 + R() * .03, a.fire! * (.03 + R() * .08), 1200 + R() * 3000, 3, { pan: rp() * .4, wet: .1 }), .04, .32); }
     if (a.frogs) this.use('frogs').every((t) => { const f = 150 + R() * 170, q = rp(), n = 3 + (R() * 5 | 0), gap = .055 + R() * .05, v = a.frogs! * (.03 + R() * .04); for (let i = 0; i < n; i++) { this.burst(t + i * gap, .045, v, f * 5, 7, { pan: q, wet: .25 }); this.tone(f, t + i * gap, .05, v * .8, { type: 'triangle', to: f * 1.35, pan: q, wet: .3 }); } }, .5, 2.6);
     if (a.harbour) { this.use('harbour'); this.every((t) => { const f = 120 + R() * 70; this.tone(f, t, .7, a.harbour! * .03, { type: 'sawtooth', attack: .25, to: f * (.8 + R() * .5), pan: rp(), wet: .4, dry: .12 }); this.burst(t + .5, .06, a.harbour! * .07, 380, 3, { pan: rp(), wet: .2 }); }, 2.5, 7); this.every((t) => { const f = 2100 + R() * 500, q = rp(), n = 2 + (R() * 4 | 0); for (let i = 0; i < n; i++) this.tone(f, t + i * (.16 + R() * .09), .22, a.harbour! * .016, { pan: q, wet: .5, dry: .3 }); }, 3, 8); }
+    if (a.tram) { this.use('tram'); this.drone(a.tram * .02, 58, 210, { beat: .7, pan: -.15 }); this.drone(a.tram * .013, 174, 520, { beat: 1.1, pan: .2 }); this.bed(a.tram * .024, 'bandpass', 420, .8, { lfo: 1.3, depth: .35, sweep: .1 }); this.every((t) => { for (const d of [0, .11]) this.burst(t + d, .05, a.tram! * .034, 640, 4, { wet: .2 }); }, .8, 1.05); }
+    if (a.neon) { this.use('neon'); this.drone(a.neon * .03, 100, 1500, { beat: .15, filter: 'bandpass', q: 2.2, pan: .25 }); this.drone(a.neon * .02, 50, 300, { pan: -.2 }); this.every((t) => { const q = rp(), n = 1 + (R() * 4 | 0); for (let i = 0; i < n; i++) this.burst(t + i * (.03 + R() * .05), .02, a.neon! * .035, 4800, 5, { pan: q, wet: .1 }); }, 1.2, 5); }
+    if (a.voices) { this.use('voices'); this.bed(a.voices * .03, 'bandpass', 480, 2.2, { lfo: .33, depth: .6, sweep: .2, pan: -.2 }); // talk through a wall: only the melody of it is left
+      this.every((t) => { const low = R() < .55, f0 = low ? 105 + R() * 35 : 190 + R() * 60, q = rp() * .8, n = 3 + (R() * 6 | 0); let at = t, f = f0; for (let i = 0; i < n; i++) { const len = .09 + R() * .13, up = i === n - 1 ? (R() < .4 ? 1.25 : .78) : .92 + R() * .18; this.tone(f, at, len + .05, a.voices! * .023 * (.6 + R() * .5), { type: 'triangle', attack: .03, to: f * up, pan: q, wet: .35, dry: .45, fm: [2, .5] }); at += len + (R() < .15 ? .16 : .02); f = f0 * (.86 + R() * .35); } }, .7, 2.6);
+      this.every((t) => { const f = 210 + R() * 130, q = rp(); for (let i = 0; i < 5; i++) this.tone(f * (1.2 - i * .06), t + i * .14, .1, a.voices! * .018, { type: 'triangle', attack: .02, pan: q, wet: .5, dry: .3, fm: [2, .7] }); }, 9, 24); }
     this.beat = 0; this.nextBeat = c.currentTime + 2.5; this.motif = this.phrase();
   }
   private phrase() { const n = 8, o: number[] = []; let d = (this.R() * 4) | 0; for (let i = 0; i < n; i++) { o.push(this.R() < .26 ? -1 : d); d += [1, 1, 2, -1, -2, 1][(this.R() * 6) | 0]; } return o; }
@@ -111,6 +121,7 @@ export class Audio {
   private step(v: number) {
     if (!this.c) return; const t = this.c.currentTime, k = this.g.world.step?.(this.g) ?? (PLAN[this.key] ?? PLAN.stair).step, p = (this.side *= -1) * .12, r = .9 + this.R() * .2;
     if (k === 'stone') { this.burst(t, .05, v * .1, 1500 * r, 2.2, { pan: p }); this.tone(130 * r, t, .07, v * .08, { to: 70, pan: p, wet: .25 }); } else if (k === 'snow') { this.burst(t, .16, v * .11, 900 * r, .9, { pan: p, to: 2100, wet: .05 }); this.burst(t + .05, .1, v * .05, 3400 * r, 1.6, { pan: p, wet: .05 }); } else if (k === 'sand') { this.burst(t, .2, v * .08, 520 * r, .7, { pan: p, to: 1500, wet: .03 }); this.burst(t + .03, .14, v * .03, 4200 * r, .9, { pan: p, wet: .03 }); } else if (k === 'grass') this.burst(t, .13, v * .06, 2700 * r, .8, { pan: p }); else if (k === 'wood') { this.tone(180 * r, t, .1, v * .13, { type: 'triangle', to: 95, pan: p, wet: .35 }); this.burst(t, .03, v * .06, 900, 3, { pan: p }); }
+    else if (k === 'glass') { const f = 1500 * r; this.tone(f, t, .3, v * .022, { pan: p, wet: .7 }); this.tone(f * 2.6, t, .14, v * .012, { pan: p, wet: .7 }); this.burst(t, .025, v * .05, 3800 * r, 4, { pan: p, wet: .3 }); } else if (k === 'wet') { this.burst(t, .16, v * .09, 1100 * r, .8, { pan: p, to: 2600, wet: .2 }); for (let i = 0; i < 3; i++) this.tone((700 + i * 260) * r, t + .03 + i * .035, .07, v * .03, { to: 1500 * r, pan: p, wet: .4 }); }
     else if (k === 'metal') { this.burst(t, .05, v * .07, 2600 * r, 5, { pan: p, wet: .4 }); this.tone(410 * r, t, .22, v * .02, { pan: p, wet: .6 }); } else if (k === 'paper') this.burst(t, .07, v * .09, 3400 * r, 1.4, { pan: p }); else { this.tone(240 * r, t, .16, v * .05, { to: 150, pan: p, wet: .8 }); this.burst(t, .08, v * .025, 700, 1, { pan: p }); }
   }
   update(dt: number) {
