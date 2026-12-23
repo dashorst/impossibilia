@@ -46,8 +46,8 @@ vec3 skyColor(vec3 d){
     if (uEve > .01) { vec3 g = floor(d * 120.), o = fract(d * 120.) - .5; float h = hash12(g.xy + g.z * 17.3), tw = .6 + .4 * sin(uTime * (1. + h * 4.) + h * 90.); c += vec3(.9, .95, 1.2) * step(.99, h) * smoothstep(.4, .1, length(o)) * tw * smoothstep(.08, .4, up) * uEve * uEve * (1. - cov) * 1.5;
       vec3 R = normalize(cross(uSunDir, vec3(0., 1., 0.))), T = cross(R, uSunDir); vec2 q = vec2(dot(d, R), dot(d, T)) / .082; float r = length(q), m = s > 0. ? smoothstep(1., .975, r) : 0.;
       vec3 face = vec3(1.08, 1.06, .98) * mix(.6, 1.05, moonFace(q)); c += vec3(.5, .55, .8) * exp(-max(r - 1., 0.) * 1.6) * .22 * uEve * step(0., s);
-      // whoever stands in the reflection can be seen up there, small and dark, with a pointed hood
-      vec2 f = q - vec2(uMoonMan.x * .8, -.46 + uMoonMan.y * .3); float t = f.y / .74, w = t < .66 ? mix(.2, .085, t / .66) : mix(.105, 0., (t - .66) / .34), man = smoothstep(.014, -.014, abs(f.x) - w) * step(0., t) * step(t, 1.); face = mix(face, vec3(.1, .1, .26), man * uMoonMan.z); c = mix(c, face, m * uEve); }
+      // whoever stands in the reflection can be seen up there, small and dark, under a folded hat
+      vec2 f = q - vec2(uMoonMan.x * .8, -.46 + uMoonMan.y * .3); float t = f.y / .74, w = t < .62 ? mix(.2, .07, t / .62) : t < .72 ? .075 : mix(.2, 0., (t - .72) / .28), man = smoothstep(.014, -.014, abs(f.x) - w) * step(0., t) * step(t, 1.); face = mix(face, vec3(.1, .1, .26), man * uMoonMan.z); c = mix(c, face, m * uEve); }
   }
   return c + uSunColor * smoothstep(.99955, .9998, s) * 7. * (1. - uEve);
 }

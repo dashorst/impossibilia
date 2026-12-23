@@ -6,41 +6,47 @@ import { glowMaterial, inkMaterial } from './material';
 import { Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
+import { Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Walker } from './walker';
 import type { Lamp, World, WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
 export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
 
-export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][]; /** A small print of the latest find in each world. */ prints: Record<string, string> }
-const KEY = 'impossibilia.v1';
-
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
   world!: World; index = -1; avatar!: Avatar; time = 0; paused = false;
-  readonly save: Save; readonly lampBus: Lamp[] = [];
+  readonly save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   private pending: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper. */
   print = false;
-  private ringSpeed = 34;
+  private ringSpeed = 34; private fallen = 0; private safe = { p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fwd: new THREE.Vector3(0, 0, 1) };
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, readonly factories: WorldFactory[], o: { fresh?: boolean } = {}) {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
-    let s: Save | null = null; if (!o.fresh) try { s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { /* private window: play without memory */ }
-    this.save = { found: {}, tiles: {}, seconds: 0, last: 0, plates: [], prints: {}, ...s };
-    this.resize(); addEventListener('resize', () => this.resize());
+    this.save = o.fresh ? parseSave(null) : readSave(); this.prints = new Prints(!o.fresh);
+    this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
-  resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
+  resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
   on<K extends keyof GameEvents>(k: K, f: (e: GameEvents[K]) => void) { ((this.handlers[k] ??= []) as any[]).push(f); }
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
-  persist() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* see constructor */ } }
+  persist() { writeSave(this.save); }
 
-  /** Cross-fade through paper to another world. */
-  go(i: number) { if (i === this.index || !this.factories[i] || this.pending !== null) return; this.pending = i; }
+  /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
+  go(i: number) { if (this.factories[i]) this.pending = i === this.index ? null : i; }
+  /** Nobody stays lost: whoever has been falling for a while drops back in from above, onto the last place they stood. */
+  private catchFall(dt: number) {
+    const k = this.walker, s = this.safe; if (k.grounded) { this.fallen = 0; if (!k.body) { s.p.copy(k.pos); s.up.copy(k.up); s.fwd.copy(k.fwd); } return; }
+    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) this.pending = this.index;
+  }
+  private dropIn() {
+    const { p, up, fwd } = this.safe, s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 9 * s);
+    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 7 * s), fwd, up); this.walker.grounded = false;
+  }
   load(i: number) {
     this.world?.dispose?.(); if (this.world) disposeScene(this.world.scene);
     this.index = i; this.lampBus.length = 0; this.script = null;
@@ -49,7 +55,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); this.quiet = 0; this.print = false; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); this.quiet = this.fallen = 0; this.print = false; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
   }
   /** Put the walker somewhere, camera and cloth included. */
@@ -91,17 +97,18 @@ export class Game {
     const w = this.world; this.quiet = 0; if (this.finished(w.key) || w.wonders.some((x) => !this.got(x.id)) || (this.save.tiles[w.key]?.length ?? 0) < w.tesserae.length) return;
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.emit('complete', { world: w, count: this.save.plates.length });
   }
-  /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. */
+  /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
   private showWay(dt: number) {
     this.quiet += dt; if (this.quiet < QUIET) { this.avatar.lure = null; return; } if ((this.look -= dt) > 0) return; this.look = .4;
     const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? []; let best: THREE.Vector3 | null = null, d = Infinity;
-    w.tesserae.forEach((t, i) => { if (!got.includes(i)) for (const C of w.copies ?? [ID]) { const q = t.p.clone().applyMatrix4(C), l = q.distanceTo(p); if (l < d) { d = l; best = q; } } });
+    w.tesserae.forEach((t, i) => { if (!got.includes(i)) for (const C of w.copies ?? [ID]) { const q = t.p.clone().applyMatrix4(C), l = q.distanceTo(p); if (l < d && l < 500) { d = l; best = q; } } });
     this.avatar.lure = best && d > 2.5 * this.walker.scale ? (best as THREE.Vector3).sub(p).normalize() : null;
   }
 
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
-    if (this.pending !== null) { this.fadeT = Math.min(1, this.fadeT + dt * 2.6); if (this.fadeT >= 1) { const i = this.pending; this.pending = null; this.load(i); } }
+    // the next world is built only once a frame of bare paper is on the screen
+    if (this.pending !== null) { if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else { const i = this.pending; this.pending = null; if (i === this.index) this.dropIn(); else this.load(i); } }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
     this.inked += ((this.print ? 1 : 0) - this.inked) * (1 - Math.exp(-dt * 3)); this.pipe.inkBase = Math.max(Math.min(1, this.fadeT * (this.pending !== null ? 1.6 : 1.9)), this.inked < .004 ? 0 : this.inked);
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); 
@@ -112,6 +119,7 @@ export class Game {
     if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
     if (wasG && !k.grounded && jump) this.emit('jump', {}); if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
+    this.catchFall(dt);
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.collider, dt); w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.showWay(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
@@ -127,11 +135,18 @@ export class Game {
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
     const p = this.pipe, ink = p.inkBase, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.ring.w = -1; this.draw(); p.inkBase = ink; p.ring.w = r;
-    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); this.save.prints[this.world.key] = c.toDataURL('image/jpeg', .72); this.persist();
+    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); this.prints.set(this.world.key, c.toDataURL('image/jpeg', .72));
   }
   draw() { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
 /** Seconds without a find before the lamp starts to help. */
 const QUIET = 70;
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
-function disposeScene(s: THREE.Scene) { s.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const k = m.material as THREE.ShaderMaterial & { shadowTwin?: THREE.ShaderMaterial }; k.shadowTwin?.dispose(); k.dispose(); (m as unknown as THREE.InstancedMesh).dispose?.(); } }); }
+const SHARED = new Set(Object.values(U).map((u) => u.value as unknown));
+/** Frees what a world made for itself. Pictures it shares with the engine stay. */
+function disposeScene(s: THREE.Scene) {
+  s.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m as unknown as THREE.InstancedMesh).dispose?.();
+    for (const k of [m.material].flat() as (THREE.ShaderMaterial & { shadowTwin?: THREE.ShaderMaterial })[]) { for (const u of Object.values(k.uniforms ?? {})) for (const t of [u?.value].flat()) if (t?.isTexture && !t.isRenderTargetTexture && !SHARED.has(t)) t.dispose(); k.shadowTwin?.dispose(); k.dispose(); }
+  });
+}

@@ -6,7 +6,7 @@ import type { Walker } from './walker';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SEG = 18, ROW = 9;                       // cloak grid
-const TAIL = 14;                               // sash links
+const TAIL = 16;                               // links of the tape
 
 export const PLATES = 10;
 const TINT = new THREE.Color(), BANDS = { uBands: { value: Array.from({ length: PLATES }, () => new THREE.Vector4()) }, uBandN: { value: 0 } };
@@ -20,16 +20,20 @@ const EMBROIDERY = /* glsl */ `if (!gl_FrontFacing) s.albedo = vec3(.52, .1, .05
     s.albedo = mix(s.albedo, thread * (.75 + .35 * sin(vMat.w * 520.) * smoothstep(.5, .05, w)), on * .95); s.emissive += thread * on * .05; }
 }`;
 
-/** The Surveyor: a small cloaked figure with a folded-paper hood and a lamp that floats beside them. */
+/** A yellow measuring tape: marks along one edge, a longer one every fifth, and a red end. vMat.z runs along it in marks, vMat.w across it. */
+const TAPE = /* glsl */ `{ float at = vMat.z, w = fwidth(at) * .7 + 1e-4, five = abs(fract(at / 5. + .5) - .5) * 5., one = abs(fract(at + .5) - .5), ink = max(smoothstep(.16 + w, .16 - w, one) * step(vMat.w, .34), smoothstep(.2 + w, .2 - w, five) * step(vMat.w, .72));
+  s.albedo = mix(s.albedo, vec3(.05, .035, .04), ink * smoothstep(.9, .3, w)); if (at > ${(TAIL - 1) * 4 - 5}.) s.albedo = vec3(.5, .06, .03); s.emissive += s.albedo * .3; }`;
+
+/** The Surveyor: a small cloaked figure in a folded paper hat, a map case on the back with a tape trailing out of it, and a lamp that floats beside them. */
 export class Avatar {
   readonly root = new THREE.Group();
   readonly lampPos = V();
   visible = true;
   /** Which way the lamp should drift to show something, or null while it just keeps the walker company. */
   lure: THREE.Vector3 | null = null;
-  private body: THREE.Mesh; private head = new THREE.Group(); /** The tip of the hood, in the world. */ readonly tip = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
+  private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
-  private sash: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
+  private tape: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
   private foot = [0, 1].map((i) => ({ at: V(), from: V(), to: V(), t: 1, side: i ? 1 : -1 }));
   private up = V(0, 1, 0); private fwd = V(0, 0, 1); private hip = V(); private phase = 0; private lean = 0; private lampV = V(); private blink = 0; private first = true;
 
@@ -38,15 +42,21 @@ export class Avatar {
     const skin = inkMaterial(ws, { grain: .2, solid: true });
     const mk = (g: Geo, m = skin) => { const o = new THREE.Mesh(g.build(), m); o.frustumCulled = false; this.root.add(o); return o; };
     const t = new Geo(3); t.paint({ color: '#2b3350', rough: .9, vary: .02, collide: false });
-    t.lathe([[0, .62], [.13, .64], [.16, .8], [.15, 1.02], [.1, 1.14], [.05, 1.2], [0, 1.21]], 14); this.body = mk(t);
+    t.lathe([[0, .62], [.13, .64], [.16, .8], [.15, 1.02], [.1, 1.14], [.05, 1.2], [0, 1.21]], 14);
+    // the map case lies across the back of the cloak, on a strap over one shoulder
+    { const lo = V(-.2, .62, -.315), hi = V(.15, 1.16, -.2), d = hi.clone().sub(lo), l = d.length(), m = new THREE.Matrix4().compose(lo, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1));
+      t.mat4(m, () => { t.with({ color: '#8a4b2a', rough: .55 }, () => t.lathe([[0, 0], [.05, 0], [.056, .012], [.056, l - .1], [.05, l - .1]], 14)); t.with({ color: '#d9a441', rough: .35 }, () => { t.lathe([[.057, .0], [.064, .004], [.064, .04], [.057, .044]], 14); t.lathe([[.057, l - .13], [.064, l - .126], [.064, l - .012], [.052, l], [0, l + .004]], 14); }); t.with({ color: '#f2ead8' }, () => t.at(0, -.05, 0, () => t.lathe([[0, 0], [.026, 0], [.026, .06]], 10))); });
+      t.with({ color: '#6b3a22', rough: .6 }, () => t.tube([V(.15, 1.13, -.18), V(.17, 1.175, -.06), V(.14, 1.12, .1), V(.05, 1, .19), V(-.09, .84, .255), V(-.23, .7, .18), V(-.3, .64, 0), V(-.27, .63, -.2), V(-.2, .66, -.31)], .016, 6)); }
+    this.body = mk(t);
     const h = new Geo(4); h.paint({ color: '#f2ead8', rough: .75, vary: 0, collide: false }); h.sphere(.115, 0, .1, .015, 18, 1.12);
     h.with({ color: '#15131a', rough: .2 }, () => { for (const s of [-1, 1]) h.sphere(.016, s * .042, .115, .122, 8, 1.7); });
-    // hood: one folded sheet, peaked and creased
-    const P: number[] = [], N: number[] = [], I: number[] = []; const pt = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => { const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), i = P.length / 3; for (const q of [a, b, c]) { P.push(q.x, q.y, q.z); N.push(n.x, n.y, n.z); } I.push(i, i + 1, i + 2); };
-    const tip = V(0, .43, -.13), brow = V(0, .245, .15), L = V(-.165, .08, .1), R = V(.165, .08, .1), bl = V(-.13, -.02, -.12), br = V(.13, -.02, -.12), bk = V(0, .05, -.19), cl = V(-.1, -.06, .06), cr = V(.1, -.06, .06);
-    pt(tip, brow, L.clone()); pt(tip, R.clone(), brow); pt(tip, L, bl); pt(tip, br, R); pt(tip, bl, bk); pt(tip, bk, br); pt(L, cl, bl); pt(R, br, cr);
-    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3; if (P[a] * 0 + N[a] * (P[a] + P[a + 3] + P[a + 6]) + N[a + 2] * (P[a + 2] + P[a + 5] + P[a + 8]) < 0) { [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; for (let k = 0; k < 9; k++) N[a + k] *= -1; } }
-    h.with({ color: '#f6efdf', rough: .9 }, () => h.mesh(P, N, I));
+    h.with({ color: '#232a48', rough: .9 }, () => h.sphere(.127, 0, .098, -.026, 18, 1.1));   // a close cap under the hat
+    // the hat: one sheet folded the way children fold a newspaper, worn with its points to the left and right
+    const P: number[] = [], N: number[] = [], I: number[] = [], C: number[] = [], hat = new THREE.Matrix4().compose(V(0, .02, -.012), new THREE.Quaternion().setFromEuler(new THREE.Euler(-.1, 0, .09)), V(1, 1, 1)), crown = new THREE.Color('#f6efdf'), brim = new THREE.Color('#e6d3a8');
+    const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, out: number, k: THREE.Color) => { const q = [a, b, c].map((v) => v.clone().applyMatrix4(hat)), n = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize(); if (n.z * out < 0) { n.negate(); q.reverse(); } const i = P.length / 3; for (const v of q) { P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(k.r, k.g, k.b); } I.push(i, i + 1, i + 2); };
+    const top = V(0, .47, 0), rim = (z: number) => [V(-.325, .215, 0), V(-.16, .155, .1 * z), V(0, .135, .138 * z), V(.16, .155, .1 * z), V(.325, .215, 0)]; this.tip.copy(top).applyMatrix4(hat); this.hat = this.tip.clone();
+    for (const z of [1, -1]) { const e = rim(z); for (let i = 0; i < 4; i++) { tri(top, e[i], e[i + 1], z, crown); const lift = (v: THREE.Vector3) => v.clone().multiply(V(1.03, 1, 1.16)).add(V(0, .098, .012 * z)), lo = (v: THREE.Vector3) => v.clone().multiply(V(1.02, 1, 1.05)); const [p, q, r, t] = [lo(e[i]), lo(e[i + 1]), lift(e[i]), lift(e[i + 1])]; tri(p, q, t, z, brim); tri(p, t, r, z, brim); } }
+    h.with({ color: '#ffffff', rough: .9 }, () => h.mesh(P, N, I, { colors: C }));
     const hm = new THREE.Mesh(h.build(), inkMaterial(ws, { side: THREE.DoubleSide, grain: .2, solid: true, translucency: .25 })); hm.frustumCulled = false; this.head.add(hm); this.root.add(this.head);
     for (let i = 0; i < 2; i++) {
       const l = new Geo(5); l.paint({ color: '#1f2233', rough: .9, collide: false }); l.lathe([[0, 0], [.036, .01], [.046, .5], [.05, .97], [0, 1]], 8); this.legs.push(mk(l), mk(l));
@@ -66,10 +76,10 @@ export class Avatar {
     cg.setAttribute('color', new THREE.BufferAttribute(col, 3)); cg.setAttribute('aMat', new THREE.BufferAttribute(mat, 4)); cg.setIndex(idx);
     this.cloak = new THREE.Mesh(cg, cloth); this.cloak.frustumCulled = false; this.root.add(this.cloak);
 
-    const sg = new THREE.BufferGeometry(), sc = new Float32Array(TAIL * 6), sm = new Float32Array(TAIL * 8), si: number[] = [], red = new THREE.Color('#d8412a');
-    for (let i = 0; i < TAIL; i++) { for (let k = 0; k < 2; k++) { sc.set([red.r, red.g, red.b], (i * 2 + k) * 3); sm.set([.8, .06, 0, 0], (i * 2 + k) * 4); } if (i < TAIL - 1) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.sp.push(V()); this.so.push(V()); }
+    const sg = new THREE.BufferGeometry(), sc = new Float32Array(TAIL * 6), sm = new Float32Array(TAIL * 8), si: number[] = [], yellow = new THREE.Color('#f0b93a');
+    for (let i = 0; i < TAIL; i++) { for (let k = 0; k < 2; k++) { sc.set([yellow.r, yellow.g, yellow.b], (i * 2 + k) * 3); sm.set([.6, .05, i * 4, k], (i * 2 + k) * 4); } if (i < TAIL - 1) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.sp.push(V()); this.so.push(V()); }
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3)); sg.setAttribute('aMat', new THREE.BufferAttribute(sm, 4)); sg.setIndex(si);
-    this.sash = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3 })); this.sash.frustumCulled = false; this.root.add(this.sash);
+    this.tape = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3, surface: TAPE })); this.tape.frustumCulled = false; this.root.add(this.tape);
   }
 
   /** The finished worlds, first one at the hem. A new band is stitched all the way round while `dt` runs. */
@@ -102,7 +112,7 @@ export class Avatar {
     const put = (o: THREE.Object3D, m: THREE.Matrix4) => { m.decompose(o.position, o.quaternion, o.scale); };
     put(this.body, M);
     const idle = Math.sin(time * 1.3) * .008; const look = Math.sin(time * .37) * .25 * (1 - mv);
-    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1)))); this.tip.set(0, .42, -.13).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
+    put(this.head, M.clone().multiply(new THREE.Matrix4().compose(V(Math.sin(this.phase * Math.PI) * .01 * mv, 1.17 + idle, .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean * .8, look, 0)), V(1, 1, 1)))); this.tip.copy(this.hat).applyQuaternion(this.head.quaternion).multiplyScalar(s).add(this.head.position);
 
     // feet: planted in the world, stepping when the body has moved on
     const stride = (.34 + run * .34) * s;
@@ -160,11 +170,11 @@ export class Avatar {
     a.fromArray(na.array, SEG * 4 * 3); b.fromArray(cp, SEG * 4 * 3).sub(this.hip); b.addScaledVector(up, -b.dot(up)); if (a.dot(b) < 0) for (let i = 0; i < na.array.length; i++) na.array[i] *= -1; na.needsUpdate = true;
   }
   private tail(M: THREE.Matrix4, w: Walker, time: number, dt: number, first: boolean, s: number) {
-    const a = V(-.03, 1.13, -.1).applyMatrix4(M), L = .085 * s, up = this.up, side = V().crossVectors(up, this.fwd), h = Math.min(dt, 1 / 30);
+    const a = V(-.215, .6, -.32).applyMatrix4(M), L = .085 * s, up = this.up, side = V().crossVectors(up, this.fwd), h = Math.min(dt, 1 / 30);
     this.sp.forEach((p, i) => { const o = this.so[i]; if (first) { p.copy(a).addScaledVector(up, -i * L); o.copy(p); } if (!i) { p.copy(a); o.copy(a); return; }
-      const v = p.clone().sub(o).multiplyScalar(Math.exp(-h * 2.4)); o.copy(p); p.add(v).addScaledVector(up, -4.4 * h * h * s).addScaledVector(side, Math.sin(time * 4.2 - i * .7) * (.6 + w.speed * .5) * h * h * s * 3).addScaledVector(this.fwd, -(.9 + Math.sin(time * 2.3 + i * .4) * .5) * h * h * s * 3); });
+      const v = p.clone().sub(o).multiplyScalar(Math.exp(-h * 2.4)); o.copy(p); p.add(v).addScaledVector(up, -8.5 * h * h * s).addScaledVector(side, Math.sin(time * 4.2 - i * .7) * (.6 + w.speed * .5) * h * h * s * 3).addScaledVector(this.fwd, -(.9 + Math.sin(time * 2.3 + i * .4) * .5) * h * h * s * 3); });
     for (let it = 0; it < 6; it++) for (let i = 1; i < TAIL; i++) { const p = this.sp[i], q = this.sp[i - 1], d = p.clone().sub(q), l = d.length() || 1e-6, k = (l - L) / l; if (i === 1) p.addScaledVector(d, -k); else { p.addScaledVector(d, -k * .5); q.addScaledVector(d, k * .5); } const g = p.clone().sub(this.hip), hh = g.dot(up); if (hh < .03 * s) p.addScaledVector(up, .03 * s - hh); g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
-    const pa = this.sash.geometry.attributes.position as THREE.BufferAttribute, na = this.sash.geometry.attributes.normal as THREE.BufferAttribute;
+    const pa = this.tape.geometry.attributes.position as THREE.BufferAttribute, na = this.tape.geometry.attributes.normal as THREE.BufferAttribute;
     for (let i = 0; i < TAIL; i++) { const d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), x = side.clone().addScaledVector(d, -side.dot(d)).normalize().applyAxisAngle(d, Math.sin(time * 2 - i * .5) * .4), wd = (.035 + i * .0035) * s, n = V().crossVectors(d, x); for (const k of [0, 1]) { const q = this.sp[i].clone().addScaledVector(x, (k ? 1 : -1) * wd); pa.setXYZ(i * 2 + k, q.x, q.y, q.z); na.setXYZ(i * 2 + k, n.x, n.y, n.z); } }
     pa.needsUpdate = na.needsUpdate = true;
   }

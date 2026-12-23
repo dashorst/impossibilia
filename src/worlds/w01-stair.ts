@@ -92,14 +92,14 @@ export function stairWorld(game: Game): World {
     bay.box(bw + .02, .7, W - .1, 0, -.75, 0, .01); bay.with({ color: PALE }, () => { bay.box(bw + .02, .16, W + .3, 0, -.36, 0, .03); bay.box(bw + .02, .1, W + .16, 0, -.5, 0, .02); });
     for (const z of [-1, 1]) bay.at(0, -5.4, z * (W / 2 - .28), () => archBay(bay, { w: bw + .01, h: 4.7, d: .56, pier: .42, spring: 2.6, trim: PALE }));
     bay.with({ color: DEEP }, () => bay.box(bw + .02, .3, W - .2, 0, -5.6, 0, .01)); bay.with({ color: PALE }, () => { bay.box(bw + .02, .2, W + .34, 0, -5.75, 0, .04); bay.box(bw + .02, .12, W + .18, 0, -5.9, 0, .02); });
-    bay.box(bw + .02, 34, W - .16, 0, -39.9, 0, .01);
+    bay.box(bw + .02, 74, W - .16, 0, -79.9, 0, .01);
     for (const z of [-1, 1]) for (const [y, h] of [[-9.2, 2.1], [-13.6, 2.6]]) bay.at(0, y, z * (W / 2 - .08), () => windowBay(bay, .95, h, { glow: R() < .7 ? 1.5 : 0, pane: '#e89a45', frame: PALE, shutters: y < -10 ? VERD : undefined }), z < 0 ? Math.PI : 0);
-    bay.with({ color: PALE }, () => { bay.box(bw + .02, .16, W + .22, 0, -10.4, 0, .03); bay.box(bw + .02, .22, W + .3, 0, -15, 0, .04); }); bay.with({ color: DEEP }, () => { for (const z of [-1, 1]) bay.box(.55, 22, .5, bw / 2, -37.4, z * (W / 2 + .1), .08); });
+    bay.with({ color: PALE }, () => { bay.box(bw + .02, .16, W + .22, 0, -10.4, 0, .03); bay.box(bw + .02, .22, W + .3, 0, -15, 0, .04); }); bay.with({ color: DEEP }, () => { for (const z of [-1, 1]) bay.box(.55, 64, .5, bw / 2, -79.4, z * (W / 2 + .1), .08); });
   });
   const bays = inst(bay, 4 * BAY);
   const post = new Geo(24); post.paint({ color: STONE });    // corner towers
   post.box(W, .5, W, 0, -.5, 0, .02); post.with({ color: PALE }, () => { post.box(W + .06, .07, W + .06, 0, -.07, 0, .02); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) post.with({ color: '#c98b62' }, () => post.box(.56, .02, .56, (i - 1.5) * .62, -.005, (j - 1.5) * .62, .005)); });
-  post.box(W + .5, 39, W + .5, 0, -39.5, 0, .06); cornice(post, W + .5, W + .5, -.82, 1.1, PALE); cornice(post, W + .5, W + .5, -6.1, .9, PALE); cornice(post, W + .5, W + .5, -15.2, .9, PALE);
+  post.box(W + .5, 79, W + .5, 0, -79.5, 0, .06); cornice(post, W + .5, W + .5, -.82, 1.1, PALE); cornice(post, W + .5, W + .5, -6.1, .9, PALE); cornice(post, W + .5, W + .5, -15.2, .9, PALE);
   for (let s = 0; s < 4; s++) post.at(0, 0, 0, () => { post.at(0, -5, W / 2 + .25, () => windowBay(post, 1.3, 3, { glow: 1.4, pane: '#e89a45', frame: PALE })); post.at(0, -13.6, W / 2 + .25, () => windowBay(post, 1.1, 3.4, { glow: 0, frame: PALE, shutters: VERD })); }, s * Math.PI / 2);
   const posts = inst(post, 4);
   const plank = new Geo(25); plank.paint({ color: '#9a6a45', rough: .9, vary: .12 }); plank.box(1.7, .07, .3, 0, -.07, 0, .015); const PL = 22, planks = inst(plank, 4 * PL);
@@ -135,7 +135,7 @@ export function stairWorld(game: Game): World {
 
   // ---- the level way round: four terraces joined by galleries, all at height 0 --------------
   const o = new Geo(51); o.paint({ color: STONE }); const TR = HALF + 16.5, tc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * TR * .86, 0, Math.sign(c.z) * TR * .86)), pad = 5.6;
-  const under = (r: number) => { o.with({ color: DEEP }, () => o.lathe([[r * .62, -60], [r * .56, -24], [r * .6, -13], [r * .66, -9.4], [r * .74, -9.2], [r * .74, -8.6], [r * .68, -8.4], [r * .74, -5.4], [r * .9, -2.6], [r, -1.4], [r, -.5]], 28, { collide: false })); };
+  const under = (r: number) => { o.with({ color: DEEP }, () => o.lathe([[r * .68, -96], [r * .56, -24], [r * .6, -13], [r * .66, -9.4], [r * .74, -9.2], [r * .74, -8.6], [r * .68, -8.4], [r * .74, -5.4], [r * .9, -2.6], [r, -1.4], [r, -.5]], 28, { collide: false })); };
   tc.forEach((c, e) => o.at(c.x, 0, c.z, () => {
     under(pad); o.with({ color: PALE }, () => o.lathe([[pad, -.75], [pad + .3, -.6], [pad + .32, -.3], [pad + .12, -.2], [pad + .12, 0], [0, 0]], 48, { collide: false })); o.hullCyl(pad + .1, .6, -.6, 24);
     for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832; o.with({ color: i % 2 ? '#c98b62' : '#ead9b8', collide: false }, () => o.at(Math.cos(a) * (pad - .8), 0, Math.sin(a) * (pad - .8), () => o.box(.8, .025, .72, 0, 0, 0, .01), -a)); }
@@ -147,7 +147,7 @@ export function stairWorld(game: Game): World {
   for (let e = 0; e < 4; e++) { const A = tc[e], B = tc[(e + 1) % 4], d = B.clone().sub(A), L = d.length() - pad * 2 + .6, m = A.clone().add(B).multiplyScalar(.5); o.at(m.x, 0, m.z, () => {
       const n = Math.round(L / 4), bwL = L / n; o.box(L, .5, 3, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.3, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.4, () => railing(o, L - .4, { posts: false, step: .42 })); });
       for (let i = 0; i < n; i++) o.at((i + .5) * bwL - L / 2, -5.8, 0, () => { archBay(o, { w: bwL, h: 5.3, d: 1.5, pier: .5, spring: 2.6, pointed: .25, trim: PALE, collide: false }); });
-      for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => { o.box(1.0, 46, 1.5, 0, -46, 0, .05); o.with({ color: PALE }, () => { o.box(1.25, .22, 1.75, 0, -.22, 0, .04); o.box(1.2, .2, 1.7, 0, -9, 0, .04); }); }));
+      for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => { o.box(1.0, 84, 1.5, 0, -84, 0, .05); o.with({ color: PALE }, () => { o.box(1.25, .22, 1.75, 0, -.22, 0, .04); o.box(1.2, .2, 1.7, 0, -9, 0, .04); }); }));
       for (let i = 0; i < n; i += 1) for (const z of [-1, 1]) o.with({ color: STONE }, () => o.at((i + .5) * bwL - L / 2, 0, z * 1.4, () => { if (i % 2) lantern(o, { post: 1.9, s: 1.15 }); else o.at(0, 1, 0, () => iLeaf.mat4(o.m, () => potted(o, iLeaf, R2))); }));
     }, Math.atan2(-d.z, d.x)); }
   // ---- four outer isles, each at the end of a long level causeway ---------------------------
@@ -156,7 +156,7 @@ export function stairWorld(game: Game): World {
     const n = c.clone().normalize(), back = Math.atan2(-n.z, -n.x), L = ISLE - pad - ir + .7, m = c.clone().addScaledVector(n, -(ir + L / 2 - .35)); ways.push({ m, ry: Math.atan2(-n.z, n.x), len: L });
     o.at(m.x, 0, m.z, () => { const k = Math.round(L / 4.2), w = L / k; o.box(L, .5, 2.8, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.1, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.3, () => railing(o, L - .5, { posts: false, step: .42 })); });
       for (let i = 0; i < k; i++) o.at((i + .5) * w - L / 2, -5.8, 0, () => archBay(o, { w, h: 5.3, d: 1.4, pier: .5, spring: 2.5, pointed: .25, trim: PALE, collide: false }));
-      for (let i = 1; i < k; i++) { o.at(i * w - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => o.box(.95, 46, 1.35, 0, -46, 0, .05))); if (i % 2) o.at(i * w - L / 2, 0, i % 4 === 1 ? 1.3 : -1.3, () => lantern(o, { post: 1.9, s: 1.15 })); }
+      for (let i = 1; i < k; i++) { o.at(i * w - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => o.box(.95, 84, 1.35, 0, -84, 0, .05))); if (i % 2) o.at(i * w - L / 2, 0, i % 4 === 1 ? 1.3 : -1.3, () => lantern(o, { post: 1.9, s: 1.15 })); }
     }, Math.atan2(-n.z, n.x));
     o.at(c.x, 0, c.z, () => { under(ir); o.with({ color: PALE }, () => o.lathe([[ir, -.75], [ir + .3, -.6], [ir + .32, -.3], [ir + .12, -.2], [ir + .12, 0], [0, 0]], 56, { collide: false })); o.hullCyl(ir + .1, .6, -.6, 28);
       const seg = 38; for (let i = 0; i < seg; i++) { const a = (i + .5) / seg * 6.2832; if (Math.abs(Math.atan2(Math.sin(a - back), Math.cos(a - back))) < .2) continue; o.with({ color: PALE }, () => o.at(Math.cos(a) * (ir - .06), 0, Math.sin(a) * (ir - .06), () => railing(o, 2 * Math.PI * ir / seg, { posts: i % 2 === 0 }), -a + Math.PI / 2)); }

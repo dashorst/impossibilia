@@ -24,24 +24,24 @@ export class Ui {
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
     g.on('wonder', (e) => this.say(e.line));
     g.on('complete', (e) => { if (e.count < NAMES.length) this.say(e.count === 1 ? 'This plate is finished. It is on your cloak now, and P prints it.' : 'This plate is finished.'); else { this.say('That was the last plate.'); setTimeout(() => this.toggle(true), 9000); } });
-    g.on('enter', (e) => this.title(NAMES[e.index], g.save.seconds < 20 ? 'W A S D to walk, drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''));
+    g.on('enter', (e) => this.title(NAMES[e.index], g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''));
   }
   say(s: string) { this.queue.push(s); }
   private title(a: string, b: string) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.t = b ? 6.5 : 4; }
   get open() { return this.folio.classList.contains('on'); }
-  toggle(on = !this.open) { if (on) this.fill(); this.folio.classList.toggle('on', on); this.folio.setAttribute('aria-hidden', String(!on)); if (on) document.exitPointerLock?.(); }
+  toggle(on = !this.open) { if (on) this.fill(); this.folio.classList.toggle('on', on); this.folio.setAttribute('aria-hidden', String(!on)); if (on) { document.exitPointerLock?.(); this.g.input.clear(); this.g.walker.speed = 0; } }
   private fill() {
     const p = document.createElement('div'); p.className = 'p'; const keys = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
     NAMES.forEach((n, i) => {
       const b = document.createElement('button'), f = this.g.save.found[keys[i]]?.length ?? 0, t = this.g.save.tiles[keys[i]]?.length ?? 0, s = document.createElement('span'), m = document.createElement('small'); s.textContent = n; m.textContent = this.worlds[i] ? `${f} of 6 found, ${t} of 12 tiles` : 'not drawn yet';
       // the print comes further out of the press with every wonder
-      const im = document.createElement('div'), pr = this.g.save.prints[keys[i]]; im.className = 'im'; if (pr && f) { im.style.backgroundImage = `url(${pr})`; im.style.setProperty('--f', `${Math.round(f / 6 * 100)}%`); }
+      const im = document.createElement('div'), pr = this.g.prints.get(keys[i]); im.className = 'im'; if (pr && f) { im.style.backgroundImage = `url(${pr})`; im.style.setProperty('--f', `${Math.round(f / 6 * 100)}%`); }
       b.append(im); b.prepend(s); b.append(m); if (i === this.g.index) b.className = 'here';
       b.onclick = () => { this.toggle(false); this.g.go(i); }; p.append(b);
     });
     // the plate on the table: what was found here, and a word about what was not
     const W = this.g.world, l = document.createElement('ul'); for (const x of W.wonders) { const e = document.createElement('li'), got = this.g.got(x.id); e.textContent = got ? x.line : CLUES[W.key]?.[x.id] ?? ''; if (!got) e.className = 'no'; l.append(e); }
-    const q = document.createElement('p'), n = this.g.save.plates.length, h = this.g.save.seconds / 3600; q.textContent = `Tab closes the folio. The number keys go straight to a plate.${this.g.finished(W.key) ? ' P shows this one as a print.' : ''}`;
+    const q = document.createElement('p'), n = this.g.save.plates.length, h = this.g.save.seconds / 3600; q.textContent = `Tab closes the folio. The number keys go straight to a plate. Shift runs, Space jumps, M is silence.${this.g.finished(W.key) ? ' P shows this one as a print.' : ''}`;
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${h < 1.95 ? `${Math.round(h * 60)} minutes` : `${h.toFixed(1)} hours`}. None of it can be built.`;
     this.folio.replaceChildren(p, l, ...(n >= NAMES.length ? [end] : []), q);
   }

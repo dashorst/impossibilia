@@ -47,5 +47,7 @@ export interface World {
   /** What the walker treads on here, for the sound of the step. */
   step?(g: Game): Step;
   dispose?(): void;
+  /** Seconds of falling after which the walker is taken to be lost and comes back in from above. 2.2 unless the world has a longer fall in it. */
+  fall?: number;
 }
 export type WorldFactory = (g: Game) => World;

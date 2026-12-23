@@ -15,6 +15,7 @@ import type { Lamp, Leg, World } from '../engine/world';
 import { FRAME, floorAt, GARDEN, GATE, GATES, clearance, corner as octant, lift, LIP, MAPS, on, overlooks, pipe, R, READING, sheet, skin, T, through, TURNED as TURN, upAt, UPS, V, W, WINTER, YARD, ROOF, type V3 } from './house/shell';
 import { Carrier } from './house/carrier';
 import { MOON, MOON_SKY, OUTSIDE_FILL, OUTSIDE_LIGHT } from './house/ground';
+import { neighbours } from './house/neighbours';
 import { buildOutside, COTE, WALK } from './house/outside';
 
 /*
@@ -281,7 +282,7 @@ export function houseWorld(game: Game): World {
   // ---- air: dust, steam, fireflies, other houses ---------------------------------------------------------------------------
   room.add(drift(ws, 260, { colors: ['#ffcf8a', '#ffe3b0', '#bfe3ff'], size: .018, period: 16, shape: 'mote', glow: 1.5, path: `pos = rnd.xyz * 26. + 2. + vec3(sin(uTime * .2 + rnd.w * 20.), cos(uTime * .17 + rnd.x * 20.), sin(uTime * .13 + rnd.y * 20.)) * 1.3;` }));
   room.add(drift(ws, 46, { colors: ['#e9ff8a', '#caff6a'], size: .04, period: 7, shape: 'mote', glow: 5, path: `pos = vec3(6. + rnd.x * 22., 6. + rnd.y * 22., .6 + rnd.z * 3.) + vec3(sin(uTime * .6 + rnd.w * 20.), cos(uTime * .5 + rnd.x * 30.), .3 * sin(uTime + rnd.y * 20.)) * .9;` }));
-  const far = new Geo(41); far.paint({ color: '#4d3f49', collide: false, vary: .05 }); for (let i = 0; i < 26; i++) { const d = V(RN() - .5, RN() - .5, RN() - .5).normalize().multiplyScalar(165 + RN() * 150).add(V(12, 12, 12)); const s = 4 + RN() * 9; const face = new THREE.Matrix4().compose(d, new THREE.Quaternion().setFromUnitVectors(V(1, 1, 1).normalize(), V(12, 12, 12).sub(d).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 1, 1).normalize(), RN() * 6)), V(s, s, s)); far.mat4(face, () => { for (let k = 0; k < 3; k++) far.mat4(FRAME[k], () => { far.with({ color: ['#7a4a30', '#6d7358', '#3f5368'][k], glow: .16 }, () => far.box(4, .3, 4, 2, -.3, 2, .02)); for (let j = 0; j < 5; j++) { const h = .3 + RN() * .9; far.box(.3 + RN() * .7, h, .3 + RN() * .5, .6 + RN() * 3, 0, .6 + RN() * 3, .02); } far.with({ color: ['#ffb050', '#dcf07a', '#8ccaff'][k], glow: 5, vary: .1 }, () => { for (let j = 0; j < 5; j++) far.sphere(.05 + RN() * .04, .5 + RN() * 3.2, .3 + RN() * .7, .5 + RN() * 3.2, 6); }); }); }); } scene.add(new THREE.Mesh(far.build(), inkMaterial(ws, { castShadow: false })));
+  scene.add(new THREE.Mesh(neighbours(V(12, 12, 12)), inkMaterial(ws, { castShadow: false })));
 
   // ---- the far side, and the pane between the reading hall and the yard -------------------------------------------------------
   const outer = buildOutside({ ws, mat, base, scene, col, light, trees, pot: POT, well: WELL, cup: CUP, orrery: ORR, scope }); light(YARD, PANE.z, .7, PANE.x, 6, AMBER, 2.4);

@@ -6,14 +6,16 @@ import type { Collider } from './collider';
 export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
+const FAR = 2400;
+
 /** Third-person orbit whose idea of "up" follows the walker without ever snapping. */
 export class Orbit {
-  readonly cam = new THREE.PerspectiveCamera(46, 1, .08, 2400);
+  readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
   pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false;
   reset(w: Walker, spec: CamSpec) {
     this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1;
-    this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.updateProjectionMatrix();
+    this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
   arrive(from: number, seconds = 6.5) { this.intro = seconds; this.dist = from; this.pitch = Math.max(this.pitch, .62); }

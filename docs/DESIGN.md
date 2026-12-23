@@ -25,6 +25,12 @@ found, a ring of pure black-on-paper engraving runs outward from the walker and 
 | 9 | The Twin Labyrinths | gyroid: two endless mazes that never meet | pearl and rose glow | breath, choir, drips |
 | 0 | The Tower of Turning Years | branched cover: four turns round a tower before you are back | four seasons | each season in turn |
 
+## The Surveyor
+
+A small figure in a dark cloak, a hat folded from a sheet of paper, a leather map case across the back and a yellow measuring
+tape that trails out of it. A lamp floats beside them. Every finished world adds a stitched band to the cloak. Whoever stands
+still for a while may get a bird on the hat.
+
 ## Play
 
 Nothing blocks, nothing hurts, nothing is explained. Each world holds six *wonders* (impossibilities that count only when
@@ -33,7 +39,8 @@ ring and one line of small type that fades. `Tab` opens the folio, the only scre
 
 ## Invariants
 
-- No fall is ever a failure. Edges either hold you, or falling is the point.
+- No fall is ever a failure. Edges either hold you, or falling is the point. Whoever leaves the world all the same falls back in
+  from above, where they last stood.
 - The impossibility must survive the camera. If it only works from one angle, it is a trick, not a wonder.
 - 60 fps on an Apple M-series laptop. Resolution is what gives way, never frame rate.
 - No HUD.

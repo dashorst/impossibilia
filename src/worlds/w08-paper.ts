@@ -298,7 +298,7 @@ export function paperWorld(game: Game): World {
     update(gm: Game, dt) {
       const k = gm.walker, a = gm.avatar, eye = gm.orbit.cam.position; press += ((drawn ? 1 : 0) - press) * (1 - Math.exp(-dt * 9)); if (!drawn && press < .02) press = 0;
       // the leaf
-      if (turning) { const f0 = riding ? up.at(up.length) : null; recto.turn = Math.min(1, Math.max(0, recto.turn + turning * dt / 4.6)); if (f0) { // feet, cloth and sash are simulated in the world, so the page has to carry them along
+      if (turning) { const f0 = riding ? up.at(up.length) : null; recto.turn = Math.min(1, Math.max(0, recto.turn + turning * dt / 4.6)); if (f0) { // feet, cloth and tape are simulated in the world, so the page has to carry them along
         const f1 = up.at(up.length), T = new THREE.Matrix4().makeBasis(f1.X, f1.Y, f1.N).setPosition(f1.p).multiply(new THREE.Matrix4().makeBasis(f0.X, f0.Y, f0.N).setPosition(f0.p).invert()); a.transform(T); k.fwd.transformDirection(T); }
         const mine = drawn && (drawn.strip === up || drawn.strip === down); if (turning > 0 && mine) riding = true; if (recto.turn >= 1 || recto.turn <= 0) { if (riding && drawn && recto.turn >= 1) { drawn.strip = down; drawn.s = 0; drawn.dir = 1; drawn.side = 1; lastSide = 1; verso.turn = 1; { const f = down.at(0); lastPage = { p: f.p, N: f.N, Y: f.Y }; } gm.wonder('leaf'); coolT = .3; } riding = false; turning = 0; } }
       else if (recto.turn >= 1 && !drawn && Math.hypot(k.pos.x - bx, k.pos.z - mid) > 46) turning = -1;

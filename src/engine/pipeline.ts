@@ -66,7 +66,7 @@ export class Pipeline {
   private timer: { ext: any; pending: WebGLQuery[]; free: WebGLQuery[] } | null = null;
   private pu: Record<string, THREE.IUniform>;
   private frameTimes: number[] = [];
-  private cool = 0;
+  private cool = 0; private tried: { med: number; scale: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -144,9 +144,9 @@ export class Pipeline {
             float t = (float(s) - 1. + j) / 4.; t = t * t * rpx + uTexel.y * 1.5;
             vec2 u1 = vUv + dir * t, u2 = vUv - dir * t;
             vec3 s1 = viewPos(u1, textureLod(tDepth, u1, 0.).r) - P, s2 = viewPos(u2, textureLod(tDepth, u2, 0.).r) - P;
-            float l1 = length(s1), l2 = length(s2);
-            h1 = max(h1, mix(-1., dot(s1 / l1, V), sat(1.6 - l1 / R0 * 1.4)));
-            h2 = max(h2, mix(-1., dot(s2 / l2, V), sat(1.6 - l2 / R0 * 1.4)));
+            float l1 = max(length(s1), 1e-5), l2 = max(length(s2), 1e-5);
+            h1 = max(h1, mix(-1., dot(s1, V) / l1, sat(1.6 - l1 / R0 * 1.4)));
+            h2 = max(h2, mix(-1., dot(s2, V) / l2, sat(1.6 - l2 / R0 * 1.4)));
           }
           float b1 = acos(clamp(h1, -1., 1.)), b2 = -acos(clamp(h2, -1., 1.));
           b1 = nA + min(b1 - nA, PI * .5); b2 = nA + max(b2 - nA, -PI * .5);
@@ -312,7 +312,7 @@ export class Pipeline {
 
   /** Swap in the sky of a world and its look. */
   setWorld(look: Look, ws: WorldShader) {
-    this.look = look;
+    this.look = look; this.skyMesh.removeFromParent(); (this.skyMesh.material as THREE.Material).dispose();
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
       vertexShader: FULLSCREEN_VERT,
@@ -484,10 +484,12 @@ export class Pipeline {
     const s = [...this.frameTimes].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[(s.length * .9) | 0]; this.frameTimes.length = 0;
     if (this.cool > 0) return;
     let k = this.scale;
-    const gpu = this.gpuMs;
+    const gpu = this.gpuMs, tried = this.tried; this.tried = null;
+    // without a GPU timer a slow frame may have nothing to do with pixels (a 30 Hz power-saving mode, a busy processor): when fewer of them did not help, they come back
+    if (tried && med > tried.med * .94) { this.scale = tried.scale; this.cool = 1800; this.resize(...this.outSize); return; }
     if (med > 17.6 || gpu > 14.5) k *= Math.max(.8, Math.sqrt(13 / Math.max(gpu || med * .85, 13.1)));
     else if (k < 1 && p90 < 17.4 && (gpu ? gpu < 10 : true)) k = Math.min(1, k * 1.06);
     k = Math.max(.45, Math.min(1, k));
-    if (Math.abs(k - this.scale) > .015) { const down = k < this.scale; this.scale = k; this.cool = down ? 60 : (gpu ? 90 : 480); this.resize(...this.outSize); }
+    if (Math.abs(k - this.scale) > .015) { const down = k < this.scale; if (down && !gpu) this.tried = { med, scale: this.scale }; this.scale = k; this.cool = down ? 60 : (gpu ? 90 : 480); this.resize(...this.outSize); }
   }
 }

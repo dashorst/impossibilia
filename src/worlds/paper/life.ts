@@ -6,12 +6,12 @@ import { CREAM, INK, Ink, pagePrint, RED, solidPrint, ST, type PrintUniforms } f
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 
-/** The walker as a drawing: black cloak, white hood, red sash, and a contour where the solid would have turned away. */
+/** The walker as a drawing: black cloak, white hat, red tape, and a contour where the solid would have turned away. */
 export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
   side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true,
   common: 'uniform vec3 uPgN, uPgY; uniform float uSq; VARY vec3 vO;', vertex: '{ vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }',
   surface: '{ vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
-  finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = step(vCol.g * 3., vCol.r) * step(.2, vCol.r); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
+  finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = max(step(vCol.g * 3., vCol.r) * step(.2, vCol.r), step(vCol.b * 5., vCol.r) * step(.6, vCol.r)); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
     float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028);
     if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; }`,
 });
@@ -25,7 +25,7 @@ export class TableMap {
     const g = new Ink(700); g.solid = false; g.paint({ color: CREAM, vary: 0 }); const w = o.w, d = o.d; g.style(ST.map, () => g.quad(V(-w / 2, .07, d / 2), V(w / 2, .07, d / 2), V(w / 2, .07, -d / 2), V(-w / 2, .07, -d / 2)));
     this.mesh = new THREE.Mesh(g.build(), solidPrint(ws, { castShadow: false })); this.mesh.position.set(o.x, 0, o.z); scene.add(this.mesh);
     // the drawn walker: seen from the side, as on every other drawing, standing on the plan
-    const f = new Ink(701); f.solid = false; f.paint({ vary: 0, collide: false }); f.style(ST.ink, () => { f.with({ color: INK }, () => f.extrude([[-.34, .16], [.34, .16], [.12, 1.12], [0, 1.2], [-.12, 1.12]], .02, { line: 0 })); f.with({ color: '#fff6e2' }, () => f.at(0, 0, .012, () => f.extrude([[-.15, 1.12], [.17, 1.16], [.1, 1.36], [-.14, 1.62], [-.2, 1.3]], .02, { line: 0 }))); f.with({ color: INK }, () => { f.at(0, 0, .008, () => f.extrude([[-.18, 1.09], [.2, 1.13], [.13, 1.38], [-.15, 1.68], [-.23, 1.29]], .02, { line: 0 })); }); f.with({ color: RED }, () => f.at(0, 0, .02, () => f.extrude([[-.1, 1.06], [-.02, 1.14], [-.5, .92], [-.72, .6], [-.78, .72], [-.54, 1.04]], .02, { line: 0 }))); });
+    const f = new Ink(701); f.solid = false; f.paint({ vary: 0, collide: false }); f.style(ST.ink, () => { f.with({ color: INK }, () => f.extrude([[-.34, .16], [.34, .16], [.12, 1.12], [0, 1.2], [-.12, 1.12]], .02, { line: 0 })); f.with({ color: INK }, () => f.extrude([[-.1, 1.1], [.1, 1.1], [.12, 1.34], [-.12, 1.34]], .02, { line: 0 })); f.with({ color: '#fff6e2' }, () => f.at(0, 0, .012, () => f.extrude([[-.34, 1.45], [-.2, 1.29], [.2, 1.29], [.34, 1.45], [0, 1.72]], .02, { line: 0 }))); f.with({ color: INK }, () => { f.at(0, 0, .008, () => f.extrude([[-.4, 1.47], [-.22, 1.25], [.22, 1.25], [.4, 1.47], [0, 1.78]], .02, { line: 0 })); }); f.with({ color: RED }, () => f.at(0, 0, .02, () => f.extrude([[-.1, .66], [-.06, .76], [-.46, .52], [-.86, .06], [-.95, .14], [-.54, .58]], .02, { line: 0 }))); });
     this.me = new THREE.InstancedMesh(f.build(), solidPrint(ws, { castShadow: false, side: THREE.DoubleSide }), 2); this.me.frustumCulled = false; scene.add(this.me);
     const s = new Ink(702); s.solid = false; s.style(ST.ink, () => s.at(0, 0, 0, () => s.extrude(arc(0, 0, .09, 0, Math.PI * 2 * 11 / 12, 11, .05), .01, { line: 0 }), 0, 1, -Math.PI / 2), { color: RED, vary: 0 }); this.steps = new THREE.InstancedMesh(s.build(), solidPrint(ws, { castShadow: false, side: THREE.DoubleSide }), 220); this.steps.frustumCulled = false; this.steps.count = 0; scene.add(this.steps);
   }

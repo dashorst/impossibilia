@@ -8,7 +8,7 @@ interface Bird { seat: number; from: THREE.Vector3; to: THREE.Vector3; at: THREE
 
 /**
  * Sitters: folded-paper birds that perch on rails. They hop aside for someone in a hurry, all along the rail, and settle again behind them.
- * Who stands still for a while gets one on the tip of their hood.
+ * Who stands still for a while gets one on the top of their hat.
  */
 export class Sitters {
   readonly mesh: THREE.InstancedMesh; private b: Bird[] = []; private open: THREE.InstancedBufferAttribute; private taken: (Bird | null)[]; private still = 0; private guest: Bird | null = null; private seed = 7;

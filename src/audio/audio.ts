@@ -34,13 +34,13 @@ export class Audio {
   private layers: { g: GainNode; stop: () => void }[] = []; private timers: { at: number; every: () => number; f: (t: number) => void }[] = [];
   private live: Ambience = {}; private buses: Partial<Record<keyof Ambience, GainNode>> = {}; private kind: keyof Ambience = 'wind'; private key = 'stair'; private beat = 0; private nextBeat = 0; private R = rng(99); private motif: number[] = []; muted = false; private foot = 0; private side = 1;
   constructor(private g: Game) {
-    g.input.onFirst.push(() => this.start());
+    g.input.onPress.push(() => this.start());
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
     const own = (f: () => void) => { if (this.c) this.on('self', f); };
     g.on('wonder', () => own(() => this.found())); g.on('tessera', (e) => own(() => this.tile(e.count))); g.on('land', (e) => own(() => this.step(Math.min(1, e.speed * .12 + .4)))); g.on('complete', () => own(() => this.found(12))); g.on('chime', (e) => own(() => this.chime(e.note, e.far, e.level))); g.on('flutter', (e) => own(() => this.flutter(e.count)));
   }
   private start() {
-    if (this.c) { void this.c.resume(); return; }
+    if (this.c) { if (this.c.state !== 'running') void this.c.resume(); return; }
     const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(.8, c.currentTime + 3);
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; this.out.connect(lim).connect(c.destination);
     const n = c.sampleRate * 4; this.noise = c.createBuffer(1, n, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
