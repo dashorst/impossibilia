@@ -4,8 +4,8 @@ import type { Game } from './game';
 import { PLATES, type Tessera } from './world';
 
 const W = 4.2, H = 2.36, RIM = .13, WAIT = 45;
-/** How far off it hangs and in which direction from where the walker goes, best first: in sight but beside the way, so that nobody runs into it by accident. */
-const AHEAD = [5, 3.6, 2.6], TURNS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0].flatMap((i) => i % 10 ? [i, -i] : [i]).map((i) => i * Math.PI / 10);
+/** How far off it hangs, how big, and in which direction from where the walker goes, best first: in sight but beside the way, so that nobody runs into it by accident. */
+const STEP = .65, AHEAD = [5.2, 3.9, 2.6], SIZES = [1, .72, .5], TURNS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0].flatMap((i) => i % 10 ? [i, -i] : [i]).map((i) => i * Math.PI / 10);
 /** A picture of every place, for the sheet that leads there and for the folio. */
 export const plateOf = (i: number) => `plates/${i + 1}.jpg`;
 
@@ -51,16 +51,21 @@ export class Sheet {
     // through it: from one side of the paper to the other, within its width
     const d = near.dot(a.n), h = near.dot(a.up), s = Math.sign(d) || 1; if (this.side && s !== this.side && this.u.uOpen.value > .8 && Math.abs(near.dot(x)) < W / 2 * a.s && Math.abs(h) < 2 * a.s && Math.abs(d) < a.s && !g.leaving) g.go(this.to); this.side = s;
   }
-  /** An open spot a few steps off that can be walked to, preferably one that is in the picture. */
+  /** An open spot a few steps off that can be walked to, preferably one that is in the picture. Where there is no room for the whole sheet, a smaller one will do. */
   private room(g: Game, slides: boolean) {
     const k = g.walker, s = k.scale, up = k.up, col = g.world.collider, down = up.clone().negate(); if (!k.grounded || k.body || g.leaving || g.orbit.overview > .3) return null;
     const over = (p: THREE.Vector3, h: number) => p.clone().addScaledVector(up, h * s);
-    const cam = g.orbit.cam, seen = (p: THREE.Vector3) => { const m = over(p, H / 2 + .3), q = m.clone().project(cam), d = m.clone().sub(cam.position), l = d.length(); return q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .9 && !col.cast(cam.position, d.divideScalar(l), l - .4 * s); };
-    for (const sight of [true, false]) for (const far of AHEAD) for (const t of TURNS) {
-      const d = k.fwd.clone().applyAxisAngle(up, t), side = new THREE.Vector3().crossVectors(up, d), p = k.pos.clone().addScaledVector(d, far * s); if (sight && !seen(p)) continue; if (slides) return { p, up: up.clone(), n: d.negate(), s };
-      const floor = [[-.42, 0], [0, 0], [.42, 0], [0, .33], [0, .66]].map(([x, b]) => col.cast(over(p.clone().addScaledVector(side, x * W * s).addScaledVector(d, -b * far * s), 1.4), down, 2.4 * s)); if (floor.some((h) => !h || h.body || h.n.dot(up) < .85)) continue;
-      const f = floor[1]!.p; if ([-.15, 0, .15].some((x) => [.45, 1.2].some((h) => col.cast(over(k.pos, h).addScaledVector(side, x * W * s), d, (far + .6) * s))) || [-1, 1].some((x) => [.6, 1.6].some((h) => col.cast(over(f, h), side.clone().multiplyScalar(x), W * .5 * s))) || col.cast(over(f, .3), up, (H + .4) * s)) continue;
-      if (g.world.tesserae.some((q: Tessera) => q.p.distanceTo(f) < 1.5 * s)) continue; return { p: f, up: up.clone(), n: d.negate(), s };
+    const cam = g.orbit.cam, seen = (p: THREE.Vector3, z: number) => { const m = over(p, (H / 2 + .3) * z), q = m.clone().project(cam), d = m.clone().sub(cam.position), l = d.length(); return q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .9 && !col.cast(cam.position, d.divideScalar(l), l - .4 * s); };
+    if (slides) { for (const sight of [true, false]) for (const far of AHEAD) for (const t of TURNS) { const d = k.fwd.clone().applyAxisAngle(up, t), p = k.pos.clone().addScaledVector(d, far * s); if (!sight || seen(p, 1)) return { p, up: up.clone(), n: d.negate(), s }; } return null; }
+    // walks out in every direction over whatever floor there is, stairs too, and keeps the places it came to
+    const spots: { p: THREE.Vector3; d: THREE.Vector3; side: THREE.Vector3; far: number }[] = [], foot = (p: THREE.Vector3) => { const h = col.cast(over(p, 1), down, 1.9 * s); return h && !h.body && h.n.dot(up) > .8 ? h.p : null; };
+    for (const t of TURNS) { const d = k.fwd.clone().applyAxisAngle(up, t), side = new THREE.Vector3().crossVectors(up, d); let q: THREE.Vector3 | null = k.pos.clone();
+      for (let i = 1; i <= AHEAD[0] / STEP + .01 && q; i++) { const from: THREE.Vector3 = q, to = from.clone().addScaledVector(d, STEP * s), walls = [-.3, .3].some((x) => [.6, 1.2].some((h) => col.cast(over(from, h).addScaledVector(side, x * s), d, STEP * 1.6 * s))); q = walls ? null : foot(to); const far = AHEAD.find((f) => Math.abs(f - i * STEP) < .01); if (q && far) spots.push({ p: q, d, side, far }); } }
+    spots.sort((x, y) => y.far - x.far);
+    for (const sight of [true, false]) for (const z of SIZES) for (const { p, d, side } of spots) {
+      const w = W * z * s; if (sight && !seen(p, z)) continue; if ([-.42, .42].some((x) => !foot(p.clone().addScaledVector(side, x * w)))) continue;
+      if ([-1, 1].some((x) => [.6, 1.6].some((h) => col.cast(over(p, h * z), side.clone().multiplyScalar(x), w * .5))) || col.cast(over(p, .3), up, (H * z + .4) * s)) continue;
+      if (g.world.tesserae.some((q: Tessera) => q.p.distanceTo(p) < 1.5 * s)) continue; return { p, up: up.clone(), n: d.clone().negate(), s: s * z };
     }
     return null;
   }
