@@ -50,4 +50,6 @@ export interface World {
   /** Seconds of falling after which the walker is taken to be lost and comes back in from above. 2.2 unless the world has a longer fall in it. */
   fall?: number;
 }
+/** Worlds 0 to 9 are plates: they have a key, a place in the folio and a band on the cloak. What comes after them is where they lead, is never finished itself and opens when all ten are. */
+export const PLATES = 10;
 export type WorldFactory = (g: Game) => World;

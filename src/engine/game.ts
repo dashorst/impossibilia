@@ -8,10 +8,10 @@ import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Walker } from './walker';
-import type { Lamp, World, WorldFactory } from './world';
+import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
 
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
@@ -36,8 +36,10 @@ export class Game {
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
   persist() { writeSave(this.save); }
 
+  /** Whether the way to world i is open. */
+  open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
-  go(i: number) { if (this.factories[i]) this.pending = i === this.index ? null : i; }
+  go(i: number) { if (this.open(i)) this.pending = i === this.index ? null : i; }
   /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
   private catchFall(dt: number) {
     const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
@@ -89,13 +91,17 @@ export class Game {
   /** Worlds call this every time an impossibility is truly experienced. Safe to call every frame. */
   wonder(id: string, at?: THREE.Vector3) {
     const w = this.world, def = w.wonders.find((x) => x.id === id); if (!def) throw new Error(`${w.key} has no wonder ${id}`);
-    if (this.got(id)) return; (this.save.found[w.key] ??= []).push(id); this.persist(); this.proof = true;
+    if (this.got(id)) return; (this.save.found[w.key] ??= []).push(id); this.persist(); this.keep();
     this.ripple(at ?? this.walker.pos); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
   }
+  /** Keep the next picture as the print of this world. */
+  keep() { this.proof = true; }
   ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.pipe.ringWidth = 11; }
   finished(key: string) { return this.save.plates.some((p) => p[0] === key); }
+  /** Whether P shows this place as a print. */
+  get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
-    const w = this.world; this.quiet = 0; if (this.finished(w.key) || w.wonders.some((x) => !this.got(x.id)) || (this.save.tiles[w.key]?.length ?? 0) < w.tesserae.length) return;
+    const w = this.world; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key) || w.wonders.some((x) => !this.got(x.id)) || (this.save.tiles[w.key]?.length ?? 0) < w.tesserae.length) return;
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */

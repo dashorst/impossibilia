@@ -35,7 +35,7 @@ export const blend = (a: Mood, b: Mood, f: number): Mood => f <= 0 ? a : f >= 1 
 export const mixLook = (a: Look, b: Look, f: number): Look => f <= 0 ? a : f >= 1 ? b : mix(a, b, f);
 
 /** The sky lies over the walker, not over the world: uLoc turns a direction into theirs. uWhole is how far the eye has stepped back; then every stretch keeps its own colour behind it. */
-export const SKY_COMMON = /* glsl */ `uniform mat3 uLoc; uniform vec4 uSky, uSky2; uniform float uWhole; uniform vec3 uFar[11], uHue[11], uHigh[11];`;
+export const SKY_COMMON = /* glsl */ `uniform mat3 uLoc; uniform vec4 uSky, uSky2; uniform float uWhole; uniform vec3 uFar[11], uHue[11], uHigh[11];\n`;
 export const LIGHT = /* glsl */ `void worldLight(vec3 wp, vec3 N, inout vec3 sun, inout vec3 amb, inout float sh){ float u = dot(N, vec3(uLoc[0][1], uLoc[1][1], uLoc[2][1])); amb = u > 0. ? mix(uMidAmb, uSkyAmb, u) : mix(uMidAmb, uLowAmb, -u); }`;
 export const SKY = /* glsl */ `
 uniform vec3 uZenith, uHorizon, uNadir, uCloudTint; uniform vec4 uCloud;
