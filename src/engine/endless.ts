@@ -41,37 +41,42 @@ export class TorusCollider extends Collider {
 }
 const BB = new THREE.Box3(), TB = new THREE.Box3();
 
-export interface Emitter { p: THREE.Vector3; c: THREE.Color; r: number; n?: THREE.Vector3; ch?: number }
-export interface Glow { fluence: THREE.Data3DTexture; toward: THREE.Data3DTexture; source: THREE.Data3DTexture }
+export interface Emitter { p: THREE.Vector3; c: THREE.Color; r: number; n?: THREE.Vector3; /** A lamp that is lit during play: how much of it arrives goes to this channel (0..3) of a volume of its own. */ ch?: number }
+export interface Glow { fluence: THREE.Data3DTexture; toward: THREE.Data3DTexture; source: THREE.Data3DTexture; later: THREE.Data3DTexture | null }
 /**
  * Light of any number of lamps, baked once into a periodic volume: how much arrives, from where, and what shines.
  * `n` must be a power of two. `solid` answers whether a point is inside matter; light is stopped by matter on the same grid.
  */
 export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: number) => boolean, emitters: Emitter[], o: { bounce?: number; rounds?: number } = {}): Glow {
   const N3 = n * n * n, h = L / n, S = new Uint8Array(N3), F = new Float32Array(N3 * 3), D = new Float32Array(N3 * 3), E = new Float32Array(N3 * 3), m = n - 1, id = (x: number, y: number, z: number) => (x & m) + ((y & m) + (z & m) * n) * n;
+  const later = emitters.some((e) => e.ch !== undefined) ? new Float32Array(N3 * 4) : null, n2 = n * n, UP = n * 64 + .5; // UP: rounds, and keeps the sum positive so that | 0 is a floor
   for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) S[i] = solid((x + .5) * h, (y + .5) * h, (z + .5) * h) ? 1 : 0;
   for (const e of emitters) {
-    const gx = e.p.x / h - .5, gy = e.p.y / h - .5, gz = e.p.z / h - .5, R = e.r / h, r2 = e.r * e.r;
-    { const x0 = Math.floor(gx), y0 = Math.floor(gy), z0 = Math.floor(gz); for (let k = 0; k < 8; k++) { const a = k & 1, b = k >> 1 & 1, c = k >> 2, q = Math.abs(1 - a - (gx - x0)) * Math.abs(1 - b - (gy - y0)) * Math.abs(1 - c - (gz - z0)), i = id(x0 + a, y0 + b, z0 + c) * 3; E[i] += e.c.r * q; E[i + 1] += e.c.g * q; E[i + 2] += e.c.b * q; } }
+    const gx = e.p.x / h - .5, gy = e.p.y / h - .5, gz = e.p.z / h - .5, R = e.r / h, r2 = e.r * e.r, cr = e.c.r, cg = e.c.g, cb = e.c.b, lum0 = (cr + cg + cb) / 3, ch = e.ch ?? -1;
+    if (ch < 0) { const x0 = Math.floor(gx), y0 = Math.floor(gy), z0 = Math.floor(gz); for (let k = 0; k < 8; k++) { const a = k & 1, b = k >> 1 & 1, c = k >> 2, q = Math.abs(1 - a - (gx - x0)) * Math.abs(1 - b - (gy - y0)) * Math.abs(1 - c - (gz - z0)), i = id(x0 + a, y0 + b, z0 + c) * 3; E[i] += cr * q; E[i + 1] += cg * q; E[i + 2] += cb * q; } }
     for (let z = Math.ceil(gz - R); z <= gz + R; z++) for (let y = Math.ceil(gy - R); y <= gy + R; y++) for (let x = Math.ceil(gx - R); x <= gx + R; x++) {
-      const dx = (x - gx) * h, dy = (y - gy) * h, dz = (z - gz) * h, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue; const i = id(x, y, z); if (S[i]) continue;
+      const ux = x - gx, uy = y - gy, uz = z - gz, dx = ux * h, dy = uy * h, dz = uz * h, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue; const i = id(x, y, z); if (S[i]) continue;
       const d = Math.sqrt(d2) + 1e-4; let k = 1 - d2 / r2; k = k * k / (d2 * .35 + .6); if (e.n) k *= Math.max(0, .25 + .75 * (dx * e.n.x + dy * e.n.y + dz * e.n.z) / d); if (k < 1e-4) continue;
-      const steps = Math.ceil(d / h * 1.3); let open = true; for (let s = 1; s < steps; s++) { const t = s / steps; if (t * d < h * 1.1) continue; if (S[id(Math.round(gx + (x - gx) * t), Math.round(gy + (y - gy) * t), Math.round(gz + (z - gz) * t))]) { open = false; break; } } if (!open) continue;
-      const lum = (e.c.r + e.c.g + e.c.b) * k / 3; F[i * 3] += e.c.r * k; F[i * 3 + 1] += e.c.g * k; F[i * 3 + 2] += e.c.b * k; D[i * 3] -= dx / d * lum; D[i * 3 + 1] -= dy / d * lum; D[i * 3 + 2] -= dz / d * lum;
+      const steps = Math.ceil(d / h * 1.3); let open = true; for (let s = Math.max(1, Math.ceil(h * 1.1 * steps / d)); s < steps; s++) { const t = s / steps; if (S[(((gx + ux * t + UP) | 0) & m) + (((gy + uy * t + UP) | 0) & m) * n + (((gz + uz * t + UP) | 0) & m) * n2]) { open = false; break; } } if (!open) continue;
+      if (ch >= 0) { later![i * 4 + ch] += k; continue; }
+      const lum = lum0 * k, j = i * 3; F[j] += cr * k; F[j + 1] += cg * k; F[j + 2] += cb * k; D[j] -= dx / d * lum; D[j + 1] -= dy / d * lum; D[j + 2] -= dz / d * lum;
     }
   }
   // light handed on from air to air a few times: soft fill that carries the colour of its street
-  const bounce = o.bounce ?? .5; let A = new Float32Array(N3 * 3), B = new Float32Array(N3 * 3); const nb = (x: number, y: number, z: number) => [id(x + 1, y, z), id(x - 1, y, z), id(x, y + 1, z), id(x, y - 1, z), id(x, y, z + 1), id(x, y, z - 1)];
-  const near = new Int32Array(N3 * 6); for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) near.set(nb(x, y, z), i * 6);
-  for (let it = 0; it < (o.rounds ?? 10); it++) { for (let i = 0; i < N3; i++) { if (S[i]) continue; for (let c = 0; c < 3; c++) { let s = 0, k = 0; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (S[q]) { s += A[i * 3 + c] * .6; k++; continue; } s += A[q * 3 + c] + F[q * 3 + c] * .12; k++; } B[i * 3 + c] = s / k * .97; } } [A, B] = [B, A]; }
+  const bounce = o.bounce ?? .5; let A = new Float32Array(N3 * 3), B = new Float32Array(N3 * 3);
+  const near = new Int32Array(N3 * 6), air: number[] = []; for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { near[i * 6] = id(x + 1, y, z); near[i * 6 + 1] = id(x - 1, y, z); near[i * 6 + 2] = id(x, y + 1, z); near[i * 6 + 3] = id(x, y - 1, z); near[i * 6 + 4] = id(x, y, z + 1); near[i * 6 + 5] = id(x, y, z - 1); if (!S[i]) air.push(i); }
+  { // a wall hands back .6 of what its air had; air hands on what it had and a little of what the lamps gave it
+    const from = new Int32Array(air.length * 6), keep = new Float32Array(air.length); air.forEach((i, a) => { let walls = 0; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (S[q]) { walls++; from[a * 6 + j] = N3 * 3; } else from[a * 6 + j] = q * 3; } keep[a] = walls * .6; });
+    const G = new Float32Array(N3 * 3 + 3), k = .97 / 6; for (let it = 0; it < (o.rounds ?? 10); it++) { for (let i = 0; i < N3 * 3; i++) G[i] = A[i] + F[i] * .12; for (let a = 0, f = 0; a < air.length; a++, f += 6) { const i = air[a] * 3, w = keep[a], q0 = from[f], q1 = from[f + 1], q2 = from[f + 2], q3 = from[f + 3], q4 = from[f + 4], q5 = from[f + 5]; B[i] = (G[q0] + G[q1] + G[q2] + G[q3] + G[q4] + G[q5] + A[i] * w) * k; B[i + 1] = (G[q0 + 1] + G[q1 + 1] + G[q2 + 1] + G[q3 + 1] + G[q4 + 1] + G[q5 + 1] + A[i + 1] * w) * k; B[i + 2] = (G[q0 + 2] + G[q1 + 2] + G[q2 + 2] + G[q3 + 2] + G[q4 + 2] + G[q5 + 2] + A[i + 2] * w) * k; } [A, B] = [B, A]; } }
   for (let i = 0; i < N3 * 3; i++) F[i] += A[i] * bounce;
   // matter borrows the light of the air beside it, so that interpolation never pulls darkness out of a wall
-  const T = S.slice(); for (let it = 0; it < 3; it++) { const T2 = T.slice(); for (let i = 0; i < N3; i++) { if (!T[i]) continue; let k = 0; const f = [0, 0, 0, 0, 0, 0]; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (T[q]) continue; k++; for (let c = 0; c < 3; c++) { f[c] += F[q * 3 + c]; f[c + 3] += D[q * 3 + c]; } } if (k) { for (let c = 0; c < 3; c++) { F[i * 3 + c] = f[c] / k; D[i * 3 + c] = f[c + 3] / k; } T2[i] = 0; } } T.set(T2); }
-  const tex = (f: (i: number, o: Uint16Array) => void) => { const d = new Uint16Array(N3 * 4); for (let i = 0; i < N3; i++) f(i, d); const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+  const T = S.slice(); for (let it = 0; it < 3; it++) { const T2 = T.slice(); for (let i = 0; i < N3; i++) { if (!T[i]) continue; let k = 0, f0 = 0, f1 = 0, f2 = 0, d0 = 0, d1 = 0, d2 = 0; const l = [0, 0, 0, 0]; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (T[q]) continue; k++; f0 += F[q * 3]; f1 += F[q * 3 + 1]; f2 += F[q * 3 + 2]; d0 += D[q * 3]; d1 += D[q * 3 + 1]; d2 += D[q * 3 + 2]; if (later) for (let c = 0; c < 4; c++) l[c] += later[q * 4 + c]; } if (k) { F[i * 3] = f0 / k; F[i * 3 + 1] = f1 / k; F[i * 3 + 2] = f2 / k; D[i * 3] = d0 / k; D[i * 3 + 1] = d1 / k; D[i * 3 + 2] = d2 / k; if (later) for (let c = 0; c < 4; c++) later[i * 4 + c] = l[c] / k; T2[i] = 0; } } T.set(T2); }
+  const tex = (f: (i: number, o: Uint16Array) => void) => { const d = new Uint16Array(N3 * 4); for (let i = 0; i < N3; i++) f(i, d); const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t; }, one = HF(1), hf = (v: number) => v === 0 ? 0 : HF(v);
   return {
-    fluence: tex((i, d) => { for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(F[i * 3 + c]); d[i * 4 + 3] = HF(S[i]); }),
-    toward: tex((i, d) => { const l = Math.max(1e-4, (F[i * 3] + F[i * 3 + 1] + F[i * 3 + 2]) / 3); for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(D[i * 3 + c] / l); d[i * 4 + 3] = HF(1); }),
-    source: tex((i, d) => { for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(E[i * 3 + c]); d[i * 4 + 3] = HF(1); }),
+    fluence: tex((i, d) => { d[i * 4] = hf(F[i * 3]); d[i * 4 + 1] = hf(F[i * 3 + 1]); d[i * 4 + 2] = hf(F[i * 3 + 2]); d[i * 4 + 3] = S[i] ? one : 0; }),
+    toward: tex((i, d) => { const l = Math.max(1e-4, (F[i * 3] + F[i * 3 + 1] + F[i * 3 + 2]) / 3); d[i * 4] = hf(D[i * 3] / l); d[i * 4 + 1] = hf(D[i * 3 + 1] / l); d[i * 4 + 2] = hf(D[i * 3 + 2] / l); d[i * 4 + 3] = one; }),
+    source: tex((i, d) => { d[i * 4] = hf(E[i * 3]); d[i * 4 + 1] = hf(E[i * 3 + 1]); d[i * 4 + 2] = hf(E[i * 3 + 2]); d[i * 4 + 3] = one; }),
+    later: later ? tex((i, d) => { for (let c = 0; c < 4; c++) d[i * 4 + c] = hf(later[i * 4 + c]); }) : null,
   };
 }
 
