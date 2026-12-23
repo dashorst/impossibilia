@@ -25,6 +25,8 @@ export interface Footing {
   round?: boolean;
   /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
   climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
+  /** Whether one walks off the edge here into the air, where edges elsewhere hold or turn the walker over. */
+  off?: (p: THREE.Vector3) => boolean;
 }
 
 export class Walker {
@@ -33,6 +35,8 @@ export class Walker {
   walkSpeed = 3.1; runSpeed = 6.4; gravity = 13; jumpSpeed = 5.4;
   /** Metres walked since the world was entered. */
   travelled = 0;
+  /** The last place with room for a body, to go back to from a crack. */
+  private roomy = new THREE.Vector3(1e9, 0, 0);
   /** Set when the up vector changed by more than a trace this frame, so camera and avatar can follow. */
   readonly turn = new THREE.Quaternion();
   footing: Footing = { mode: 'fixed', edge: 'hold' };
@@ -57,10 +61,23 @@ export class Walker {
     if (jump && this.grounded) { this.vy = this.jumpSpeed * s; this.grounded = false; this.airTime = 0; this.body = null; }
     const len = this.vel.length() * dt, n = Math.max(1, Math.ceil(len / (.12 * s))), before = b.copy(this.pos).clone();
     for (let i = 0; i < n; i++) this.slide(col, this.vel.clone().multiplyScalar(dt / n), dt / n);
-    if (!this.body && (this.footing.mode === 'fixed' || this.footing.climb)) this.keepOff(col);
+    if (!this.body && (this.footing.mode === 'fixed' || this.footing.climb)) {
+      if (!this.squeezed(col)) this.roomy.copy(this.pos); else if (this.roomy.distanceTo(this.pos) < len + .1 * s) this.pos.copy(this.roomy);
+      this.keepOff(col);
+    }
     this.went.copy(this.pos).sub(before).divideScalar(Math.max(dt, 1e-4) * s); this.speed = this.went.length(); if (this.speed < 40) this.travelled += this.speed * dt;
   }
 
+  /** Whether there is a wall close by on two opposite sides: a crack that a line fits into and a body does not. It asks the place only, not the way one faces, or a turn on the spot would change the answer. */
+  private squeezed(col: Collider) {
+    const s = this.scale, up = this.up, o = this.pos.clone().addScaledVector(up, .66 * s), x = new THREE.Vector3(Math.abs(up.x) < .6 ? 1 : 0, 0, Math.abs(up.x) < .6 ? 0 : 1).projectOnPlane(up).normalize(), y = new THREE.Vector3().crossVectors(up, x), dir = new THREE.Vector3();
+    for (let i = 0; i < 4; i++) {
+      const t = i * Math.PI / 4; dir.copy(x).multiplyScalar(Math.cos(t)).addScaledVector(y, Math.sin(t));
+      const h = col.cast(o, dir, .2 * s); if (!h || Math.abs(h.n.dot(up)) > .55) continue;
+      const n = h.n.clone(), k = col.cast(o, dir.negate(), .3 * s - h.dist); if (k && k.n.dot(n) < -.8) return true;
+    }
+    return false;
+  }
   /** Whoever walks nearly along a wall meets it at so flat an angle that they could creep into it. This holds them a little way off on every side, but not from a wall they can walk up. */
   keepOff(col: Collider) {
     const s = this.scale, R = .22 * s, side = c.crossVectors(this.up, this.fwd).normalize().clone();
@@ -70,7 +87,8 @@ export class Walker {
         const t = i * Math.PI / 4, dir = d.copy(this.fwd).multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t)), h = col.cast(a.copy(this.pos).addScaledVector(this.up, y * s), dir, R);
         if (!h || h.body || Math.abs(h.n.dot(this.up)) > .55 || this.footing.mode === 'cling' && this.footing.climb?.(h.n, h.p)) continue; const n = h.n.addScaledVector(this.up, -h.n.dot(this.up)).normalize(), into = R - h.dist * Math.abs(dir.dot(n)); if (into > deep) { deep = into; off = n; }
       }
-      if (!off) return; off.multiplyScalar(Math.min(deep, .05 * s)); if (this.grounded && !col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .62 * s), d.copy(this.up).negate(), 1.16 * s)) return; if (this.footing.mode === 'cling' && col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .1 * s), this.up, s)) return; this.pos.add(off);
+      if (!off) return; off.multiplyScalar(Math.min(deep, .05 * s)); if (this.grounded && !col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .62 * s), d.copy(this.up).negate(), 1.16 * s)) return; if (this.footing.mode === 'cling' && col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .1 * s), this.up, s)) return;
+      if (col.cast(a.copy(this.pos).addScaledVector(this.up, .66 * s), d.copy(off).normalize(), off.length() + .02 * s)) return; this.pos.add(off);
     }
   }
 
@@ -98,6 +116,7 @@ export class Walker {
     if (this.ground(col, mv)) return;
     // what one stood on has driven away
     if (!col.cast(a.copy(this.pos).addScaledVector(up, .62 * s), b.copy(up).negate(), 1.16 * s)) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
+    if (this.footing.off?.(this.pos)) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     if (this.footing.mode === 'cling' && this.footing.round !== false) { const round = this.wrapEdge(col, mv); if (round) return; if (round === false) { mv.multiplyScalar(-.2); this.pos.add(mv); return; } }
     if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     // whatever a jump gets onto, a step gets off again
@@ -133,7 +152,9 @@ export class Walker {
   private air(col: Collider, mv: THREE.Vector3, h: number) {
     const s = this.scale; this.airTime += h; this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
     const dy = this.vy * h;
-    if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), this.up, 1.2 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy); return; }
+    if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), this.up, 1.2 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy);
+      // a slope that one rises into carries the feet up along it: no wall is felt there, and further on one would be underneath
+      const f = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), b.copy(this.up).negate(), .5 * s); if (f && f.n.dot(this.up) > .5) this.pos.copy(f.p); return; }
     const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), b.copy(this.up).negate(), .5 * s - dy);
     // come down against the side of something that stands on the next floor, one turns towards that floor and falls on
     if (t && this.footing.mode === 'cling' && this.footing.normal) { const n = this.footing.normal(t.p.clone(), t.n.clone()).clone().normalize(); if (!this.footing.sided && n.dot(t.n) < 0) n.negate(); if (n.dot(t.n) < .5) { this.pos.copy(t.p).addScaledVector(t.n, .34 * s); this.setUp(n); this.vy = 0; return; } }
