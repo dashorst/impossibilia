@@ -84,7 +84,7 @@ export class Pipeline {
     this.pu = {
       ...U,
       tColor: { value: null }, tGeo: { value: null }, tDepth: { value: null }, tAo: { value: null }, tVol: { value: null },
-      tSrc: { value: null }, tBloom: { value: null },
+      tSrc: { value: null }, tBloom: { value: null }, tFront: { value: null },
       uTexel: { value: new THREE.Vector2() }, uDir: { value: new THREE.Vector2() },
       uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() },
       uNearFar: { value: new THREE.Vector2() },
@@ -112,7 +112,7 @@ export class Pipeline {
       glslVersion: THREE.GLSL3, uniforms: this.pu, vertexShader: FULLSCREEN_VERT,
       fragmentShader: `${COMMON}
         in vec2 vUv;
-        uniform sampler2D tColor, tGeo, tDepth, tAo, tVol, tSrc, tBloom;
+        uniform sampler2D tColor, tGeo, tDepth, tAo, tVol, tSrc, tBloom, tFront;
         uniform vec2 uTexel, uDir, uNearFar; uniform mat4 uInvProj, uInvView, uProj;
         vec3 viewPos(vec2 uv, float d){ vec4 q = uInvProj * vec4(vec3(uv, d) * 2. - 1., 1.); return q.xyz / q.w; }
         float linZ(float d){ float z = d * 2. - 1.; return 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
@@ -251,10 +251,12 @@ export class Pipeline {
       vec3 curve(vec3 x){ return x * (2.2 * x + .1) / (x * (2.1 * x + .72) + .17); }
       void main(){
         vec3 c = texture(tColor, vUv).rgb; vec4 g = texture(tGeo, vUv); float d = texture(tDepth, vUv).r;
+        // water in front: the line work of whatever lies below it must not be printed on top
+        float df = texture(tFront, vUv).r; bool wet = df < d - 1e-7; if (wet) { d = df; g.a = 0.; }
         float z = linZ(d);
         // contour: normal breaks and depth creases
         vec2 t = uTexel; float e = 0.;
-        if (d < 1.) {
+        if (d < 1. && !wet) {
           float dl = linZ(texture(tDepth, vUv - vec2(t.x, 0.)).r), dr = linZ(texture(tDepth, vUv + vec2(t.x, 0.)).r);
           float du = linZ(texture(tDepth, vUv + vec2(0., t.y)).r), dd = linZ(texture(tDepth, vUv - vec2(0., t.y)).r);
           float cr = max(max(dl + dr - 2. * z, du + dd - 2. * z), 0.) / z;
@@ -284,7 +286,7 @@ export class Pipeline {
         if (uRing.w > 0.) { vec3 wp = (uInvView * vec4(viewPos(vUv, min(d, .99999)), 1.)).xyz; float r = min(distance(wp, uRing.xyz), 400.);
           k = max(k, smoothstep(uRing.w - uRingW, uRing.w - uRingW * .35, r) * (1. - smoothstep(uRing.w - .25, uRing.w, r))); }
         if (k > 0.) {
-          float ln = g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
+          float ln = wet ? smoothstep(.05, .75, l) * .75 + .25 : g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
           vec3 pr = mix(uInkC, uPaper, ln) * (1. + (gr - .5) * .1);
           c = mix(c, pr, k);
         }
@@ -445,7 +447,7 @@ export class Pipeline {
     for (let i = this.bloom.length - 1; i > 0; i--) { const b = this.bloom[i]; p.tSrc.value = b.texture; p.uTexel.value.set(1 / b.width, 1 / b.height); p.uDir.value.set(.85, 0); this.run('up', this.bloom[i - 1]); }
     p.tBloom.value = this.bloom[0].texture;
 
-    p.tColor.value = this.lit.texture; p.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
+    p.tColor.value = this.lit.texture; p.tFront.value = this.lit.depthTexture; p.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
     p.uRingW.value = this.ringWidth; p.uInkBase.value = this.inkBase;
     p.uFade.value.set(this.fadeColor.r, this.fadeColor.g, this.fadeColor.b, this.fade);
     const fc = this.fadeColor.clone().convertLinearToSRGB(); p.uFade.value.set(fc.r, fc.g, fc.b, this.fade);

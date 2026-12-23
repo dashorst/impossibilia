@@ -36,7 +36,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
       float lz(float d){ float z = d * 2. - 1.; return 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
       float hgt(vec2 p){ float t = uTime * uWp.w; return texture(uNoise, vec3(p.x * .16, p.y * .09 - t * .11, t * .02)).r * .6 + texture(uNoise, vec3(p.x * .41 + .3, p.y * .23 - t * .2, t * .05)).r * .3 + texture(uNoise, vec3(p.x * 1.1, p.y * .7 - t * .42, t * .09)).b * .1; }
       // bright net where wave crests focus the sun: the ridges between two drifting cell patterns
-      float net(vec2 p, float t){ float a = texture(uNoise, vec3(p * .19, t * .05)).g, b = texture(uNoise, vec3(p.yx * .23 + .4, t * .06 + .5)).g; return pow(1. - sat(min(a, b) * 1.45), 3.); }
+      float net(vec2 p, float t){ float a = texture(uNoise, vec3(p * .19, t * .05)).g, b = texture(uNoise, vec3(p.yx * .23 + .4, t * .06 + .5)).g; return pow(1. - sat(min(a, b) * 1.3), 2.); }
       // slopes summed over octaves chosen by distance; going one octave out shifts the sum by one term, so scaling the world changes nothing
       vec2 endlessSlope(vec2 p, float dist, out float lace){ float l = log2(dist * .06), j = floor(l), f = l - j, t = uTime * uWp.w; vec2 g = vec2(0.); lace = 0.;
         for (int i = 0; i < 4; i++) { float w = i == 0 ? 1. - f : i == 3 ? f : 1.; vec2 q = p * exp2(-j - float(i)) * .21; float e = .02; vec2 d = vec2(t * .021, t * .013);
@@ -65,7 +65,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
         for (int i = 0; i < 20; i++) { q += rv * st; st *= 1.18; vec4 c = uProj * vec4(q, 1.); vec2 s = c.xy / c.w * .5 + .5; if (c.w < 0. || any(lessThan(s, vec2(0.))) || any(greaterThan(s, vec2(1.)))) break; float sd = lz(texture(tDepth, s).r), dz = -q.z - sd; if (dz > 0. && dz < st * 1.6 && sd < uNearFar.y * .5) { vec2 ed = smoothstep(vec2(0.), vec2(.12), s) * smoothstep(vec2(1.), vec2(.88), s); refl = mix(refl, texture(tColor, s).rgb, ed.x * ed.y); break; } }
         float fr = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.); col = mix(col, refl, fr);
         vec3 H = normalize(V + uSunDir); col += uSunColor * sun * (pow(max(dot(N, H), 0.), 420.) * 5. + pow(max(dot(N, H), 0.), 60.) * .12);
-        float edge = 1. - smoothstep(0., .32, thick); fo = max(fo * smoothstep(.2, .62, lace + fo * .35), smoothstep(.62 - edge * .3, .72, lace * (.6 + edge * .5 + (1. - G.y) * .55))); col = mix(col, (uSkyAmb + uSunColor * .35 * mix(.4, 1., sun)) * .95, sat(fo) * uWp.z);
+        float edge = 1. - smoothstep(0., .32, thick); fo = max(fo * mix(smoothstep(.3, .62, lace + fo * .3), 1., fo * fo * .8), smoothstep(.62 - edge * .3, .72, lace * (.6 + edge * .5 + (1. - G.y) * .55))); col = mix(col, (uSkyAmb + uSunColor * .35 * mix(.4, 1., sun)) * .95, sat(fo) * uWp.z);
         o = vec4(applyFog(col, vW), 1.); }`,
   });
 }

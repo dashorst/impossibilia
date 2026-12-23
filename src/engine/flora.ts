@@ -8,11 +8,11 @@ export const SWAY = /* glsl */ `{ vec3 wq = (M * vec4(p, 1.)).xyz; float g = tex
 export const leafMaterial = (ws: WorldShader, o: InkOptions = {}) => inkMaterial(ws, { side: THREE.DoubleSide, vertex: SWAY, translucency: .75, grain: .35, hatch: .5, ...o });
 
 /** Blades scattered at the given spots. One draw call. */
-export function grass(ws: WorldShader, spots: { p: THREE.Vector3; up?: THREE.Vector3; h?: number; c?: THREE.Color }[], o: { h?: number; w?: number; color?: THREE.ColorRepresentation; tip?: THREE.ColorRepresentation; seed?: number } = {}) {
+export function grass(ws: WorldShader, spots: { p: THREE.Vector3; up?: THREE.Vector3; h?: number; c?: THREE.Color }[], o: { h?: number; w?: number; /** Light both faces of a blade alike, for lawns in full sun. */ even?: boolean; color?: THREE.ColorRepresentation; tip?: THREE.ColorRepresentation; seed?: number } = {}) {
   const g = new THREE.BufferGeometry(), w = o.w ?? .032, P: number[] = [], N: number[] = [], C: number[] = [], M: number[] = [], I: number[] = [], a = new THREE.Color(o.color ?? '#55702f'), b = new THREE.Color(o.tip ?? '#b9b95a');
   const rows = 4; for (let i = 0; i <= rows; i++) { const t = i / rows, ww = w * (1 - t * t), c = a.clone().lerp(b, t * t); for (const s of [-1, 1]) { P.push(s * ww, t, t * t * .22); N.push(s * .35, .85, .4); C.push(c.r, c.g, c.b); M.push(.8, 0, t * t * 2.4, 0); } if (i < rows) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
   for (const [n, d, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['aMat', M, 4]] as const) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(d), s)); g.setIndex(I);
-  const m = new THREE.InstancedMesh(g, leafMaterial(ws, { hatch: .15, grain: .2, solid: true, castShadow: false, translucency: .55 }), spots.length), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), mm = new THREE.Matrix4(), q2 = new THREE.Quaternion(); let s = o.seed ?? 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), h0 = o.h ?? .3;
+  const m = new THREE.InstancedMesh(g, leafMaterial(ws, { hatch: .15, grain: .2, solid: true, castShadow: false, translucency: .55, surface: o.even ? 's.N = normalize(vN);' : undefined }), spots.length), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0), mm = new THREE.Matrix4(), q2 = new THREE.Quaternion(); let s = o.seed ?? 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), h0 = o.h ?? .3;
   spots.forEach((t, i) => { q.setFromUnitVectors(y, t.up ?? y).multiply(q2.setFromAxisAngle(y, r() * 6.283)); const h = (t.h ?? h0) * (.55 + r() * .8); mm.compose(t.p, q, new THREE.Vector3(1, h, h)); m.setMatrixAt(i, mm); m.setColorAt(i, t.c ?? new THREE.Color().setScalar(.8 + r() * .4)); });
   m.frustumCulled = false; return m;
 }

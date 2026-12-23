@@ -12,6 +12,7 @@ export class Echo {
       scene.add(twin); this.pairs.push({ src: s, twin });
     });
   }
+  set visible(v: boolean) { for (const p of this.pairs) p.twin.visible = v; }
   /** Call after the source has moved. */
   update() { for (const { src, twin } of this.pairs) { src.updateWorldMatrix(true, false); this.copies.forEach((c, i) => { this.m.multiplyMatrices(c, src.matrixWorld); if (this.flip) this.m.premultiply(this.flip); twin.setMatrixAt(i, this.m); }); twin.instanceMatrix.needsUpdate = true; } }
 }
