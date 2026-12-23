@@ -41,6 +41,10 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
 | `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
 | `tools/hitch.mjs`, `tools/alloc.mjs`, `tools/cpu.mjs` | Which frames are late, and why? |
+| `tools/fresh.mjs` | Is anything still compiled or sent to the graphics card while someone walks? |
+| `tools/clock.mjs` | What does a view cost, and at which clock did the graphics card run? |
 | `tools/adapt.mjs` | How does the resolution settle on slow, fast and busy machines? |
 | `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |
+| `tools/mac/chrome.mjs`, `tools/mac/safari.swift` | How does the built game run on a Mac? They stand on their own and need only Node and Swift. |
+| `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |

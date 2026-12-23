@@ -220,7 +220,8 @@ export function paperWorld(game: Game): World {
 
   type Drawn = { strip: Strip; s: number; dir: number; side: number; walked: number; low: number };
   let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inside = false, deepest = 0, mapWalk = 0, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, lastSide = 1, quick = 0;
-  const flatInk = figureInk(ws), ownInk = new Map<THREE.Mesh, THREE.Material>(), ahead = V(0, 0, -1);
+  const flatInk = figureInk(ws), spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), flatInk); spare.visible = false; scene.add(spare); // nobody wears it yet, but it has to be ready
+  const ownInk = new Map<THREE.Mesh, THREE.Material>(), ahead = V(0, 0, -1);
   const enter = (k: Game['walker'], strip: Strip, s: number, dir: number, side: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, side, walked: 0, low: f.p.y }; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.4) slide.set(0, 0, 0); coolT = .5; };
   const leave = (k: Game['walker'], p: THREE.Vector3, face: THREE.Vector3) => { slide.copy(k.pos).sub(p); k.pos.copy(p); k.up.copy(Y); k.fwd.copy(face).setY(0).normalize(); k.vel.copy(k.fwd).multiplyScalar(k.speed * .6); k.vy = 0; k.grounded = true; drawn = null; coolT = .7; quick = .5; };
   const clear = (gm: Game) => { drawn = null; press = 0; coolT = 0; riding = false; inside = false; deepest = 0; sinceDoor = -1; slide.set(0, 0, 0); world.collider = collider; void gm; };

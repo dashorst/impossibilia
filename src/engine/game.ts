@@ -62,6 +62,7 @@ export class Game {
     this.orbit.reset(this.walker, w.cam);
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = false; this.steps = [door, door]; this.print = false; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
+    this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
   /** Put the walker somewhere, camera and cloth included. */
   put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
@@ -150,7 +151,8 @@ export class Game {
     const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r;
     const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key, r2 = new FileReader(); r2.onload = () => this.prints.set(key, r2.result as string); c.toBlob((b) => { if (b) r2.readAsDataURL(b); }, 'image/jpeg', .72);   // encoded beside the game, not in the frame
   }
-  draw() { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
+  /** `own` is false for a picture without the world's own way of drawing. */
+  draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
 /** Seconds without a find before the lamp starts to help. */
 const QUIET = 70;

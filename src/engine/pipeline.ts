@@ -412,6 +412,13 @@ export class Pipeline {
     scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.noShadow && (m.material as InkMaterial).shadowTwin) { m.layers.enable(LAYER.shadow); this.casters.push(m); } });
   }
 
+  /** Draws everything there is in a scene once, seen or not, so that no program is built and no picture sent while someone walks. */
+  warm(scene: THREE.Scene, draw: (own: boolean) => void) {
+    const undo: (() => void)[] = []; scene.traverse((o) => { const m = o as THREE.InstancedMesh, { visible, frustumCulled, count, layers: { mask } } = m; undo.push(() => { m.visible = visible; m.frustumCulled = frustumCulled; m.layers.mask = mask; if (m.isInstancedMesh) m.count = count; }); });
+    for (const own of [true, false]) { scene.traverse((o) => { const m = o as THREE.InstancedMesh; m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh && !m.count) m.count = 1; }); for (const m of this.casters) m.layers.enable(LAYER.shadow); draw(own); }   // a world's own way of drawing hides things again
+    undo.forEach((f) => f());
+  }
+
   /** `drawOpaque` lets a world add stencil portals; default draws the scene once. */
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadowCenter: THREE.Vector3, drawOpaque?: (gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) => void) {
     const gl = this.gl, p = this.pu;
@@ -485,12 +492,12 @@ export class Pipeline {
     if (!this.adaptive || intervalMs > 200) return;
     this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--; if (this.hold > 0 && !--this.hold) this.top = 1;
     if (this.frameTimes.length < 45) return;
-    const s = [...this.frameTimes].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[(s.length * .9) | 0], mean = s.reduce((a, b) => a + b) / s.length; this.frameTimes.length = 0;
+    const s = [...this.frameTimes].sort((a, b) => a - b), p90 = s[(s.length * .9) | 0], mean = s.reduce((a, b) => a + b) / s.length; this.frameTimes.length = 0;
     if (this.cool > 0) return;
     // Safari and Firefox round their clocks to whole milliseconds, so an even 60 fps reads as 16, 17 and now and then 18
-    const gpu = this.gpuMs, slow = gpu ? med > 17.6 || gpu > 14.5 : mean > 19, even = p90 < 18.5, k = this.scale;
-    if (gpu) { if (slow) this.rescale(k * Math.max(.8, Math.sqrt(13 / Math.max(gpu, 13.1))), 60); else if (even && gpu < 10) this.rescale(k * 1.06, 90); return; }
-    // Without a GPU timer only trying tells. A step down halves the pixels, so if they are what is late the frames come at least a fifth sooner; if not, the machine is slow for a reason of its own and all of them come back.
+    const slow = mean > 19, even = p90 < 18.5, k = this.scale;
+    // Only late frames count. A GPU timer is no help: Safari has none, and on Metal it was seen to read more than a whole frame takes.
+    // So trying has to tell. A step down halves the pixels, so if they are what is late the frames come at least a fifth sooner; if not, the machine is slow for a reason of its own and all of them come back.
     // Up in small steps; the first one that costs frames is taken back, and the next try waits twice as long. Nothing is decided on a single bad moment.
     if (slow) {
       if (++this.late < 2) return; this.late = 0; const from = this.from, rose = this.rose; this.from = null; this.rose = 0;
