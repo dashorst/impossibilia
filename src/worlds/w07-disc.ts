@@ -94,6 +94,8 @@ void carry(inout vec3 p, inout vec3 n, vec2 a, vec2 b){
 /** Local place of something with its own true size: shrink it to the measure of that place. */
 vec3 place(vec3 q, vec2 at, float y){ float r = length(at); vec2 w = r < 1e-4 ? vec2(0.) : at / r * tanh(r / DISC); float s = 1. - dot(w, w); return vec3(w.x * DISC, y * s, w.y * DISC) + q * s; }
 `;
+/** Rings of light that go out over the plane from wherever the walker is. In the picture they slow down and narrow towards the rim, and never get there. */
+const SWELL = /* glsl */ `uniform float uSwell; float swellAt(vec3 w){ float r = min(length(w.xz) / DISC, .99999), d = 2. * atanh(r) * RHO, back = uSwell * 9. - d; float m = mod(back, 54.); return back < 0. ? 0. : (exp(-m * .5) * smoothstep(0., .5, m) + .25 * exp(-m * .12)) * smoothstep(1., 9., d); }`;
 const CARRY = `{ vec2 ia = instanceMatrix[0].xy, ib = instanceMatrix[0].zw; float mir = instanceMatrix[1].x; carry(p, nrm, ia, ib); vP.z *= mir; vPN.z *= mir; vSeed = instanceMatrix[1].y; M = mat4(1.); }`;
 const LIGHT = /* glsl */ `void worldLight(vec3 wp, vec3 N, inout vec3 sun, inout vec3 amb, inout float sh){ float up = N.y * .5 + .5; amb = mix(vec3(.03, .055, .16), vec3(.1, .27, .46), up * up) + vec3(.03, .1, .13) * (1. - abs(N.y)); sun *= gCaustic; amb *= .8 + .2 * gCaustic.g; }`;
 const SKY = /* glsl */ `
@@ -118,8 +120,8 @@ void measure(vec2 q, out float dc, out float dn, out float ds, out float dv, out
 export const veilbell = (g: Geo) => { g.lathe([[0, .5], [.2, .47], [.42, .32], [.55, .08], [.58, -.1], [.52, -.16], [.4, -.06], [.3, .1], [0, .2]], 20, { flute: .16 }); g.with({ glow: 5, color: '#fff0c8' }, () => g.sphere(.11, 0, .16, 0, 8)); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = []; for (let j = 0; j <= 9; j++) { const u = j / 9; for (const e of [-1, 1]) { P.push(cos(a) * .42 - sin(a) * .09 * e * (1 - u * .8), -.1 - u * 2.1, sin(a) * .42 + cos(a) * .09 * e * (1 - u * .8)); N.push(cos(a), 0, sin(a)); F.push(u); } if (j) { const k = j * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); } } g.mesh(P, N, I, { flex: F }); } };
 export const VEIL = ['#8fd8ff', '#ffc98a', '#d0a8ff'];
 
-export function discWorld(_game: Game): World {
-  const ws: WorldShader = { tallCut: 5.6, common: PLANE, light: LIGHT, sky: SKY }, scene = new THREE.Scene(), R = rng(71);
+export function discWorld(game: Game): World {
+  const swell = { value: game.finished('disc') ? 60 : 0 }, ws: WorldShader = { tallCut: 5.6, common: PLANE + SWELL, light: LIGHT, sky: SKY, uniforms: { uSwell: swell } }, scene = new THREE.Scene(), R = rng(71);
   const NAVY = '#12305f', LAPIS = '#1f56a8', TEAL = '#2a9a9c', IVORY = '#d9cfb4', GOLD = '#e2a63a', CORAL = '#e0715a', ROSE = '#f0a48c', LIGHTC = '#ffc566';
   const tiles = patch(6.5), MAX = tiles.length;
 
@@ -183,9 +185,9 @@ export function discWorld(_game: Game): World {
 
   // ---- materials ---------------------------------------------------------------------------------------------------------------------
   const CAUSTIC = `{ vec2 cq = vP.xz * .055; float c1 = texture(uNoise, vec3(cq, uTime * .035)).g, c2 = texture(uNoise, vec3(cq * 1.37 + .4, uTime * .028 + .5)).g; gCaustic = vec3(.62) + vec3(1.7, 1.9, 1.8) * pow(sat(1. - abs(c1 - c2) * 3.4), 7.) * smoothstep(.2, .8, s.N.y * .6 + .4); }`;
-  const SOLID = `if (vMat.w > 2.5) { vec3 lp = vP * vec3(1., .55, 1.); float v1 = texture(uNoise, lp * .23).r, v2 = texture(uNoise, lp * .9 + .3).g; float vein = smoothstep(.02, .004, abs(v1 - .5)) * smoothstep(.35, .6, v2); s.albedo = mix(s.albedo * (.55 + 1.1 * v2), vec3(.85, .55, .16), vein); s.metal = vein * .7; s.rough = .28; s.emissive += vec3(.85, .5, .12) * vein * .06; } else if (vMat.w > 1.5) { float fr = pow(1. - sat(abs(dot(s.N, normalize(uEye - vW)))), 1.5); float fl = .6 + .4 * sin(vP.y * 2.6 + texture(uNoise, vP * .3 + vec3(0., uTime * .05, 0.)).r * 9.); s.emissive += mix(vec3(.62, .2, .035) * fl * .5, s.albedo * vec3(.25, .6, 1.) * .9, smoothstep(.0, .55, fr)); s.albedo *= vec3(.12, .2, .3); s.rough = .08; s.hatch *= .25; } else if (vMat.w > .5) s.metal = .75; else { float pit = texture(uNoise, vP * 1.6).g; s.albedo *= .7 + .5 * pit; }`;
-  const swell = 'if (aMat.z > 0.) { float f = aMat.z * aMat.z; p.x += f * (sin(uTime * .7 + p.y * .35 + p.z * .3) * .9 + .3 * sin(uTime * 1.3 + p.x)); p.z += f * cos(uTime * .55 + p.y * .3 + p.x * .3) * .7; }';
-  const solid = inkMaterial(ws, { vertex: swell + CARRY, surface: SOLID + CAUSTIC, hatch: .8 }), distant = inkMaterial(ws, { vertex: swell + CARRY, surface: SOLID, hatch: .4, castShadow: false, grain: 0, solid: true });
+  const SOLID = `if (vMat.w > 2.5) { vec3 lp = vP * vec3(1., .55, 1.); float v1 = texture(uNoise, lp * .23).r, v2 = texture(uNoise, lp * .9 + .3).g; float vein = smoothstep(.02, .004, abs(v1 - .5)) * smoothstep(.35, .6, v2); s.albedo = mix(s.albedo * (.55 + 1.1 * v2), vec3(.85, .55, .16), vein); s.metal = vein * .7; s.rough = .28; s.emissive += vec3(.85, .5, .12) * vein * .06; } else if (vMat.w > 1.5) { float fr = pow(1. - sat(abs(dot(s.N, normalize(uEye - vW)))), 1.5); float fl = .6 + .4 * sin(vP.y * 2.6 + texture(uNoise, vP * .3 + vec3(0., uTime * .05, 0.)).r * 9.); s.emissive += mix(vec3(.62, .2, .035) * fl * .5, s.albedo * vec3(.25, .6, 1.) * .9, smoothstep(.0, .55, fr)); s.albedo *= vec3(.12, .2, .3); s.rough = .08; s.hatch *= .25; } else if (vMat.w > .5) s.metal = .75; else { float pit = texture(uNoise, vP * 1.6).g; s.albedo *= .7 + .5 * pit; } s.emissive += (s.albedo + .06) * vec3(1., 2., 1.9) * swellAt(vW);`;
+  const sway = 'if (aMat.z > 0.) { float f = aMat.z * aMat.z; p.x += f * (sin(uTime * .7 + p.y * .35 + p.z * .3) * .9 + .3 * sin(uTime * 1.3 + p.x)); p.z += f * cos(uTime * .55 + p.y * .3 + p.x * .3) * .7; }';
+  const solid = inkMaterial(ws, { vertex: sway + CARRY, surface: SOLID + CAUSTIC, hatch: .8 }), distant = inkMaterial(ws, { vertex: sway + CARRY, surface: SOLID, hatch: .4, castShadow: false, grain: 0, solid: true });
   const paving = inkMaterial(ws, { vertex: CARRY, grain: 0, solid: true, castShadow: false, hatch: .35, common: MEASURE, surface: `
     float dc, dn, ds, dv, an, va; measure(vP.xz, dc, dn, ds, dv, an, va); float px = max(fwidth(dn), max(fwidth(dc), fwidth(dv))) + 1e-4, soft = smoothstep(.12, .9, px); float w0 = max(.05, px * .75);
     #define LINE(d, w) (1. - smoothstep((w), (w) + px * 1.2, abs(d)))
@@ -198,7 +200,7 @@ export function discWorld(_game: Game): World {
     // garden: ripples from the middle, bent into ten petals
     float pet = cos(an * 10.), g = dc - pet * (.35 + dc * .09), id = floor(g / 1.35), fg = fract(g / 1.35); float tn = mod(id, 3.); vec3 gd = tn < .5 ? teal * .55 : tn < 1.5 ? navy * 1.4 : lapis * .6; float scale = abs(fract(an * (3. + id * 2.) / 1.2566) - .5); gd = mix(gd, gd * 1.7 + .012, smoothstep(.2, .32, scale) * step(.5, tn)); float gau = LINE((fg - .5 - .5 * sign(fg - .5)) * 1.35, .03); float inG = EDGE(dn - ${(NAVE + .15).toFixed(2)}); c = mix(c, gd, inG * (1. - inC)); au = mix(au, gau, inG * (1. - inC)); au = max(au, LINE(dn - ${(NAVE + .15).toFixed(2)}, .05) * (1. - inC));
     vec3 mean = mix(vec3(.045, .13, .24), vec3(.13, .125, .15), 1. - smoothstep(2., 4., dn)); c = mix(c, mean, soft); au *= 1. - soft * mix(.6, 1., inG); float spine = LINE(dn, max(.05, px * .8)); au = max(au, spine);
-    float gr = texture(uNoise, vP * .7).r, vein = smoothstep(.46, .5, texture(uNoise, vP * .31).r) * smoothstep(.54, .5, texture(uNoise, vP * .31).r); c *= .7 + gr * .6; c = mix(c, c * 1.5 + .02, vein * .5); s.albedo = mix(c, gold, au); s.metal = au * .8; s.rough = mix(mix(.24 + gr * .2, .22, au), .62, soft); s.rough = mix(s.rough, .85, up2); s.metal *= (1. - soft) * (1. - up2); s.emissive = gold * au * (.1 + .14 * soft) + gold * spine * .3; s.hatch *= 1. - au;` + CAUSTIC + `{ float a5 = va * 1.2732 + dv * .12, pn = abs(fract(a5) - .5); vec3 tint = mix(vec3(1.25, .5, .38), mix(vec3(1.3, .85, .3), vec3(.35, .9, 1.25), smoothstep(5., 7.5, dv)), smoothstep(2., 4.6, dv)); gCaustic *= mix(vec3(1.), tint * 1.25, .75 * smoothstep(.5, .36, pn) * smoothstep(9.5, 7., dv) * (1. - soft)); }` });
+    float gr = texture(uNoise, vP * .7).r, vein = smoothstep(.46, .5, texture(uNoise, vP * .31).r) * smoothstep(.54, .5, texture(uNoise, vP * .31).r); c *= .7 + gr * .6; c = mix(c, c * 1.5 + .02, vein * .5); s.albedo = mix(c, gold, au); s.metal = au * .8; s.rough = mix(mix(.24 + gr * .2, .22, au), .62, soft); s.rough = mix(s.rough, .85, up2); s.metal *= (1. - soft) * (1. - up2); s.emissive = gold * au * (.1 + .14 * soft) + gold * spine * .3; s.hatch *= 1. - au; { float sw = swellAt(vW); s.emissive += (vec3(.5, .95, .8) * au * 2.6 + vec3(.1, .5, .52) * (.5 + .5 * vein)) * sw; }` + CAUSTIC + `{ float a5 = va * 1.2732 + dv * .12, pn = abs(fract(a5) - .5); vec3 tint = mix(vec3(1.25, .5, .38), mix(vec3(1.3, .85, .3), vec3(.35, .9, 1.25), smoothstep(5., 7.5, dv)), smoothstep(2., 4.6, dv)); gCaustic *= mix(vec3(1.), tint * 1.25, .75 * smoothstep(.5, .36, pn) * smoothstep(9.5, 7., dv) * (1. - soft)); }` });
 
   // ---- one instanced mesh per part; the matrix slot carries the isometry of its tile ------------------------------------------------------
   const parts: { m: THREE.InstancedMesh; from: number; to: number; pick?: (k: number) => boolean; n: number }[] = [];
@@ -303,6 +305,7 @@ export function discWorld(_game: Game): World {
     placed(gm: Game) { gm.walker.pos.set(0, 0, 0); reset(); gm.walker.fwd.set(0, 0, 1); },
 
     update(gm: Game, dt) {
+      if (gm.finished('disc')) swell.value += dt;
       const o = gm.orbit, kk = kind(word); for (const q of parts) q.n = 0;
       // every tile, near to far: which parts it needs, and its isometry packed into the instance slot
       const e = M.elements; e.fill(0); e[15] = 1; const eye = o.cam.position, look = new V3(); o.cam.getWorldDirection(look); const wide = o.dist > 26, trim = 1 + .22 * o.overview;

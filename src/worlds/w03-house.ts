@@ -93,13 +93,16 @@ export const moth = (g: Geo) => {
   for (const s of [-1, 1]) for (let l = 0; l < 3; l++) { const P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], C: number[] = [], n = 4; for (let i = 0; i <= n; i++) { const x = i / n; for (const z of [-.2, .2]) { P.push(s * x * (.27 - l * .02), .012 - l * .008 + Math.sin(x * Math.PI) * .02 * (1 - l * .4), z * (1 - l * .06)); N.push(0, 1, 0); F.push(x * (1 + l * .06)); const c = new THREE.Color(l === 2 ? '#7a2c22' : '#f0e2c2'); C.push(c.r, c.g, c.b); } if (i < n) { const q = i * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } g.mesh(P, N, I, { flex: F, colors: C }); }
 };
 export const MOTH: InkOptions = { side: THREE.DoubleSide, solid: true, grain: .1, translucency: .4, vertex: '{ float f = sin(uTime * (5. + vSeed * 3.) + vSeed * 40.); float a = aMat.z * (f * .75 + .25); float r = abs(p.x); p.x = sign(p.x) * r * cos(a); p.y += r * sin(a); nrm = normalize(vec3(-sign(p.x) * sin(a), cos(a), 0.)); }' };
+const HEART = V(16.5, 16.5, 16.5), ONE = V(), hash = (i: number) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }, TILT = FRAME.slice(0, 3).map((m) => new THREE.Matrix4().extractRotation(m).multiply(new THREE.Matrix4().makeRotationX(.35)));
+const SWARM = 3 * 36; /** Books that leave the shelves for good when the plate is finished: a ring for every floor round the lamp. */
 /** An open volume with two flapping leaves. They circle in the air of one floor and take that floor's word for what is up. */
 class Bookmoths {
-  readonly mesh: THREE.InstancedMesh; private s: { k: number; c: V3; r: number; h: number; sp: number; ph: number }[] = []; private near: number[] = [];
+  /** 0 while the plate is unfinished; on its way to 1 the swarm comes off the shelves. */
+  gather = 0; readonly mesh: THREE.InstancedMesh; private s: { k: number; c: V3; r: number; h: number; sp: number; ph: number }[] = []; private near: number[] = [];
   constructor(mat: (o: InkOptions) => THREE.Material, spots: { k: number; x: number; z: number; n: number }[], R0: ReturnType<typeof rng>) {
     const g = new Geo(8); moth(g);
     let n = 0; spots.forEach((q) => { for (let i = 0; i < q.n; i++) { this.s.push({ k: q.k, c: V(q.x, 0, q.z), r: 1.5 + R0() * 4.5, h: 2.6 + R0() * 3.4, sp: .28 + R0() * .3, ph: R0() * 9 }); this.near.push(0); n++; } });
-    this.mesh = new THREE.InstancedMesh(g.build(), mat(MOTH), n); this.mesh.frustumCulled = false;
+    this.mesh = new THREE.InstancedMesh(g.build(), mat(MOTH), n + SWARM); this.mesh.frustumCulled = false; this.mesh.count = n;
   }
   update(g: Game, dt: number) {
     const m = new THREE.Matrix4(), a = V(), b = V(), c = V(), w = g.walker;
@@ -107,7 +110,14 @@ class Bookmoths {
       const at = (t: number, o: V3) => o.set(q.c.x + Math.cos(t * q.sp + q.ph) * q.r + Math.sin(t * q.sp * 2.3 + q.ph) * .8, q.h + Math.sin(t * .8 + q.ph * 3) * .5, q.c.z + Math.sin(t * q.sp + q.ph) * q.r).applyMatrix4(FRAME[q.k]); at(g.time, a); at(g.time + .06, b);
       const want = a.distanceTo(w.pos) < 9 && i % 3 === 0 ? 1 : 0; this.near[i] += (want - this.near[i]) * Math.min(1, dt * .7); if (this.near[i] > .01) { const ring = (t: number, o: V3) => { c.set(Math.cos(t * 1.1 + q.ph) * 1.7, 2.3 + Math.sin(t + q.ph) * .3, Math.sin(t * 1.1 + q.ph) * 1.7).applyMatrix4(FRAME[q.k]); o.lerp(c.add(w.pos), this.near[i]); }; ring(g.time, a); ring(g.time + .06, b); }
       b.sub(a).normalize(); const s = V().crossVectors(UPS[q.k], b).normalize(), u = V().crossVectors(b, s); m.makeBasis(s, u, b).setPosition(a); this.mesh.setMatrixAt(i, m);
-    }); this.mesh.instanceMatrix.needsUpdate = true;
+    });
+    this.mesh.count = this.s.length + (this.gather > 0 ? SWARM : 0);
+    if (this.gather > 0) for (let i = 0; i < SWARM; i++) {
+      const k = i % 3, j = (i - k) / 3, late = j / (SWARM / 3) * .5, u = THREE.MathUtils.smoothstep(this.gather, late, late + .5), shelf = pipe(.35 + hash(i) * .4, 7 + hash(i + 90) * 19); shelf.p.addScaledVector(shelf.n, .3).applyMatrix4(FRAME[k]);
+      const ring = (t: number, o: V3) => { const q = j / (SWARM / 3) * Math.PI * 2 + t * [.3, -.24, .27][k], r = 4.2 + k * 1.05 + Math.sin(q * 3 + k) * .25; return o.set(Math.cos(q) * r, Math.sin(q * 2 + t * .5) * .35, Math.sin(q) * r).applyMatrix4(TILT[k]).add(HEART).lerp(shelf.p, 1 - u); };
+      ring(g.time, a); ring(g.time + .06, b).sub(a).normalize(); const up = c.copy(a).sub(HEART).normalize(), s = V().crossVectors(up, b).normalize(); m.makeBasis(s, V().crossVectors(b, s), b).scale(ONE.setScalar(Math.min(1, u * 8) * 1.7)).setPosition(a); this.mesh.setMatrixAt(this.s.length + i, m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -261,7 +271,7 @@ export function houseWorld(game: Game): World {
   { const all = [...books, ...lying], m = new THREE.InstancedMesh(bk.build(), bookMat, all.length); all.forEach((b, i) => { m.setMatrixAt(i, b.m); m.setColorAt(i, b.c); }); m.frustumCulled = false; room.add(m); }
 
   // ---- the great lamp in the middle of the air. Each floor sees it hang straight overhead ----------------------------------
-  const HEART = V(16.5, 16.5, 16.5), big = new Geo(21); big.paint({ color: '#ffb865', vary: 0, collide: false }); big.sphere(1.45, 0, 0, 0, 40); const orb = add(big, glowMaterial(ws, '#ffb865', 1.7)); orb.position.copy(HEART);
+  const big = new Geo(21); big.paint({ color: '#ffb865', vary: 0, collide: false }); big.sphere(1.45, 0, 0, 0, 40); const orb = add(big, glowMaterial(ws, '#ffb865', 1.7)); orb.position.copy(HEART);
   const cage = new Geo(22); cage.paint({ color: BRASS, rough: .3, vary: 0, collide: false }); for (let k = 0; k < 3; k++) cage.mat4(FRAME[k], () => { for (const r of [2.35, 2.05 + k * .1]) cage.lathe([[r - .05, -.05], [r + .05, -.05], [r + .05, .05], [r - .05, .05], [r - .05, -.05]], 64); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; cage.at(Math.cos(a) * 1.9, -1.62, Math.sin(a) * 1.9, () => cage.box(.09, .05, i % 3 ? .26 : .5, 0, 0, 0, .01), -a + Math.PI / 2); } cage.lathe([[1.62, -1.6], [2.12, -1.6], [2.12, -1.68], [1.62, -1.68], [1.62, -1.6]], 48); cage.tube([V(0, 2.3, 0), V(0, 90, 0)], .05, 6); cage.at(0, 2.35, 0, () => cage.lathe([[.3, -.1], [.3, .1], [.08, .3], [.06, .6]], 16)); }); const cageM = add(cage, metal); cageM.position.copy(HEART);
   const hand = (l: number, w: number) => { const q = new Geo(23); q.paint({ color: '#2a1a14', rough: .4, vary: 0, collide: false }); q.box(w, .04, l, 0, -1.76, -l / 2 + .15, .01); return add(q, still); }, hands = [0, 1, 2].map(() => [hand(1.2, .13), hand(1.75, .08)]);
   const bob = new Geo(24); bob.paint({ color: BRASS, rough: .25, vary: 0, collide: false }); bob.tube([V(0, -1.8, 0), V(0, -5.6, 0)], .028, 6); bob.at(0, -5.8, 0, () => bob.lathe([[0, -.34], [.2, -.3], [.4, 0], [.2, .24], [.05, .34]], 28)); const bobs = [0, 1, 2].map(() => add(bob, still)); { const c = new THREE.Color('#ffb066').multiplyScalar(26); lamps.push({ p: HEART, r: 26, c: c.clone() }); full.push({ lamp: lamps[lamps.length - 1], c, far: false }); }
@@ -293,7 +303,7 @@ export function houseWorld(game: Game): World {
   { const q = new Geo(43), r = PANE.r; q.paint({ color: BRASS, rough: .3, vary: 0, collide: false }); for (const h of [0, -T]) q.at(PANE.x, h, PANE.z, () => { q.lathe([[r - .06, .0], [r - .06, .05], [r + .14, .055], [r + .22, 0]], 56); q.lathe([[r * .46, 0], [r * .46, .035], [r * .5, .035], [r * .5, 0]], 40); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; q.at(Math.cos(a) * r * .74, 0, Math.sin(a) * r * .74, () => q.box(r * .5, .035, .05, 0, 0, 0, .008), -a); } }, 0, 1, h ? Math.PI : 0); scene.add(new THREE.Mesh(q.build(), base)); }
 
   const collider = new Collider(col.collision()), cartBody = collider.add(ctCol.collision()), wicks = [[READING, 14.5, 20.5, .9, '#5a2f2a', 5], [MAPS, 15.6, 13.4, .8, '#2b4a63', 17], [GARDEN, 14.6, 12.5, .7, '#4a5f35', 29], [YARD, 15, 10, .85, '#5a2f5a', 41], [WINTER, 12, 26.4, .75, '#8a5a6a', 53]].map(([k, x, z, s, c, e]) => { const w = new Wickstilt(ws, on(k as number, x as number, 0, z as number), s as number, c as string, e as number); w.up.copy(UPS[k as number]); ((k as number) < 3 ? room : outer.faces.find((f) => f.k === k)!.group).add(w.root); lamps.push(w.lamp); return { w, home: w.pos.clone() }; }), ground = castGround(game);
-  const moths = new Bookmoths(mat, [{ k: READING, x: 19, z: 17, n: 12 }, { k: MAPS, x: 15, z: 18, n: 9 }, { k: GARDEN, x: 17, z: 17, n: 11 }, { k: YARD, x: 17, z: 15, n: 9 }], RN); scene.add(moths.mesh);
+  const moths = new Bookmoths(mat, [{ k: READING, x: 19, z: 17, n: 12 }, { k: MAPS, x: 15, z: 18, n: 9 }, { k: GARDEN, x: 17, z: 17, n: 11 }, { k: YARD, x: 17, z: 15, n: 9 }], RN); scene.add(moths.mesh); if (game.finished('house')) moths.gather = 1;
 
   const at = (k: number, x: number, z: number) => ({ p: on(k, x, 0, z), up: UPS[k] }), curve = (k: number, t: number, z: number) => { const q = pipe(t, z); return { p: q.p.applyMatrix4(FRAME[k]), up: q.n.transformDirection(FRAME[k]) }; }, corner = V(1, 1, 1).normalize();
   const tesserae = [{ p: on(READING, 26.2, .2, 24.6), up: UPS[READING] }, curve(READING, .5, LANE), at(MAPS, 22.4, 13), { p: on(MAPS, 26, .2, 25), up: UPS[MAPS] }, at(GARDEN, 14.4, 23), { p: V(R, R, R).addScaledVector(corner, -R), up: corner },
@@ -407,8 +417,9 @@ export function houseWorld(game: Game): World {
       if (fall.state === 0 && f === MAPS && k.pos.distanceTo(DROP) < 2) { fall.state = 1; fall.t = 0; fall.v.set(.5, 1.1, 0); }
       if (fall.state === 1) { fall.t += dt; fall.v.y -= 9 * dt; fall.p.addScaledVector(fall.v, dt); const h = lift(fall.p), n = V(); upAt(fall.p, n); if (h < .02) { fall.p.addScaledVector(n, .02 - h); const vn = fall.v.dot(n); if (vn < 0) fall.v.addScaledVector(n, -vn * 1.15); fall.v.multiplyScalar(Math.exp(-dt * (n.y > .98 ? 3.2 : .35))); fall.q.slerp(new THREE.Quaternion().setFromUnitVectors(UPS[0], n), Math.min(1, dt * 9)); if (n.y > .98 && fall.v.length() < .25) { fall.state = 2; fall.t = 0; gm.wonder('book', fall.p); } } else fall.q.premultiply(new THREE.Quaternion().setFromAxisAngle(V(.3, .2, 1).normalize(), dt * 2.2)); }
       if (fall.state === 2) { fall.t += dt; if (fall.t > 14 && k.pos.distanceTo(DROP) > 9 && k.pos.distanceTo(fall.p) > 6) { fall.state = 0; fall.p.copy(DROP); fall.q.copy(seat); } } tome.position.copy(fall.p); tome.quaternion.copy(fall.q);
-      // three clocks on one lamp, three pendulums that disagree about down
-      const RATE = [1, 7.3, -2.1], OFF = [2.1, 7.4, 4.6]; for (let i = 0; i < 3; i++) { const q0 = new THREE.Quaternion().setFromRotationMatrix(FRAME[i]), h = OFF[i] + t * RATE[i] * .004; hands[i][0].position.copy(HEART); hands[i][1].position.copy(HEART); hands[i][0].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h / 12 * 6.283)); hands[i][1].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h * 6.283)); bobs[i].position.copy(HEART); bobs[i].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.sin(t * 1.25 + i * 2.1) * .2)); }
+      // three clocks on one lamp, three pendulums that disagree about down. Finished, the house agrees on the hour, and its books have come out to hear it
+      const done = gm.finished('house'); if (done) moths.gather = Math.min(1, moths.gather + dt / 14); const calm = THREE.MathUtils.smoothstep(moths.gather, .2, .8);
+      const RATE = [1, 7.3, -2.1], OFF = [2.1, 7.4, 4.6]; for (let i = 0; i < 3; i++) { const q0 = new THREE.Quaternion().setFromRotationMatrix(FRAME[i]), h = THREE.MathUtils.lerp(OFF[i] + t * RATE[i] * .004, Math.round((OFF[i] + t * RATE[i] * .004) / 12) * 12 + (6 + t * .004) % 12, calm); hands[i][0].position.copy(HEART); hands[i][1].position.copy(HEART); hands[i][0].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h / 12 * 6.283)); hands[i][1].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], h * 6.283)); bobs[i].position.copy(HEART); bobs[i].quaternion.copy(q0).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.sin(t * 1.25 + i * 2.1 * (1 - calm)) * .2)); }
       const oq = new THREE.Quaternion().setFromRotationMatrix(FRAME[MAPS]), op = on(MAPS, ORR.x, 2.5, ORR.z); planets.forEach((p, i) => { p.position.copy(op); p.quaternion.copy(oq).multiply(new THREE.Quaternion().setFromAxisAngle(UPS[0], t * .5 / (1 + i * .8) + i * 1.9)); });
       wicks.forEach(({ w, home }) => { if (!w.root.parent!.visible) return; w.update(gm, ground, home, 3.2, dt); const d = w.pos.distanceTo(k.pos); w.root.visible = d < 8 || (gm.orbit.dist < 30 && d < 34 && fr.intersectsSphere(new THREE.Sphere(w.pos, 2.2))); }); outer.update(gm, dt); moths.update(gm, dt);
       (world as any).debug = { floor: f, seen: [...seen], stood, ride, fall, potSeen, cupSeen, books: books.length + lying.length };
