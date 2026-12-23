@@ -119,16 +119,13 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float cutLine = 0.;   // what stands between eye and walker is cut open like a drawing: a clean edge with a line along it
         ${o.solid ? '' : `
-        if (uCut.y > .5) {
-          vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
-          float t = dot(vW - uEye, f);
-          if (t < fl - 1.4 * uUnit && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
-            float r = length(vW - uEye - f * t);
-            ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
-            float R = uCut.x * mix(.35, 1., sat(t / fl));
-            float e = min(r - R * .8, dist - uCut.z * .82), px = fwidth(e) + 1e-5; if (e < 0.) discard;
-            cutLine = smoothstep(px * 2.6, px * 1.4, e);
-          }
+        {
+          vec3 f = uFocus - uEye; float fl = max(length(f), 1e-4); f /= fl;
+          float t = dot(vW - uEye, f), r = length(vW - uEye - f * t);
+          ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
+          float R = uCut.x * mix(.35, 1., sat(t / fl));
+          float e = min(r - R * .8, dist - uCut.z * .82), px = min(fwidth(e), dist * .012) + 1e-5;   // outside the branch below: a derivative taken inside one draws a dotted line along its border
+          if (uCut.y > .5 && t < fl - 1.4 * uUnit && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) { if (e < 0.) discard; cutLine = smoothstep(px * 2.6, px * 1.4, e); }
         }`}
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
