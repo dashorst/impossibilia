@@ -1,0 +1,35 @@
+import type * as THREE from 'three';
+import type { Collider } from './collider';
+import type { WorldShader } from './material';
+import type { CamSpec } from './orbit';
+import type { Look } from './pipeline';
+import type { Footing } from './walker';
+import type { Game } from './game';
+
+export interface Wonder { id: string; line: string }
+export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3 }
+export interface Lamp { p: THREE.Vector3; r: number; c: THREE.Color; flicker?: number }
+
+/** What a world is. Everything beyond the required fields is an opt-in hook the game calls when present. */
+export interface World {
+  key: string; name: string;
+  look: Look; shader: WorldShader; scene: THREE.Scene; collider: Collider; footing: Footing; cam: CamSpec;
+  spawn: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3 };
+  wonders: Wonder[];
+  /** Outline of this world's interlocking tile, unit sized, counter-clockwise. */
+  tile: [number, number][]; tileColor: THREE.ColorRepresentation;
+  tesserae: Tessera[];
+  lamps?: Lamp[];
+  /** Per-frame life of the world. Runs after the walker moved and before drawing. */
+  update?(g: Game, dt: number): void;
+  /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */
+  wrap?(g: Game): THREE.Matrix4 | null;
+  /** Replaces the default walking step completely. */
+  move?(g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number): void;
+  /** Last word on the camera, after the orbit. */
+  camera?(g: Game, dt: number): void;
+  /** Replaces the single opaque draw (portals). */
+  draw?(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game): void;
+  dispose?(): void;
+}
+export type WorldFactory = (g: Game) => World;

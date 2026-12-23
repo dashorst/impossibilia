@@ -1,0 +1,170 @@
+/** GLSL shared by every surface, sky and post pass. */
+
+export const COMMON = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+precision highp sampler2DShadow;
+#define PI 3.14159265359
+#define sat(x) clamp(x, 0.0, 1.0)
+uniform float uTime;
+uniform vec3 uEye;
+uniform vec3 uFocus;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmb;
+uniform vec3 uMidAmb;
+uniform vec3 uLowAmb;
+uniform vec3 uFogColor;
+uniform vec4 uFog;       // density, height falloff, base height, sun scatter
+uniform sampler3D uNoise;
+uniform vec4 uW;         // free per-world parameters
+uniform vec4 uW2;
+
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec4 noise3(vec3 p){ return texture(uNoise, p); }
+float fbm3(vec3 p){ return texture(uNoise, p).r * .6 + texture(uNoise, p * 2.7 + .31).r * .28 + texture(uNoise, p * 6.1 + .17).r * .12; }
+vec2 octEnc(vec3 n){ n /= abs(n.x) + abs(n.y) + abs(n.z); vec2 e = n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return e * .5 + .5; }
+vec3 octDec(vec2 e){ e = e * 2. - 1.; vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.); n.xy += vec2(n.x >= 0. ? -t : t, n.y >= 0. ? -t : t); return normalize(n); }
+float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+`;
+
+/** Default sky: gradient, sun, engraved cloud bands. Worlds replace skyColor() when they need something else. */
+export const SKY_DEFAULT = /* glsl */ `
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uNadir;
+uniform vec4 uCloud;     // cover, sharpness, scale, brightness
+uniform vec3 uCloudTint;
+vec3 skyBase(vec3 d){
+  float h = d.y;
+  vec3 c = mix(uHorizon, uZenith, 1. - exp(-max(h, 0.) * 3.2));
+  c = mix(c, uNadir, 1. - exp(-max(-h, 0.) * 5.));
+  float s = max(dot(d, uSunDir), 0.);
+  c += uSunColor * (pow(s, 6.) * .05 + pow(s, 48.) * .14);
+  return c;
+}
+vec3 skyColor(vec3 d){
+  vec3 c = skyBase(d);
+  float s = max(dot(d, uSunDir), 0.);
+  float up = d.y;
+  if (uCloud.x > 0. && up > -.02) {
+    vec2 q = d.xz / (up + .22) * uCloud.z;
+    vec3 p = vec3(q * .055, uTime * .0012);
+    float w = texture(uNoise, p * .7).r;
+    float n = texture(uNoise, p + vec3(w * .12, 0., 0.)).r * .62 + texture(uNoise, p * vec3(2.6, 2.1, 1.) + .4).r * .28 + texture(uNoise, p * vec3(7., 5., 1.)).r * .1;
+    float cov = smoothstep(1. - uCloud.x, 1. - uCloud.x + uCloud.y, n);
+    float n2 = texture(uNoise, p + vec3(uSunDir.xz * .02, 0.) + vec3(w * .12, 0., 0.)).r;
+    float lit = sat(.55 + (n - n2) * 5.);
+    vec3 cc = mix(uCloudTint * .55, uCloudTint * 1.15 + uSunColor * .05, lit) * uCloud.w;
+    cc += uSunColor * pow(s, 10.) * .25 * (1. - cov * .6);
+    c = mix(c, cc, cov * smoothstep(-.02, .16, up) * .92);
+  }
+  c += uSunColor * smoothstep(.99962, .99985, s) * 7.;
+  return c;
+}
+`;
+
+export const SHADOW = /* glsl */ `
+uniform highp sampler2DShadow uShadow0;
+uniform highp sampler2DShadow uShadow1;
+uniform mat4 uShadowM0;
+uniform mat4 uShadowM1;
+uniform vec4 uShadowP;   // texel world size 0/1, softness, strength
+const vec2 VOGEL[10] = vec2[10](
+  vec2(.2236, 0.), vec2(-.2856, .2616), vec2(.0437, -.4981), vec2(.3600, .4696), vec2(-.6608, -.1168),
+  vec2(.6244, -.3989), vec2(-.2115, .7774), vec2(-.3808, -.7776), vec2(.8526, .3462), vec2(-.8957, .3772));
+float shadowTap(highp sampler2DShadow m, vec3 c, float r, float a){
+  float s = 0.; float ca = cos(a), sa = sin(a); mat2 R = mat2(ca, sa, -sa, ca);
+  for (int i = 0; i < 10; i++) s += texture(m, vec3(c.xy + R * VOGEL[i] * r, c.z));
+  return s * .1;
+}
+float sunShadow(vec3 wp, vec3 n, float dither){
+  float ndl = sat(dot(n, uSunDir));
+  float off = 1.4 + 2.6 * (1. - ndl);
+  vec4 a = uShadowM0 * vec4(wp + n * uShadowP.x * off, 1.);
+  vec3 c0 = a.xyz * .5 + .5;
+  vec2 e = abs(c0.xy - .5) * 2.;
+  float edge = max(e.x, e.y);
+  float ang = dither * 6.2831;
+  if (edge < .97 && c0.z < 1.) {
+    float s = shadowTap(uShadow0, c0, uShadowP.z / 2048., ang);
+    if (edge < .86) return s;
+    vec3 c1 = (uShadowM1 * vec4(wp + n * uShadowP.y * off, 1.)).xyz * .5 + .5;
+    return mix(s, shadowTap(uShadow1, c1, 1.3 / 2048., ang), smoothstep(.86, .97, edge));
+  }
+  vec3 c1 = (uShadowM1 * vec4(wp + n * uShadowP.y * off, 1.)).xyz * .5 + .5;
+  if (any(greaterThan(abs(c1.xy - .5), vec2(.495))) || c1.z > 1.) return 1.;
+  return shadowTap(uShadow1, c1, 1.3 / 2048., ang);
+}
+`;
+
+/** Engraved line work. p and n live in the space of the object, so lines stay glued to moving or bent surfaces. */
+export const HATCH = /* glsl */ `
+uniform float uHatchPx;
+float hatchLines(float c, float width, float wob){
+  float fw = length(vec2(dFdx(c), dFdy(c))) + 1e-6;
+  float o = log2(fw * uHatchPx);
+  float fo = floor(o), t = o - fo;
+  float s = exp2(-fo);
+  float x = c * s + wob;
+  // two octaves cross-fade: every second line thins out as the surface recedes
+  float d = abs(fract(x) - .5) * 2.;           // 0 on the line centre
+  float even = step(.5, fract(x * .5));
+  float w = width * mix(1., even * 2., smoothstep(.35, 1., t));
+  float aa = fw * s * 2.;
+  return smoothstep(w - aa, w + aa, d);        // 1 paper, 0 ink
+}
+float engrave(vec3 p, vec3 n, float tone){
+  vec3 a = pow(abs(n), vec3(6.)); a /= a.x + a.y + a.z + 1e-5;
+  float wob = (texture(uNoise, p * .11).r - .5) * .9;
+  float t1 = sat((.86 - tone) * 1.05);
+  float t2 = sat((.46 - tone) * 1.5);
+  float t3 = sat((.2 - tone) * 2.2);
+  float side = a.x + a.z;
+  float r = 1.;
+  // walls carry level lines, floors carry diagonal lines
+  float wall = hatchLines(p.y, t1 * .74, wob);
+  float floorL = hatchLines((p.x + p.z) * .7071, t1 * .66, wob);
+  r *= mix(floorL, wall, step(a.y, side));
+  if (t2 > 0.) {
+    float d = mix((p.x - p.z) * .7071, (a.x > a.z ? p.z : p.x) * .8 + p.y * .6, step(a.y, side));
+    r *= hatchLines(d, t2 * .72, wob);
+  }
+  if (t3 > 0.) {
+    float d = mix(p.x, (a.x > a.z ? p.z : p.x) * .8 - p.y * .6, step(a.y, side));
+    r *= hatchLines(d, t3 * .7, wob);
+  }
+  return r;
+}
+`;
+
+export const LIGHTING = /* glsl */ `
+#define MAX_LAMPS 10
+uniform vec4 uLampPos[MAX_LAMPS];   // xyz, radius
+uniform vec3 uLampCol[MAX_LAMPS];
+uniform int uLampN;
+vec3 ambient(vec3 n){
+  float u = n.y;
+  return u > 0. ? mix(uMidAmb, uSkyAmb, u) : mix(uMidAmb, uLowAmb, -u);
+}
+vec3 applyFog(vec3 c, vec3 wp){
+  vec3 v = wp - uEye; float d = length(v); vec3 dir = v / max(d, 1e-4);
+  float k = uFog.y;
+  float dy = v.y * k;
+  float integ = abs(dy) > 1e-3 ? (1. - exp(-dy)) / dy : 1.;
+  float od = uFog.x * d * exp(-clamp((uEye.y - uFog.z) * k, -4., 40.)) * integ;
+  float f = 1. - exp(-max(od, 0.));
+  float s = max(dot(dir, uSunDir), 0.);
+  vec3 fc = mix(uFogColor, skyBase(dir), .55) + uSunColor * pow(s, 9.) * uFog.w;
+  return mix(c, fc, sat(f));
+}
+float ggx(float nh, float r){ float a = r * r; a *= a; float d = nh * nh * (a - 1.) + 1.; return a / (PI * d * d); }
+`;
+
+export const FULLSCREEN_VERT = /* glsl */ `
+out vec2 vUv;
+void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }
+`;

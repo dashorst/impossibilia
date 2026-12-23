@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import type { Body, Collider } from './collider';
+
+const V = () => new THREE.Vector3();
+const a = V(), b = V(), c = V(), d = V(), e = V(); const q = new THREE.Quaternion();
+
+/** How the ground treats the walker. */
+export interface Footing {
+  /** 'fixed': up never changes by walking. 'cling': up follows the surface, around edges and up walls. */
+  mode: 'fixed' | 'cling';
+  /** What an edge does in fixed mode: 'hold' stops the walker, 'fall' lets them go. */
+  edge: 'hold' | 'fall';
+  /** Smooth surface normal, when the world knows it better than its triangles do. */
+  normal?: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Vector3;
+  /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
+  climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
+}
+
+export class Walker {
+  readonly pos = V(); readonly up = new THREE.Vector3(0, 1, 0); readonly fwd = new THREE.Vector3(0, 0, 1);
+  readonly vel = V(); vy = 0; grounded = true; airTime = 0; scale = 1; speed = 0; body: Body | null = null;
+  walkSpeed = 3.1; runSpeed = 6.4; gravity = 13; jumpSpeed = 5.4;
+  /** Metres walked since the world was entered. */
+  travelled = 0;
+  /** Set when the up vector changed by more than a trace this frame, so camera and avatar can follow. */
+  readonly turn = new THREE.Quaternion();
+  footing: Footing = { mode: 'fixed', edge: 'hold' };
+
+  place(p: THREE.Vector3, fwd: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
+    this.pos.copy(p); this.up.copy(up).normalize(); this.fwd.copy(fwd).addScaledVector(this.up, -fwd.dot(this.up)).normalize();
+    this.vel.set(0, 0, 0); this.vy = 0; this.grounded = true; this.airTime = 0; this.body = null; this.travelled = 0;
+  }
+  private setUp(n: THREE.Vector3) {
+    if (n.dot(this.up) > .999999) return;
+    q.setFromUnitVectors(this.up, n); this.turn.premultiply(q); this.vel.applyQuaternion(q); this.fwd.applyQuaternion(q);
+    this.up.copy(n); this.fwd.addScaledVector(n, -this.fwd.dot(n)).normalize();
+  }
+  /** wish: unit-or-zero direction in the tangent plane. */
+  step(col: Collider, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number) {
+    this.turn.identity();
+    const s = this.scale;
+    if (this.body) { a.copy(this.pos).applyMatrix4(this.body.inverse); a.copy(this.pos).applyMatrix4(q2m(this.body)); this.pos.copy(a); }
+    const top = (run ? this.runSpeed : this.walkSpeed) * s, k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
+    this.vel.lerp(a.copy(wish).multiplyScalar(top), k);
+    if (wish.lengthSq() > .01) { const t = 1 - Math.exp(-dt * 12); b.copy(wish).normalize(); if (b.dot(this.fwd) < -.98) b.addScaledVector(c.crossVectors(this.up, this.fwd), .2); this.fwd.lerp(b, t); this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize(); }
+    if (jump && this.grounded) { this.vy = this.jumpSpeed * s; this.grounded = false; this.airTime = 0; this.body = null; }
+    const len = this.vel.length() * dt, n = Math.max(1, Math.ceil(len / (.12 * s))), before = b.copy(this.pos).clone();
+    for (let i = 0; i < n; i++) this.slide(col, this.vel.clone().multiplyScalar(dt / n), dt / n);
+    this.speed = before.distanceTo(this.pos) / Math.max(dt, 1e-4) / s; if (this.speed < 40) this.travelled += this.speed * dt;
+  }
+
+  private slide(col: Collider, mv: THREE.Vector3, h: number) {
+    const s = this.scale, up = this.up, R = .32 * s, L = mv.length();
+    if (L > 1e-6) {
+      const dir = c.copy(mv).divideScalar(L);
+      for (let it = 0; it < 2; it++) {
+        let hit = null as ReturnType<Collider['cast']>;
+        for (const y of [.42, 1.15]) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) hit = t; }
+        if (!hit) break;
+        if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
+        const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
+        const gap = hit.dist - R; if (gap < 0) this.pos.addScaledVector(n, Math.min(-gap, .06 * s) * Math.abs(dir.dot(n)));
+        const l = mv.length(); if (l < 1e-6) { mv.set(0, 0, 0); break; } dir.copy(mv).divideScalar(l);
+      }
+    }
+    if (!this.grounded) { this.air(col, mv, h); return; }
+    if (this.ground(col, mv)) return;
+    if (this.footing.mode === 'cling') { if (this.wrapEdge(col, mv)) return; mv.multiplyScalar(-.2); this.pos.add(mv); return; }
+    if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
+    // edge holds: try sliding along it
+    for (const sgn of [1, -1]) for (const ang of [.5, 1, 1.35]) { const m = e.copy(mv).applyAxisAngle(up, sgn * ang).multiplyScalar(Math.cos(ang)); if (this.ground(col, m)) return; }
+  }
+  private ground(col: Collider, mv: THREE.Vector3): boolean {
+    const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
+    if (!h || h.n.dot(this.up) < .5) return false;
+    this.pos.copy(h.p); this.body = h.body;
+    if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
+    return true;
+  }
+  private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
+  private wrapEdge(col: Collider, mv: THREE.Vector3): boolean {
+    const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L);
+    const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, b.copy(dir).negate(), .9 * s);
+    if (!h) return false;
+    this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(h.n.clone().normalize()); this.snapNormal(); return true;
+  }
+  private air(col: Collider, mv: THREE.Vector3, h: number) {
+    const s = this.scale; this.airTime += h; this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
+    const dy = this.vy * h;
+    if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, 1.4 * s), this.up, .3 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy); return; }
+    const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), b.copy(this.up).negate(), .5 * s - dy);
+    if (t && t.n.dot(this.up) > .4) { this.pos.copy(t.p); this.grounded = true; this.vy = 0; this.body = t.body; } else this.pos.addScaledVector(this.up, dy);
+  }
+  /** Carry the whole state through a symmetry of the world (rotation, translation, uniform scale). */
+  transform(M: THREE.Matrix4) {
+    const sc = M.getMaxScaleOnAxis(); this.pos.applyMatrix4(M); this.up.transformDirection(M); this.fwd.transformDirection(M);
+    const l = this.vel.length(); if (l > 1e-9) this.vel.transformDirection(M).multiplyScalar(l * sc); this.vy *= sc; this.scale *= sc;
+  }
+}
+const mm = new THREE.Matrix4();
+function q2m(body: Body) { return mm.copy(body.prev).invert().premultiply(body.matrix); }

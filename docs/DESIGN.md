@@ -1,0 +1,39 @@
+# Impossibilia: ten plates
+
+A third-person walk through ten impossible places. Original structures, creatures and score. The shared ground with
+M.C. Escher is mathematical: Penrose closure, tilings, recursion, curved space. No composition, creature or figure of his
+is reproduced.
+
+## The look: a hand-tinted engraving that you can walk into
+
+Real light (sun, shadow, ambient occlusion, volumetric mist, bloom) over architecture, with fine engraved line work living in
+the shadow tones and a thin ink contour. Hatching is anchored to surfaces, never to the screen. When an impossibility is
+found, a ring of pure black-on-paper engraving runs outward from the walker and colour floods back in behind it.
+
+## The ten worlds
+
+| key | world | the impossible mathematics | light | sound |
+| --- | --- | --- | --- | --- |
+| 1 | The Stair That Never Arrives | Penrose stair, re-closed for every camera angle | late gold over a sea of cloud | garden court, wind, distant bells |
+| 2 | The Perpetual Canal | closed water loop that runs downhill all the way round | jade morning | falling water, reeds, frogs |
+| 3 | The House With Three Floors | three perpendicular gravities in one hall | lamplight, night | paper, clocks, wooden creaks |
+| 4 | The City Without Down | 3-torus: every street returns, falling returns | neon dusk rain | city, trams, rain |
+| 5 | The One-Sided Meadow | Moebius band, day and night on one single side | noon and midnight at once | larks, crickets, wind in grass |
+| 6 | The Town Inside Itself | discrete scale symmetry, infinite zoom | white noon by the sea | gulls, surf, wind chimes |
+| 7 | The Disc Without Edge | hyperbolic plane, infinite inside a circle | drowned blue and gold | underwater, singing glass |
+| 8 | The Paper World | two and three dimensions interchange | ink on cream paper | pencil, paper, a ticking desk |
+| 9 | The Twin Labyrinths | gyroid: two endless mazes that never meet | pearl and rose glow | breath, choir, drips |
+| 0 | The Tower of Turning Years | branched cover: four turns round a tower before you are back | four seasons | each season in turn |
+
+## Play
+
+Nothing blocks, nothing hurts, nothing is explained. Each world holds six *wonders* (impossibilities that count only when
+you have experienced them) and twelve *tesserae* (floating pieces of that world's tiling). Finding one is a chord, an ink
+ring and one line of small type that fades. `Tab` opens the folio, the only screen in the game.
+
+## Invariants
+
+- No fall is ever a failure. Edges either hold you, or falling is the point.
+- The impossibility must survive the camera. If it only works from one angle, it is a trick, not a wonder.
+- 60 fps on an Apple M-series laptop. Resolution is what gives way, never frame rate.
+- No HUD.
