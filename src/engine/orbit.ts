@@ -3,7 +3,7 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number }
+export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
@@ -60,7 +60,7 @@ export class Orbit {
       // pinned in a corner it swings round to the side with the most room, as long as nobody is steering it
       if (yaw || best * this.dist > PINNED) this.slip = 0; else if (!this.slip) { let room = best * this.dist + .8; for (const a of SIDES) { const q = v.clone().applyAxisAngle(this.up, a), f = this.free(w, col, q, rays) * this.dist; if (f > room) { room = f; this.slip = a; } } }
       if (this.slip) { const a = Math.sign(this.slip) * Math.min(Math.abs(this.slip), dt * 1.8); this.dir.applyAxisAngle(this.up, a); this.slip -= a; }
-    } else this.raise *= Math.exp(-dt * 3);
+    } else { this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) pull = this.outside(col, v, this.dist * w.scale); }
     if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
     const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : this.room ? 9 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
@@ -75,6 +75,15 @@ export class Orbit {
       const h = col.cast(this.target, back, far + .3 * w.scale); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, back, far, h.dist))) f = Math.min(f, Math.max(.1, (h.dist - .3 * w.scale) / far));
     }
     return f;
+  }
+  /** Which part of the way back to the eye there is when it may not end inside something: it stays before the wall it would be behind. */
+  private outside(col: Collider, v: THREE.Vector3, D: number) {
+    let d = D; const p = new THREE.Vector3(), within = (up: THREE.Vector3) => { const q = p.clone(); let n = 0; for (; n < 24; n++) { const h = col.cast(q, up, 60); if (!h) break; q.copy(h.p).addScaledVector(up, .002); } return n % 2 === 1; }, side = v.clone().cross(this.up).normalize();
+    for (let i = 0; i < 4 && d > D * .3; i++) {
+      p.copy(this.target).addScaledVector(v, -d); if (![.3, -.4].every((k) => within(this.up.clone().addScaledVector(side, k).normalize()))) break;
+      const h = col.cast(p, v, d); if (!h) break; d -= h.dist + .5;
+    }
+    return Math.max(.3, d / D);
   }
   /** A railing or a post between eye and walker is seen past or cut open by the material; only walls, floors and ceilings push the camera in. */
   private slight(w: Walker, col: Collider, back: THREE.Vector3, D: number, near: number) {

@@ -87,7 +87,7 @@ const blend = (x: Look, z: Look, f: number): Look => { const a = x as any, b = z
 const mixLook = (y: number) => { const t = mod(y - .5, 4), i = Math.floor(t); return blend(LOOKS[i], LOOKS[(i + 1) % 4], i === 3 ? sm(t - i, .14, .74) : sm(t - i, .12, .88)); };
 
 export function towerWorld(game: Game): World {
-  const RN = rng(1004), ws: WorldShader = { sky: SKY }, scene = new THREE.Scene();
+  const RN = rng(1004), ws: WorldShader = { shut: true, sky: SKY }, scene = new THREE.Scene();
   const mat = (o: InkOptions = {}) => inkMaterial(ws, { ...o, common: YEAR + (o.common ?? ''), finish: (o.finish ?? '') + SEAM });
   // things built of stone and wood wear snow, and get thicker by it
   const THICK = 'if (nrm.y > .55) p.y += .1 * snowK(yr((M * vec4(p, 1.)).xyz)) * nrm.y;', ASHLAR = /* glsl */ `if (vMat.w > .5 && vMat.w < 1.5) { float r = length(vP.xz); vec2 u = vec2(atan(vP.z, vP.x) * 7.32, vP.y / .42); float row = floor(u.y); u.x += .5 * mod(row, 2.); vec2 f = fract(vec2(u.x, u.y)); float e = min(min(f.x, 1. - f.x) * .95, min(f.y, 1. - f.y) * .42); float id = hash12(vec2(floor(u.x), row)); s.albedo *= (.8 + .34 * id) * mix(.58, 1., smoothstep(.008, .035, e)); float iv = smoothstep(.55, .7, texture(uNoise, vP * vec3(.1, .06, .1)).r + .16 * smoothstep(9., 1., vP.y)); float y = yr(vW); s.albedo = mix(s.albedo, mix(vec3(.16, .24, .08), vec3(.42, .12, .05), smoothstep(1.9, 2.4, y)), iv * .5 * max(leafK(y), .12)); }

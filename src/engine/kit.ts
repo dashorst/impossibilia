@@ -105,7 +105,7 @@ export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
     const c = k === 0 ? 4 : R() < .5 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i / c * 6.283 + R() * .6, s = spread * (.75 + R() * .5); const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); const nd = dir.clone().multiplyScalar(Math.cos(s)).addScaledVector(side, Math.sin(s)).normalize(); grow(q, nd, len * (.62 + R() * .2), r1 * (.62 + R() * .16), k + 1); }
   };
-  wood.with({ color: o.bark ?? '#5b4636', rough: .95, collide: false, vary: .04 }, () => grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), H * .34, o.r ?? H * .045, 0));
+  wood.with({ color: o.bark ?? '#5b4636', rough: .95, flex: 1e-4, collide: false, vary: .04 }, () => grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), H * .34, o.r ?? H * .045, 0));
   wood.hullCyl((o.r ?? H * .045) * 1.5, H * .4, 0, 7);
   const pal = o.leaf ?? ['#7a8f45', '#93a24d', '#5f7a3c'], ls = o.leafSize ?? .34, per = Math.round((o.density ?? 1) * 9), cc = new THREE.Vector3(); tips.forEach((t) => cc.add(t.p)); cc.multiplyScalar(1 / Math.max(1, tips.length));
   for (const t of tips) for (let i = 0; i < per; i++) (o.lite ? leafFold : leafCard)(leaves, R, t.p.clone().add(new THREE.Vector3(R() - .5, R() - .5, R() - .5).multiplyScalar(ls * 4.2)), cc, ls * (.7 + R() * .7), R.pick(pal));

@@ -36,7 +36,7 @@ const BALL = { x: 97.1, z: -.75 };
 const inCove = (x: number) => x > COVE.x0 - 2 && x < COVE.x1 + 2, CLOCHE = { x: 171.2, z: 4.7 }, onTerrace = (x: number, m = 0) => TERRACE.some(([a, b]) => x > a - m && x < b + m);
 
 export function townWorld(game: Game): World {
-  const turnSky = 'vec2(d.x * uW.x - d.z * uW.y, d.x * uW.y + d.z * uW.x)', ws: WorldShader = { sky: SKY_DEFAULT.replace('vec2 q = d.xz /', `vec2 q = ${turnSky} /`) }, scene = new THREE.Scene(), R = rng(606), p = new Period();
+  const turnSky = 'vec2(d.x * uW.x - d.z * uW.y, d.x * uW.y + d.z * uW.x)', ws: WorldShader = { shut: true, sky: SKY_DEFAULT.replace('vec2 q = d.xz /', `vec2 q = ${turnSky} /`) }, scene = new THREE.Scene(), R = rng(606), p = new Period();
   const stone = inkMaterial(ws), leaf = leafMaterial(ws, { surface: 's.N = normalize(vN);' }), lamps: Lamp[] = [], solid: number[] = [];
   /** Walkable band between two z values, and upright guard walls, both for collision only. */
   const floor = (x0: number, x1: number, z0: number, z1: number, y: (x: number) => number, step = 1.5) => { const n = Math.ceil((x1 - x0) / step); for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n, q = [at(a, z0, y(a)), at(a, z1, y(a)), at(b, z1, y(b)), at(b, z0, y(b))]; for (const k of [0, 1, 2, 0, 2, 3]) solid.push(q[k].x, q[k].y, q[k].z); } };
@@ -182,7 +182,7 @@ export function townWorld(game: Game): World {
 
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, copies: [-2, -1, 0, 1].map(G), look: LOOKS,
-    cam: { ...CAM, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
+    cam: { ...CAM, hollow: true, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
     spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate() },
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {

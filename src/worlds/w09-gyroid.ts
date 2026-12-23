@@ -88,6 +88,7 @@ export function gyroidWorld(game: Game): World {
   const k = K.toFixed(6), clip = 'if (uClip.w > 0. && distance(vW, uClip.xyz) > uClip.w) discard;';
   const FIELD = `float gyr(vec3 p){ return dot(sin(p), cos(p.yzx)); } vec3 gyrN(vec3 p){ vec3 s = sin(p), c = cos(p); return c * c.yzx - s.zxy * s; } float veil(vec3 p){ vec3 c = cos(p); return dot(c, c.yzx); }`;
   const ws: WorldShader = {
+    shut: true,
     uniforms: { ...eu, ...extra } as unknown as Record<string, THREE.IUniform>,
     sky: `${ENDLESS} uniform highp sampler3D uLater; uniform vec4 uWake[2]; uniform vec3 uWakeHue[8]; uniform float uSide, uAll; uniform float uBell[${BELLS + 1}]; uniform vec3 uBellAt[${BELLS + 1}]; uniform vec3 uSkyA, uSkyB; ${FIELD}
       vec3 skyBase(vec3 d){ float h = dot(d, uUp) * .5 + .5; vec3 c = mix(uSkyB, uSkyA, smoothstep(.1, .95, h)); if (uClip.w > 0.) { float a = max(dot(d, normalize(uClip.xyz - uEye)), 0.); c = mix(c, vec3(1.15, .98, .80), smoothstep(.80, 1., a) * .85); c *= 1.25 * mix(.6, 1., smoothstep(.62, .97, a)); } return c; }

@@ -124,7 +124,7 @@ class Bookmoths {
 
 export function houseWorld(game: Game): World {
   const RN = rng(303), hp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), hc = Array.from({ length: LAMPS }, () => new THREE.Color()), hn = { value: 0 };
-  const ws: WorldShader = { sky: SKY, light: OUTSIDE_LIGHT, uniforms: { uHP: { value: hp }, uHC: { value: hc }, uHN: hn } }, scene = new THREE.Scene(), room = new THREE.Group(); scene.add(room);
+  const ws: WorldShader = { shut: true, sky: SKY, light: OUTSIDE_LIGHT, uniforms: { uHP: { value: hp }, uHC: { value: hc }, uHN: hn } }, scene = new THREE.Scene(), room = new THREE.Group(); scene.add(room);
   const mat = (o: InkOptions = {}) => inkMaterial(ws, { ...o, common: HOUSE + (o.common ?? ''), finish: LIT + (o.finish ?? '') });
   const base = mat({ surface: PATTERNS }), metal = mat({ surface: 's.metal = .8;', grain: .4 }), still = mat({ surface: 's.metal = .8;', grain: .4, castShadow: false }), leaf = mat({ side: THREE.DoubleSide, vertex: SWAY, translucency: .55, grain: .35, hatch: .5 });
   const add = (g: Geo, m: THREE.Material = base) => { const o = new THREE.Mesh(g.build(), m); room.add(o); return o; };

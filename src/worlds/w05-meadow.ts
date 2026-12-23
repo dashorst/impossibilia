@@ -169,7 +169,7 @@ export function meadowWorld(game: Game): World {
   const MU = 2048, MV = 96, map = new Uint16Array(MU * MV * 4), half = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < MV; j++) for (let i = 0; i < MU; i++) { const u = (i + .5) / MU * ALL, v = ((j + .5) / MV * 2 - 1) * W, k = (j * MU + i) * 4, la = 1 - step(Math.abs(v - lane(u)), .55, 1.15), br = 1 - step(Math.abs(v - brook(u)), BED * .62, BED * 1.5); let bare = 0; for (const c of clearings) bare = Math.max(bare, 1 - step(Math.hypot(wrapU(u - c.u) * R, v - c.v), c.r * .82, c.r * 1.08)); map.set([half(height(u, v)), half((1 - la) * (1 - step(br, .15, .7)) * (1 - bare)), half(Math.max(la, bare * .55)), half(br)], k); }
   const tMap = new THREE.DataTexture(map, MU, MV, THREE.RGBAFormat, THREE.HalfFloatType); tMap.wrapS = THREE.RepeatWrapping; tMap.minFilter = tMap.magFilter = THREE.LinearFilter; tMap.needsUpdate = true;
-  const uDay = { value: new THREE.Vector4(1, 1, 1, 0) }, ws: WorldShader = { common: BAND, light: LIGHT, sky: SKY, uniforms: { tMap: { value: tMap }, uSunD: { value: SUN }, uDay } };
+  const uDay = { value: new THREE.Vector4(1, 1, 1, 0) }, ws: WorldShader = { shut: true, common: BAND, light: LIGHT, sky: SKY, uniforms: { tMap: { value: tMap }, uSunD: { value: SUN }, uDay } };
   const scene = new THREE.Scene(), solid = inkMaterial(ws, { surface: STRAW }), leaf = leafMaterial(ws), foliage = inkMaterial(ws, { translucency: .25, surface: 'float ang = atan(vP.z, vP.x); float fa = texture(uNoise, vec3(ang * 1.1, vP.y * .55, .2)).b, fb = texture(uNoise, vec3(ang * 2.9, vP.y * 1.5, .6)).b; s.albedo *= .35 + fa * .8 + fb * .7; s.N = normalize(s.N + (vec3(fa, fb, texture(uNoise, vP * 1.9).b) - .5) * 1.1);' });
   const barkNear = inkMaterial(ws, { castShadow: false, grain: 1.5 }), leafNear = leafMaterial(ws, { castShadow: false });
   const add = (g: Geo, m: THREE.Material = solid) => { const o = new THREE.Mesh(g.build(), m); o.frustumCulled = false; scene.add(o); return o; };
@@ -343,7 +343,7 @@ export function meadowWorld(game: Game): World {
     ],
     tesserae: Array.from({ length: 12 }, (_, i) => { const u = T0 + (i + .55) / 12 * ALL, v = i % 3 === 1 ? Math.max(-7.6, Math.min(7.6, -lane(u) * .8 - 2)) : lane(u); return { p: point(u, v), up: normalAt(u, v) }; }),
     look: { ...LOOK, sunDir: SUN.toArray(), sunColor: '#ffd9a0', sunPower: 2.6, skyAmb: '#6f8fc0', midAmb: '#8a8a90', lowAmb: '#30406a', ambPower: .5, fogColor: '#c9b6c4', fog: [.0011, 0, 0, .1], mist: [0, 0, .1, .02], shafts: .28, exposure: .86, contrast: 1.07, saturation: 1.12, shadowTint: '#dfe3fb', highTint: '#fff6e6', bloom: .34, hatch: .5, outline: .42, vignette: .36, aoTint: '#1b1f33', aoRadius: 1.5 },
-    cam: { ...CAM, start: 12, max: 105, pitch: .06, focus: new V3(0, 0, 0), focusFrom: 16, focusTo: 62 },
+    cam: { ...CAM, hollow: true, start: 12, max: 105, pitch: .06, focus: new V3(0, 0, 0), focusFrom: 16, focusTo: 62 },
     fall: 5, spawn, tile: [[-1, -.35], [-.5, -.62], [0, -.35], [.5, -.08], [1, -.35], [1, .35], [.5, .62], [0, .35], [-.5, .08], [-1, .35]], tileColor: '#e2703a',
 
     move(gm: Game, wish, run, jump, dt) {
