@@ -7,7 +7,7 @@ import type { WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
-import type { Lamp, World } from '../engine/world';
+import type { Lamp, Leg as Step, World } from '../engine/world';
 import { figureInk, ScrollSnail, TableMap } from './paper/life';
 import { FlatPage, Leaf, Strip, type Gate, type Page, type Stop } from './paper/pages';
 import { BLUE, CREAM, DIM, foldPrint, INK, Ink, OCHRE, pagePrint, printUniforms, RED, solidPrint, ST } from './paper/print';
@@ -115,7 +115,7 @@ export function paperWorld(game: Game): World {
   g.at(24, 12, -58, () => { for (const [y, r] of [[0, 5], [.5, 4.3], [1, 3.6]]) g.style(ST.rings, () => g.at(0, y, 0, () => g.lathe([[r, 0], [r, .5], [0, .5]], 40, { collide: false }))); g.hullCyl(5, .5, 0, 16); g.hullCyl(4.3, 1, 0, 16); g.hullCyl(3.6, 1.5, 0, 16); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.at(Math.cos(a) * 3, 1.5, Math.sin(a) * 3, () => g.style(ST.meridian, () => g.lathe([[.34, 0], [.34, .2], [.24, .3], [.21, 3.6], [.34, 3.8], [.34, 4]], 12))); } g.style(ST.meridian, () => g.at(0, 5.5, 0, () => g.with({ collide: false }, () => g.lathe([[3.5, 0], [3.6, .3], [3.2, 1.6], [2, 2.9], [.5, 3.5], [.3, 4.6], [0, 4.7]], 32, { collide: false }))), { color: BLUE }); });
   const bez = (p: number[][], t: number, i: number) => { const u = 1 - t; return u * u * u * p[0][i] + 3 * u * u * t * p[1][i] + 3 * u * t * t * p[2][i] + t * t * t * p[3][i]; }, C1 = [[-12, 12.08], [-23, 23], [-41, 25], [-54, 14]], C2 = [[-54, 14], [-61.5, 7.6], [-66, .06], [-76, .06]];
   const scrollAt = (s: number): [number, number] => s < .1 ? [-5 - s * 70, 12.08] : s < .58 ? [bez(C1, (s - .1) / .48, 0), bez(C1, (s - .1) / .48, 1)] : s < .96 ? [bez(C2, (s - .58) / .38, 0), bez(C2, (s - .58) / .38, 1)] : [-76 - (s - .96) * 100, .06];
-  const SW = 6.4, SZ = -52, scroll = new Ink(400); scroll.paint(paint); scroll.style(ST.script, () => { scroll.sheet(90, 10, (u, v, o) => { const [x, y] = scrollAt(u), k = Math.abs(v * 2 - 1), e = Math.max(0, k - .82) / .18; o.set(x, y + e * e * .8, SZ + (v - .5) * -SW); }, [92, SW], { both: true, collide: true, edge: true }); }, { flex: .8, color: '#f0e2c0' });
+  const SW = 6.4, SZ = -52, scroll = new Ink(400); scroll.paint(paint); scroll.style(ST.script, () => { scroll.sheet(90, 10, (u, v, o) => { const [x, y] = scrollAt(u), k = Math.abs(v * 2 - 1), e = Math.max(0, k - .82) / .18 * THREE.MathUtils.smoothstep(Math.min(u - .09, .95 - u), 0, .07); o.set(x, y + e * e * .8, SZ + (v - .5) * -SW); }, [92, SW], { both: true, collide: true, edge: true }); }, { flex: .8, color: '#f0e2c0' });
   for (const [x, y, sg] of [[-5, 12, 1], [-80, 0, -1]] as const) scroll.at(x, y, SZ, () => scroll.style(ST.paper, () => scroll.sheet(60, 1, (u, v, o) => { const a = u * 3.2 * Math.PI * 2, r = 1.25 - u * .7; o.set(sg * (Math.sin(a) * r), 1.32 - Math.cos(a) * r, (v - .5) * SW); }, [22, SW], { both: true }), { color: '#ead9b4' })); scroll.hull(2.4, 2.4, SW, -4.4, 12, SZ); scroll.hull(2.4, 2.4, SW, -80.8, 0, SZ); add(scroll, solidPrint(ws, { translucency: .7 }));
 
   // ---- the lake of ink --------------------------------------------------------------------------------------------------------
@@ -129,9 +129,9 @@ export function paperWorld(game: Game): World {
   for (let i = 0; i < 46; i++) { const a = R() * 6.283, q = shore(a) + .8 + R() * R() * 9, r = .12 + R() * R() * .9; if (Math.abs(POOL.z + Math.sin(a) * q * .9 - SZ) < 4 && Math.cos(a) < 0) continue; g.at(POOL.x + Math.cos(a) * q, .06, POOL.z + Math.sin(a) * q * .9, () => g.style(ST.ink, () => g.lathe([[r, 0], [r * .7, .03], [0, .05]], 14, { collide: false }), { color: '#090c16' })); }
   const bottle = new Ink(6); bottle.paint({ color: '#7f97bd', vary: 0 }); bottle.at(-9, 8.1, -76, () => { bottle.style(ST.meridian, () => { bottle.lathe([[0, 0], [7.4, 0], [8, .6], [8, 12.4], [7.3, 13.6], [3.8, 15.2], [3.6, 17.4], [4.5, 17.6], [4.5, 19.2], [3.9, 19.4], [3.2, 19.2]], 48, { collide: false }); }); bottle.style(ST.script, () => bottle.at(0, 3.2, 0, () => bottle.lathe([[8.06, 0], [8.06, 6.6]], 48, { collide: false })), { color: CREAM, flex: 1 }); bottle.style(ST.ink, () => bottle.lathe([[3.3, 18.9], [0, 18.9]], 24, { collide: false }), { color: '#05070d' }); }, 0, 1, 0, H); bottle.hull(20, 15, 15, -18, 0, -76); add(bottle);
   g.at(-52, 0, -12.5, () => g.style(ST.stipple, () => { g.extrude([[-1.6, 0], [1.6, 0], [1.6, .02], [-1.6, .02]], .1); }), 0);
-  const jetty = { a: V(-52, 0, -14), b: V(-43.4, 0, -46) }, jd = jetty.b.clone().sub(jetty.a).normalize(), jr = Math.atan2(-jd.z, jd.x); g.at(jetty.a.x, 0, jetty.a.z, () => pen(g, 34, 1.3, '#c5452c'), jr);
+  const jetty = { a: V(-50.2, 0, -19.6), b: V(-43.4, 0, -46) }, jd = jetty.b.clone().sub(jetty.a).normalize(), jr = Math.atan2(-jd.z, jd.x); g.at(jetty.a.x, 0, jetty.a.z, () => pen(g, 28, 1.3, '#c5452c'), jr);
   const wedge = (x: number, z: number, ry: number, L: number, h: number, w: number, color = CREAM, style: number = ST.stipple) => g.at(x, 0, z, () => { g.style(style, () => { g.quad(V(-w / 2, .02, 0), V(w / 2, .02, 0), V(w / 2, h, -L), V(-w / 2, h, -L), { collide: true }); g.quad(V(w / 2, 0, -L), V(-w / 2, 0, -L), V(-w / 2, h, -L), V(w / 2, h, -L)); for (const s of [-1, 1]) g.mesh([s * w / 2, 0, 0, s * w / 2, 0, -L, s * w / 2, h, -L], [s, 0, 0, s, 0, 0, s, 0, 0], s > 0 ? [0, 1, 2] : [0, 2, 1]); }, { color }); }, ry);
-  wedge(jetty.a.x - jd.x * 5.6, jetty.a.z - jd.z * 5.6, Math.atan2(-jd.x, -jd.z), 6, 2.25, 2.2, '#f2e3c2'); col.at(jetty.a.x, 0, jetty.a.z, () => col.hull(34, 2.27, 1.7, 17, 0, 0), jr);
+  wedge(jetty.a.x - jd.x * 5.6, jetty.a.z - jd.z * 5.6, Math.atan2(-jd.x, -jd.z), 6, 2.25, 2.2, '#f2e3c2'); col.at(jetty.a.x, 0, jetty.a.z, () => col.hull(28, 2.27, 1.7, 14, 0, 0), jr);
   const boats = [0, 1, 2, 3, 4].map((i) => { const b = new Ink(500 + i); b.paint(paint); b.solid = false; const L = 2.1, w = .85, h = .9; for (const s of [-1, 1]) { b.quad(V(-L, h, 0), V(-L * .62, 0, s * .12), V(L * .62, 0, s * .12), V(L, h, 0)); b.mesh([-L, h, 0, L, h, 0, L * .5, h * .8, s * w, -L * .5, h * .8, s * w], [0, .3, s, 0, .3, s, 0, .3, s, 0, .3, s], [0, 1, 2, 0, 2, 3]); b.mesh([-L * .62, 0, s * .12, L * .62, 0, s * .12, L * .5, h * .8, s * w, -L * .5, h * .8, s * w], [0, -.3, s, 0, -.3, s, 0, -.3, s, 0, -.3, s], [0, 1, 2, 0, 2, 3]); } b.mesh([-.9, h * .5, 0, .9, h * .5, 0, 0, 2.3, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2], { edge: [0, 0, 1.8, 0, 1.8, 0, 1.8, 0, .9, 1.8, 1.8, 0] }); const m = add(b, sheetMat); return m; });
 
   // ---- the open book, its turning leaf ---------------------------------------------------------------------------------------
@@ -147,7 +147,7 @@ export function paperWorld(game: Game): World {
     for (const [x, y, k] of back ? [[4, 29.4, 0], [19, 23, 1], [5, 16.6, 2], [12.4, 3, 0]] : [[20, 5, 1], [4, 11, 0], [20, 17, 2], [5, 23, 1]]) d.at(x, y - 2.6, -2.5, () => paperTree(d, 4, r, k)); textBlock(d, back ? 9 : 2.2, back ? 30 : 29.6, 13, 4.6, .55); d.at(back ? 20 : 12, back ? 9 : 27.6, -3, () => house(d, r, { w: 4.4, h: 5, d: 3, roof: back ? 'cone' : 'gable', tile: back ? BLUE : RED, back: false }), 0, .8);
     const m = add(d, leafMat(back)); m.position.copy(lo); m.frustumCulled = false; return m; });
   const up = new Strip('up', stops(recto, upPts)), down = new Strip('down', stops(verso, downPts));
-  wedge(bx + 23, bz + 7, 0, 6.6, by, 4, '#efe0bc'); wedge(bx - 23, bz + 7, 0, 6.6, by, 4, '#efe0bc');
+  wedge(bx + 23, bz + 7, 0, 7.1, by, 4, '#efe0bc'); wedge(bx - 23, bz + 7, 0, 7.1, by, 4, '#efe0bc');
 
   // ---- drawings on the line, joined by doors ----------------------------------------------------------------------------------
   const first = new FlatPage(V(-46, 0, 70), V(1, 0, 0), Y, 24, 16); walls.push(first); const HY = 7.5, prints = [0, 1, 2].map((i) => new FlatPage(V(-12 + i * 26, HY, 72), V(1, 0, 0), Y, 22, 15));
@@ -231,10 +231,20 @@ export function paperWorld(game: Game): World {
   ];
   const on = (s: Strip, d: number) => { const f = s.at(d); return { p: f.p.clone().addScaledVector(f.N, .1), up: f.Y.clone() }; };
   const leafTile = on(up, up.length * .62), versoTile = on(down, down.length * .45);
-  const tesserae = [{ p: V(48, .06, 34) }, on(climb, 14 * 3.3), { p: V(10, 12.02, -50) }, { p: V(scrollAt(.4)[0], scrollAt(.4)[1], SZ) }, { p: jetty.a.clone().addScaledVector(jd, 29).setY(2.3) }, { p: V(MAP.x, .1, MAP.z) }, leafTile, versoTile, { p: V(cx - CARD.deep + 5, .1, cz) }, on(S[2], S[2].length * .5), { p: V(-14, .06, -4) }, { p: V(84, .06, -42) }];
+  const tesserae = [{ p: V(48, .06, 34) }, on(climb, 14 * 3.3), { p: V(10, 12.02, -50) }, { p: V(scrollAt(.4)[0], scrollAt(.4)[1], SZ) }, { p: jetty.a.clone().addScaledVector(jd, 23.4).setY(2.3) }, { p: V(MAP.x, .1, MAP.z) }, leafTile, versoTile, { p: V(cx - CARD.deep + 5, .1, cz) }, on(S[2], S[2].length * .5), { p: V(-14, .06, -4) }, { p: V(84, .06, -42) }];
+
+  // ---- a walk past everything, for tools/play.mjs ------------------------------------------------------------------------------------
+  /** Push into a drawing until it takes the walker in, then keep to its line until it lets go again. */
+  const trace = (into: THREE.Vector3): Step => { let was = false; return () => { if (!drawn) return was ? null : { wish: into.clone() }; was = true; return riding ? {} : { wish: drawn.strip.at(drawn.s, drawn.dir || 1).t.multiplyScalar(drawn.dir || 1) }; }; };
+  const to = (...p: [number, number][]) => p.map(([x, z]) => V(x, 0, z)), E = V(1), N = V(0, 0, -1);
+  const route: Step[] = [
+    ...to([99, 34], [79, 34], [48, 34], [17, 36], [16, 45], [14, 52], [8, 51.6]), trace(panels[0].X), tesserae[2].p, ...to([4, -52], [-8, -46.5], [-8, -52]), tesserae[3].p, ...to([-75.5, -52], [-75.5, -46], [-88, -46]), tesserae[5].p,
+    ...to([-88, -34], [-64, -20], [-52.2, -11.8]), V(jetty.a.x, 0, jetty.a.z), tesserae[4].p, V(jetty.a.x, 0, jetty.a.z), ...to([-52.2, -11.8], [-28, -13]), tesserae[10].p, ...to([-30, 6], [-30, 30], [-37, 35], [-37, 25.6]), trace(N),
+    ...to([-83, 35], [-76, 42], [-55, 48], [-54, 64]), tesserae[8].p, ...to([-54, 64], [-55, 53.5], [-63.5, 53.5], [-54, 58], [-48, 70]), trace(E), ...to([87, 65], [119, 58], [128.5, 48], [128.5, 0], [124, -16]), ...Array.from({ length: 6 }, (_, i) => { const x = 114 - i * 5; return V(x, 0, -42 - Math.sin(x * .13) * 7); }), tesserae[11].p,
+  ];
 
   const world: World = {
-    key: 'paper', name: 'The Paper World', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps,
+    key: 'paper', name: 'The Paper World', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: SUN, sunColor: '#ffd49a', sunPower: 2.5, skyAmb: '#8a93bd', midAmb: '#7d7f9e', lowAmb: '#6b5a4a', ambPower: .62, skyPower: 1, cloud: [0, .2, 1, 1], fogColor: '#0d1020', fog: [.0011, .01, 0, .05], mist: [0, 0, .1, .02], shafts: .06, exposure: 1.0, contrast: 1.05, saturation: 1.06, shadowTint: '#eceefc', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .8, vignette: .5, paper: '#f3e8cd', ink: '#11141f', aoTint: '#1f2136', aoRadius: 1.7 },
     cam: { ...CAM, start: 9, max: 215, pitch: .16, focus: V(-12, 0, 0), focusFrom: 36, focusTo: 150, minPitch: -.3, fov: 50 },
     spawn: { p: V(108, 5.08, 34), fwd: V(-1, 0, -.02).normalize() },
