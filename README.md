@@ -40,6 +40,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
+| `tools/paper.mjs [wonders]` | Can somebody with only keys and a mouse reach the wonders of the Paper World, each in more than one way? |
 | `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
 | `tools/cut.mjs <dir> <worlds>` | What does it look like where the picture is cut open to show the walker? |
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
