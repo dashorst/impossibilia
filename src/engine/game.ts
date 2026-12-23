@@ -67,7 +67,7 @@ export class Game {
       const st = this.tileState[i], up = t.up ?? Y; const c = t.p.clone().addScaledVector(up, 1.05 + Math.sin(this.time * 1.4 + i) * .08);
       if (!st.got && c.distanceTo(p.clone().addScaledVector(this.walker.up, .9 * s)) < 1.35 * s) { st.got = true; const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.checkComplete(); }
       if (st.got && st.t < 1) st.t = Math.min(1, st.t + dt * 1.1);
-      const e = st.t; const k = e >= 1 ? 0 : (1 - e) * (1 + Math.sin(e * Math.PI) * .9); if (e > 0 && e < 1) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
+      const e = st.t; const k = e >= 1 ? 0 : (t.s ?? 1) * (1 - e) * (1 + Math.sin(e * Math.PI) * .9); if (e > 0 && e < 1) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
       q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k)); this.tiles.setMatrixAt(i, m); this.tileCore.setMatrixAt(i, m);
     });
     this.tiles.instanceMatrix.needsUpdate = this.tileCore.instanceMatrix.needsUpdate = true;
