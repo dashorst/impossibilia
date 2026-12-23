@@ -133,8 +133,18 @@ export function cityWorld(game: Game): World {
   const inTram = (p: THREE.Vector3, floor = -.1, wide = 1.1) => trams.some((t) => { const q = fold(p, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse); return Math.abs(q.x) < 3.6 && Math.abs(q.z) < wide && q.y > floor && q.y < 3; }) || (() => { const b = pieces.carousel, q = fold(p, TV.setFromMatrixPosition(b.matrix), L, TV2).applyMatrix4(b.inverse); return Math.hypot(q.x, q.z) < 2.3 && q.y > floor && q.y < 4; })() || fold(p, TV.setFromMatrixPosition(pieces.ferry.matrix), L, TV2).distanceTo(TV) < 1.4;
   const ears = hearing(L, F, { col, lights: town.lights, trams, towers, live: pieces.live, aboard: (p) => inTram(p), mirrored: mate(SPOTS.fountain.r, SPOTS.fountain.k, SPOTS.fountain.x, SPOTS.fountain.z) });
   /** Whether something far off is in the picture: nothing stands or hangs before it, and the walker's own umbrella does not cover it. */
-  const inSight = (p: THREE.Vector3, c: THREE.PerspectiveCamera, w: { pos: THREE.Vector3; up: THREE.Vector3 }) => { const q = p.clone().project(c); if (Math.abs(q.x) > .9 || Math.abs(q.y) > .9 || q.z > 1) return false; const d = p.clone().sub(c.position), l = d.length(); d.divideScalar(l); const n = c.position.clone().addScaledVector(d, w.pos.clone().sub(c.position).dot(d)).sub(w.pos), h = n.dot(w.up), side = n.addScaledVector(w.up, -h).length(); return (h > 2.3 || side > .8) && !col.cast(c.position, d, l - 1) && !town.globes.some((g) => { const a = fold(g, c.position, L, TV).sub(c.position), t = a.dot(d); return t > 0 && a.lengthSq() - t * t < .16; }); };
-  let nudge = 0; const TV = V(), TV2 = V(); const SX = V(), SY = V();
+  /** What stands between the eye and somebody at p: nothing when it is null. */
+  const hidden = (p: THREE.Vector3, c: THREE.PerspectiveCamera, w: { pos: THREE.Vector3; up: THREE.Vector3 }) => {
+    const q = p.clone().project(c); if (Math.abs(q.x) > .9 || Math.abs(q.y) > .9 || q.z > 1) return 'the frame';
+    const d = p.clone().sub(c.position), l = d.length(); d.divideScalar(l);
+    const n = c.position.clone().addScaledVector(d, w.pos.clone().sub(c.position).dot(d)).sub(w.pos), h = n.dot(w.up), side = n.addScaledVector(w.up, -h).length(); if (h < 2.5 && side < .95) return 'the surveyor';
+    for (let t = 1; t < l + 1; t += .9) if (inTram(TV3.copy(c.position).addScaledVector(d, t))) return 'a tram';
+    if (col.cast(c.position, d, l - 1)) return 'the town';
+    return town.globes.some((g) => { const a = fold(g, c.position, L, TV).sub(c.position), t = a.dot(d); return t > 0 && a.lengthSq() - t * t < .16; }) ? 'a lantern' : null;
+  };
+  /** Out on the street, away from the fronts, whose awnings and signs hang before whatever is further on. */
+  const open = (w: Game['walker']) => { const s = way.under(w); return !!s && fold(w.pos, V().setFromMatrixPosition(F[s.r][s.k]), L, TV2).applyMatrix4(M1.copy(F[s.r][s.k]).invert()).z > -.7; };
+  let nudge = 0, shoulder = 1, sight: string | null = null; const TV = V(), TV2 = V(), TV3 = V(); const SX = V(), SY = V();
   const climb = (_n: THREE.Vector3, p: THREE.Vector3) => { for (const b of town.things) { const c = b.getCenter(TV); if (b.containsPoint(fold(p, c, L, TV2))) return false; } return !inTram(p, .02, 1.7); }; // the street beside a tram is still a street, and nobody squeezes up a tower behind one
 
   // ---- weather and company ---------------------------------------------------------------------------
@@ -237,15 +247,15 @@ export function cityWorld(game: Game): World {
       if (w.grounded && air) { air = false; const d = far.clone().sub(leap), fell = -d.dot(leapUp); d.addScaledVector(leapUp, fell); if (fell > L * .9 && d.length() < 6) g.wonder('fall'); }
       { const r = way.under(w)?.r ?? Math.max(rod, 0), b = w.pos.getComponent((r + 1) % 3), q = w.pos.getComponent((r + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), a = Math.atan2(cc, bb); // a terrace is left for another one only by standing in its street
         const al = far.getComponent(r); if (r !== rod || !w.grounded) { rod = r; ang = a; turned = 0; ax0 = al; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; g.measure('round', Math.abs(turned) / 6.25); if (Math.abs(turned) > 6.25 && Math.abs(al - ax0) < 14) { g.wonder('round'); turned = 0; ax0 = al; } if (Math.abs(al - ax0) > 20) { turned = 0; ax0 = al; } } }
-      { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .9 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16; if (ok && inSight(chest.clone().add(to).addScaledVector(w.up, .9), c, w)) { seen += dt; g.measure('back', seen / 2.5); if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else { seen = 0; seenFrom = far.getComponent(i) * d.getComponent(i); } }
+      { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .9 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16 && open(w); sight = ok ? hidden(chest.clone().add(to).addScaledVector(w.up, .9), c, w) : 'no walk'; if (!sight) { seen += dt; g.measure('back', seen / 2.5); if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else if (!ok) { seen = 0; seenFrom = far.getComponent(i) * d.getComponent(i); } }
       if (body) { hop = 0; if (riding !== body) { riding = body; ride = 0; } ride += (trams.find((q) => q.body === body)?.v ?? 0) * dt; g.measure('tram', ride / (L - .8)); if (ride > L - .8) g.wonder('tram'); } else if (w.grounded || (hop += dt) > 1.2) riding = null; // a hop on board is still the same ride
       { const a = fold(lampAt, w.pos, L, off).distanceTo(w.pos); if (a < 2.2) atLamp = true; if (fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.7) atPool = true; if (atLamp && atPool) g.wonder('lamp'); }
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {
       const o = g.orbit; if (o.overview > .1) { const min = .5 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6) o.dir.applyAxisAngle(o.up, dt * .1 * o.overview); }
-      if (o.dist < 14) { // a camera that brushes along a front moves away from it
-        const c = o.cam, x = SX.setFromMatrixColumn(c.matrixWorld, 0); let want = 0; for (const s of [1, -1]) { const h = col.cast(c.position, SY.copy(x).multiplyScalar(s), 1.5); if (h) want -= s * (1.5 - h.dist); } nudge += (want - nudge) * (1 - Math.exp(-dt * 6)); if (Math.abs(nudge) > 1e-3) { c.position.addScaledVector(x, nudge); c.updateMatrixWorld(); }
+      if (o.dist < 14) { // over the shoulder on the side with more room, so that whoever is a block ahead is not hidden behind the surveyor; along a front it moves away from it
+        const c = o.cam, x = SX.setFromMatrixColumn(c.matrixWorld, 0); const room = (s: number) => col.cast(c.position, SY.copy(x).multiplyScalar(s), 3.2)?.dist ?? 3.2, right = room(1), left = room(-1); if (Math.max(right, left) - (shoulder > 0 ? right : left) > .8) shoulder = -shoulder; const want = shoulder * Math.min(.2 * o.dist, 1.3) * (1 - o.overview) * THREE.MathUtils.clamp(((shoulder > 0 ? right : left) - .4) / 1.6, 0, 1) - Math.max(0, 1.5 - right) + Math.max(0, 1.5 - left); nudge += (want - nudge) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(nudge) > 1e-3) { c.position.addScaledVector(x, nudge); c.updateMatrixWorld(); }
       } else nudge = 0;
       const c = g.orbit.cam, k = section(g, eu, { from: 11, size: L * .5, depth: L * .95, front: 4 }); stone.side = k > 0 ? THREE.DoubleSide : THREE.FrontSide; rain.o.visible = g.orbit.dist < 26;
       { const x = Math.round(c.position.x / L), y = Math.round(c.position.y / L), z = Math.round(c.position.z / L); if (centre.x !== x || centre.y !== y || centre.z !== z) { // the drawn copies surround the eye, not the origin
@@ -256,7 +266,7 @@ export function cityWorld(game: Game): World {
     dispose() { glow.fluence.dispose(); glow.toward.dispose(); glow.source.dispose(); },
   };
   const ZERO = V(), leap = V(), leapUp = V(), TQ = new THREE.Quaternion(), TP = V(), CB = new THREE.Box3();
-  void beamUp; Object.defineProperty(world, 'debug', { get: () => ({ lanes: paper.lanes, pieces, way, parts: parts.map((p) => [p.mass.triangles, p.mid.triangles, p.fine.triangles]), cells, lights: town.lights.length, trams, torus, towers, F, lampAt, poolAt, pool, board: boardAt.clone().applyMatrix4(F[0][0]), seen, turned, ride, off: far.clone().sub(start) }) }); return world;
+  void beamUp; Object.defineProperty(world, 'debug', { get: () => ({ sight, lanes: paper.lanes, pieces, way, parts: parts.map((p) => [p.mass.triangles, p.mid.triangles, p.fine.triangles]), cells, lights: town.lights.length, trams, torus, towers, F, lampAt, poolAt, pool, board: boardAt.clone().applyMatrix4(F[0][0]), seen, turned, ride, off: far.clone().sub(start) }) }); return world;
 }
 /** Only what a vertex or sprite shader needs from the common source, precision included. */
 import { COMMON as COMMON_VERT } from '../engine/glsl';
