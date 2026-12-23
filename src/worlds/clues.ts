@@ -57,12 +57,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     whole: ['Step back until all of it fits.', 'Scroll out as far as it goes, then drag until you look straight down on it.'],
   },
   paper: {
-    flat: ['The sheets are open. Step on.'],
-    climb: ['Somebody has drawn a stair.'],
-    door: ['Drawn doors open too.'],
-    leaf: ['One leaf stands upright. Walk to its edge, and do not stop there.'],
-    thin: ['Go deep into a drawing, then look at it from the side.'],
-    table: ['On this table lies a drawing of this table. Walk on it.'],
+    flat: ['The drawings are open. Step in.', 'Walk straight into any drawing that stands upright, and go on along it.'],
+    climb: ['Somebody has drawn a stair.', 'A tall folded picture stands where the street ends. Step into it and follow its stair to the top.'],
+    door: ['Drawn doors open too.', 'Big prints hang along the left side of the table. Step into one, hold up at the stair, and walk into the door at its top.'],
+    leaf: ['A sheet of paper has two sides.', 'Step into any upright drawing, walk to the side edge of the sheet, and keep walking.'],
+    thin: ['One street is longer than the paper it is on.', 'Far along the left side of the table stands a white frame with a street in it. Walk down that street and out of the gate at its end.'],
+    table: ['On this table lies a drawing of this table.', 'It lies at the far end on the right, where the long scroll comes down. Walk about on it.'],
   },
   gyroid: {
     twin: ['Stand on the glass, and keep still.'],
