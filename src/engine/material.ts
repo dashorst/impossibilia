@@ -107,7 +107,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
           float t = dot(vW - uEye, f);
-          if (t < fl - 1.4) {
+          if (t < fl - 1.4 * uUnit) {
             float r = length(vW - uEye - f * t);
             float R = uCut.x * mix(.35, 1., sat(t / fl));
             if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard;
@@ -152,7 +152,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           if (d2 > R * R) continue;
           float d = sqrt(d2); L /= d;
           float w = sat(1. - d2 / (R * R)); w *= w;
-          float at = w / (d2 * .35 + .6);
+          float at = w / (d2 / (uUnit * uUnit) * .35 + .6);
           float nl = sat(dot(N, L) * .8 + .2);
           light += uLampCol[i] * at * nl;
           vec3 H = normalize(V + L);

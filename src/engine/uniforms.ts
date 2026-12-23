@@ -5,6 +5,8 @@ export const MAX_LAMPS = 10;
 /** Uniforms every material shares by reference. */
 export const U = {
   uTime: { value: 0 },
+  /** World length of one metre as the viewer feels it. Light, print and fog constants are measured in it. */
+  uUnit: { value: 1 },
   uEye: { value: new THREE.Vector3() },
   uFocus: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },

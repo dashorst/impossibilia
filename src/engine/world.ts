@@ -7,7 +7,7 @@ import type { Footing } from './walker';
 import type { Game } from './game';
 
 export interface Wonder { id: string; line: string }
-export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3 }
+export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3; /** Size, 1 by default. */ s?: number }
 export interface Lamp { p: THREE.Vector3; r: number; c: THREE.Color; flicker?: number }
 
 /** What a world is. Everything beyond the required fields is an opt-in hook the game calls when present. */
@@ -20,6 +20,8 @@ export interface World {
   tile: [number, number][]; tileColor: THREE.ColorRepresentation;
   tesserae: Tessera[];
   lamps?: Lamp[];
+  /** Symmetries under which the tesserae repeat, identity included. */
+  copies?: THREE.Matrix4[];
   /** Per-frame life of the world. Runs after the walker moved and before drawing. */
   update?(g: Game, dt: number): void;
   /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */

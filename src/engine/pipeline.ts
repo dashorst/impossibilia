@@ -125,10 +125,10 @@ export class Pipeline {
     this.pass('ao', /* glsl */ `
       layout(location=0) out vec4 o; uniform float uAoR;
       void main(){
-        float d = texture(tDepth, vUv).r; if (d >= 1.) { o = vec4(1., 0., 0., 1.); return; }
+        float R0 = uAoR * uUnit; float d = texture(tDepth, vUv).r; if (d >= 1.) { o = vec4(1., 0., 0., 1.); return; }
         vec3 P = viewPos(vUv, d); vec3 N = octDec(texture(tGeo, vUv).rg);
         vec3 V = normalize(-P);
-        float rpx = uAoR * uProj[1][1] * .5 / -P.z;           // radius in uv units of height
+        float rpx = R0 * uProj[1][1] * .5 / -P.z;           // radius in uv units of height
         rpx = min(rpx, .16);
         float asp = uTexel.x / uTexel.y;
         float a0 = ign(gl_FragCoord.xy) * PI; float j = fract(ign(gl_FragCoord.yx + 17.) + .5);
@@ -145,8 +145,8 @@ export class Pipeline {
             vec2 u1 = vUv + dir * t, u2 = vUv - dir * t;
             vec3 s1 = viewPos(u1, textureLod(tDepth, u1, 0.).r) - P, s2 = viewPos(u2, textureLod(tDepth, u2, 0.).r) - P;
             float l1 = length(s1), l2 = length(s2);
-            h1 = max(h1, mix(-1., dot(s1 / l1, V), sat(1.6 - l1 / uAoR * 1.4)));
-            h2 = max(h2, mix(-1., dot(s2 / l2, V), sat(1.6 - l2 / uAoR * 1.4)));
+            h1 = max(h1, mix(-1., dot(s1 / l1, V), sat(1.6 - l1 / R0 * 1.4)));
+            h2 = max(h2, mix(-1., dot(s2 / l2, V), sat(1.6 - l2 / R0 * 1.4)));
           }
           float b1 = acos(clamp(h1, -1., 1.)), b2 = -acos(clamp(h2, -1., 1.));
           b1 = nA + min(b1 - nA, PI * .5); b2 = nA + max(b2 - nA, -PI * .5);
@@ -184,9 +184,9 @@ export class Pipeline {
         vec3 L = vec3(0.); float T = 1.;
         // sun shafts through clear air, near field
         if (uShafts > 0.) {
-          float tm = min(tE, 70.); float sum = 0.;
+          float tm = min(tE, 70. * uUnit); float sum = 0.;
           for (int i = 0; i < 14; i++) { float t = (float(i) + j) / 14.; t = t * t * tm; sum += sh1(uEye + rd * t) * (2. * (float(i) + j) / 14.) ; }
-          L += uSunColor * ph * (sum / 14.) * (1. - exp(-tm * .012)) * uShafts;
+          L += uSunColor * ph * (sum / 14.) * (1. - exp(-tm / uUnit * .012)) * uShafts;
         }
         // rolling mist with a top surface
         if (uMist.x > 0.) {
@@ -227,7 +227,7 @@ export class Pipeline {
       void main(){
         float d = texture(tDepth, vUv).r; gl_FragDepth = d;
         vec3 c = texture(tColor, vUv).rgb;
-        if (d < 1.) { float a = texture(tAo, vUv).r; a = mix(1., a, exp(-linZ(d) * .006));
+        if (d < 1.) { float a = texture(tAo, vUv).r; a = mix(1., a, exp(-linZ(d) / uUnit * .006));
           c *= mix(mix(uAoTint, vec3(1.), .25), vec3(1.), pow(a, 1.35)); }
         vec4 v = texture(tVol, vUv); c = c * v.a + v.rgb;
         o = vec4(c, 1.);
@@ -264,7 +264,7 @@ export class Pipeline {
           nd = max(nd, 1. - dot(n0, octDec(texture(tGeo, vUv + vec2(0., t.y)).rg)));
           e = max(smoothstep(.02, .09, cr), smoothstep(.25, .75, nd) * .8);
         }
-        float far = exp(-z * .009);
+        float far = exp(-z / uUnit * .009);
         c += texture(tBloom, vUv).rgb * uBloomK;
         c *= uGrade.x;
         // engraving lives in the shadows of the coloured image
@@ -284,7 +284,7 @@ export class Pipeline {
         if (uRing.w > 0.) { vec3 wp = (uInvView * vec4(viewPos(vUv, min(d, .99999)), 1.)).xyz; float r = min(distance(wp, uRing.xyz), 400.);
           k = max(k, smoothstep(uRing.w - uRingW, uRing.w - uRingW * .35, r) * (1. - smoothstep(uRing.w - .25, uRing.w, r))); }
         if (k > 0.) {
-          float ln = g.b; ln *= 1. - e; float fd = exp(-z * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
+          float ln = g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
           vec3 pr = mix(uInkC, uPaper, ln) * (1. + (gr - .5) * .1);
           c = mix(c, pr, k);
         }
@@ -382,7 +382,7 @@ export class Pipeline {
   }
 
   private shadow(scene: THREE.Scene, target: THREE.WebGLRenderTarget, center: THREE.Vector3, reach: number, M: THREE.Matrix4, casters: THREE.Mesh[]) {
-    const c = this.shCam, D = 260;
+    const c = this.shCam, D = 260 * U.uUnit.value;
     c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 1; c.far = D * 2;
     c.up.set(0, 1, 0); if (Math.abs(U.uSunDir.value.y) > .98) c.up.set(0, 0, 1);
     c.position.copy(center).addScaledVector(U.uSunDir.value, D); c.lookAt(center); c.updateMatrixWorld(); c.updateProjectionMatrix();
@@ -403,7 +403,7 @@ export class Pipeline {
   private casters: THREE.Mesh[] = [];
   collect(scene: THREE.Scene) {
     this.casters = [];
-    scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as InkMaterial).shadowTwin) { m.layers.enable(LAYER.shadow); this.casters.push(m); } });
+    scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.noShadow && (m.material as InkMaterial).shadowTwin) { m.layers.enable(LAYER.shadow); this.casters.push(m); } });
   }
 
   /** `drawOpaque` lets a world add stencil portals; default draws the scene once. */
@@ -417,7 +417,7 @@ export class Pipeline {
     p.uNearFar.value.set(cam.near, cam.far);
 
     this.skyMesh.visible = false;
-    const r0 = this.shadowReach, r1 = Math.max(r0 * 4.2, 110);
+    const r0 = this.shadowReach * U.uUnit.value, r1 = Math.max(r0 * 4.2, 110 * U.uUnit.value);
     U.uShadowP.value.set(r0 * 2 / 2048, r1 * 2 / 2048, 2.4, 1);
     this.shadow(scene, this.sh0, shadowCenter, r0, U.uShadowM0.value, this.casters);
     this.shadow(scene, this.sh1, shadowCenter, r1, U.uShadowM1.value, this.casters);
