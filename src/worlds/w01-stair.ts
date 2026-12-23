@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
 import { drift, grass, leafMaterial } from '../engine/flora';
 import { Geo } from '../engine/geo';
@@ -159,6 +160,8 @@ export function stairWorld(game: Game): World {
   const bg = new Geo(71); bg.paint({ color: '#e0a94e', rough: .22, vary: 0 }); bg.sphere(.26, 0, 0, 0, 28); bg.with({ color: '#8c4a2a' }, () => { bg.lathe([[.262, -.03], [.266, 0], [.262, .03]], 28); }); const ball = add(bg, inkMaterial(ws, { grain: .2, surface: 's.metal = .75;' })); let ballS = 1.6, ballSpin = 0, ballBeside = 0;
 
   const collider = new Collider(col.collision());
+  const wicks = [new Wickstilt(ws, tc[1].clone().add(new THREE.Vector3(3, 0, 1)), 1, '#3b4a6e', 7), new Wickstilt(ws, tc[3].clone().add(new THREE.Vector3(2, 0, -2)), .8, '#6a3f52', 19), new Wickstilt(ws, new THREE.Vector3(4.5, GARDEN, -3), .65, '#3d5f56', 31)], homes = wicks.map((w) => w.pos.clone()); wicks.forEach((w) => { scene.add(w.root); lamps.push(w.lamp); });
+  const flock = new Foldwings(ws, 42, { center: new THREE.Vector3(0, 13, 0), radius: 21, height: 9, colors: ['#fff3dd', '#f4d9b4', '#e9a27a'] }); scene.add(flock.mesh); const footing = castGround(game);
   // ---- where the walker is ----------------------------------------------------------------------
   type Place = { on: 'flight'; s: number; v: number } | { on: 'landing'; base: number; q: THREE.Vector3 } | { on: 'bridge'; e: number; t: number; v: number } | { on: 'ground' };
   let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, climbedFrom = 0, levelFrom = -1, rising = false, runDir = 0, climbedSince = false;
@@ -251,7 +254,7 @@ export function stairWorld(game: Game): World {
 
     update(gm: Game, dt) {
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.solve(anchor, eye); lay();
+      ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt);
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .8 && ring.closure > .95) { turned += da; if (Math.abs(turned) > Math.PI * 1.9) gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } else turned *= Math.exp(-dt * .5);

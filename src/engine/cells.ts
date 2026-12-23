@@ -1,0 +1,18 @@
+import * as THREE from 'three';
+
+/** Draws one mesh once per group element, nearest first, skipping copies outside the view. */
+export class Cells {
+  readonly meshes: THREE.InstancedMesh[]; private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private sp = new THREE.Sphere();
+  constructor(parts: { geometry: THREE.BufferGeometry; material: THREE.Material; maxDist?: number }[], private transforms: THREE.Matrix4[], private radius: number, private center = new THREE.Vector3()) {
+    this.meshes = parts.map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, transforms.length); m.frustumCulled = false; m.userData.maxDist = p.maxDist ?? Infinity; return m; });
+  }
+  addTo(s: THREE.Object3D) { this.meshes.forEach((m) => s.add(m)); return this; }
+  /** Casters just outside the view still throw shadows into it, hence the margin. */
+  cull(cam: THREE.PerspectiveCamera, margin = 1.25) {
+    this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const eye = cam.position, vis: { m: THREE.Matrix4; d: number }[] = [];
+    for (const m of this.transforms) { const s = m.getMaxScaleOnAxis(); this.sp.center.copy(this.center).applyMatrix4(m); this.sp.radius = this.radius * s * margin; if (this.fr.intersectsSphere(this.sp)) vis.push({ m, d: this.sp.center.distanceTo(eye) - this.sp.radius }); }
+    vis.sort((a, b) => a.d - b.d); for (const mesh of this.meshes) { let n = 0; for (const v of vis) { if (v.d > mesh.userData.maxDist) break; mesh.setMatrixAt(n++, v.m); } mesh.count = n; mesh.instanceMatrix.needsUpdate = true; }
+  }
+}
+/** Translations of a cubic lattice, (2n+1)^3 of them. */
+export const lattice = (size: number, n: number) => { const o: THREE.Matrix4[] = []; for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) o.push(new THREE.Matrix4().makeTranslation(x * size, y * size, z * size)); return o; };

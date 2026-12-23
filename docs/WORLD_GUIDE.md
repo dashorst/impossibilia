@@ -1,0 +1,46 @@
+# Building a world
+
+Read `docs/DESIGN.md`, then `src/worlds/w01-stair.ts` (the reference for quality), then the engine files you use.
+A world is one file, `src/worlds/wNN-name.ts`, exporting a `WorldFactory`, plus one line in `src/worlds/index.ts`.
+Keep `index.ts` in keyboard order.
+
+## Originality
+
+The game is our own work. Use the mathematics (Penrose closure, tilings, minimal surfaces, hyperbolic space, scale
+symmetry), never a print. Do not recreate the composition, figures or creatures of any M.C. Escher work, or of any game,
+film or book. If someone could name the picture your scene comes from, change the scene.
+
+## The bar
+
+- The impossibility is real in the space, not painted. It survives walking through it and turning the camera all the way.
+- Someone who opens the world cold says "wow" within three seconds. Compose the spawn view and the zoomed-out view.
+- Its own palette, light, materials and weather. No two worlds may be mistaken for each other in a thumbnail.
+- Sunlit pale surfaces must not clip to white. Shadows carry a hue.
+- Detail at three distances: silhouette, architecture, hand-sized things.
+- Six wonders. Each fires only once the walker has really experienced it, through `game.wonder(id)`. One line each, plain,
+  dry, under 60 characters.
+- Twelve tesserae that lead the walker through the whole structure. All reachable on foot.
+- At least two kinds of passive creature: `Wickstilt` and `Foldwings` from `src/creatures`, or a new one of your own design.
+- 6 to 8 minutes of walking for someone who explores everything.
+- Budget at 1600x900 on this machine: GPU under 4.5 ms, under 2.5M triangles, under 250 draw calls.
+
+## Engine map
+
+- `geo.ts` bevelled geometry with a matrix stack; `collision()` gives the simplified solid shapes.
+- `kit.ts` arches, columns, stairs, domes, railings, windows, lanterns, trees, rocks.
+- `material.ts` `inkMaterial(ws, {...})`: hooks `vertex`, `surface`, `finish`. `WorldShader.warp` bends the whole world,
+  `WorldShader.sky` replaces the sky. Free uniforms: `uW`, `uW2`.
+- `walker.ts` `footing.mode`: `fixed` (one up) or `cling` (up follows the surface). `edge`: `hold` or `fall`.
+- `world.ts` hooks: `update`, `wrap` (return a symmetry of the world and walker, camera and cloth go through it unseen),
+  `move` (own the walking), `camera`, `draw` (portals), `placed`.
+- `cells.ts` one mesh drawn once per group element, culled. `water.ts` flowing water. `flora.ts` grass, leaves, drift.
+- `pipeline.ts` `Look` holds all light and print settings.
+
+## Working
+
+Run `npm ci`, then your own dev server: `npx vite --port <your port> --strictPort`. Set `BASE=http://127.0.0.1:<port>/`.
+`node tools/shot.mjs <world> "name=js"` writes `captures/w<world>-name.png` and prints GPU time, triangles and draw calls.
+The js runs with `(g, step)`: `g.put(pos, fwd)` moves the walker, `g.script` drives them, `step(n)` advances n frames.
+Look at your pictures with the Read tool after every change that affects them, and be a harsh critic. Expect ten or more rounds.
+Prove each wonder by scripting the walker into it with walking input, not by calling `wonder` yourself.
+Change engine files only for a bug or a small general addition. Commit those separately and list them in your report.
