@@ -12,6 +12,8 @@ export interface Footing {
   edge: 'hold' | 'fall';
   /** Smooth surface normal, when the world knows it better than its triangles do. */
   normal?: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Vector3;
+  /** The normal always points out of the solid, so it is never turned over to agree with the walker. For closed solids. */
+  sided?: boolean;
   /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
   climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
 }
@@ -74,10 +76,10 @@ export class Walker {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
     if (!h || h.n.dot(this.up) < .5) return false;
     this.pos.copy(h.p); this.body = h.body;
-    if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
+    if (this.footing.mode === 'cling') { const n = this.footing.normal ? this.footing.normal(this.pos, d.copy(h.n)) : h.n; if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); }
     return true;
   }
-  private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
+  private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
   private wrapEdge(col: Collider, mv: THREE.Vector3): boolean {
     const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L);
     const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, b.copy(dir).negate(), .9 * s);
