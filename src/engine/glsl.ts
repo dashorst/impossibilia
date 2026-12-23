@@ -126,12 +126,12 @@ float engrave(vec3 p, vec3 n, float tone){
   float t3 = sat((.2 - tone) * 2.2);
   float side = a.x + a.z;
   float r = 1.;
-  // walls carry level lines, floors carry diagonal lines
+  // walls carry level lines, floors carry diagonal lines; every factor is a multiple of .1, so a period of 100 units is seamless
   float wall = hatchLines(p.y, t1 * .74, wob);
-  float floorL = hatchLines((p.x + p.z) * .7071, t1 * .66, wob);
+  float floorL = hatchLines((p.x + p.z) * .7, t1 * .66, wob);
   r *= mix(floorL, wall, step(a.y, side));
   if (t2 > 0.) {
-    float d = mix((p.x - p.z) * .7071, (a.x > a.z ? p.z : p.x) * .8 + p.y * .6, step(a.y, side));
+    float d = mix((p.x - p.z) * .7, (a.x > a.z ? p.z : p.x) * .8 + p.y * .6, step(a.y, side));
     r *= hatchLines(d, t2 * .72, wob);
   }
   if (t3 > 0.) {

@@ -1,0 +1,5 @@
+// node tools/gpu.mjs <world> "name=js" ... : median GPU ms over 150 frames per view, measured in turn with world 1 so a busy card shows.
+import { open } from './harness.mjs';
+const [w, ...pairs] = process.argv.slice(2);
+const run = async (w, pairs) => { const { browser, page } = await open({ w }); for (const p of pairs) { const i = p.indexOf('='), r = await page.evaluate(async (js) => { const g = window.game, step = (n) => { for (let i = 0; i < n; i++) g.update(1 / 60); }; step(2); await new Function('g', 'step', `return (async()=>{${js}})()`)(g, step); const v = []; for (let i = 0; i < 150; i++) { g.pipe.gpuMs = 0; g.update(1 / 60); g.draw(); await new Promise((r) => setTimeout(r, 0)); if (g.pipe.gpuMs) v.push(g.pipe.gpuMs); } v.sort((a, b) => a - b); return `min ${v[0]?.toFixed(2)} p25 ${v[v.length >> 2]?.toFixed(2)} median ${v[v.length >> 1]?.toFixed(2)} ms, ${(g.pipe.gl.info.render.triangles / 1e6).toFixed(2)}M tris, ${g.pipe.gl.info.render.calls} calls`; }, p.slice(i + 1)); console.log(`w${w} ${p.slice(0, i)}: ${r}`); } await browser.close(); };
+await run('1', ['reference=']); await run(w, pairs);

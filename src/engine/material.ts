@@ -15,6 +15,10 @@ export interface WorldShader {
    * the light depends on the place: may recolour the sun, replace the ambient term and add unshadowed light to it.
    */
   light?: string;
+  /** GLSL run in every material after the lamps. May add to `light` and `spec`; `s`, `N`, `V`, `nv`, `vW` are ready. */
+  extraLight?: string;
+  /** GLSL run in every material on `vec3 col` after fog: glowing air, haze. */
+  air?: string;
   /** Up to this height above the walker's feet, what stands between eye and walker is cut away from top to bottom: for halls of columns. */
   tallCut?: number;
   /** Extra uniforms visible to every material of the world. */
@@ -170,6 +174,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           vec3 H = normalize(V + L);
           spec += uLampCol[i] * at * nl * min(ggx(sat(dot(N, H)), max(s.rough, .12)), 12.) * .06;
         }
+        ${ws.extraLight ?? ''}
         vec3 col = s.albedo * light * (1. - s.metal) + spec + s.emissive;
         ${o.finish ?? ''}
         float tone = luma(light) * .5 + luma(s.albedo) * .16;
@@ -179,6 +184,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         if (s.ink >= 0.) ink = s.ink; else if (s.hatch > 0.) ink = engrave(vP, normalize(vPN), tone);
         float fade = exp(-dist * uFog.x * .9);
         col = applyFog(col, vW);
+        ${ws.air ?? ''}
         oColor = vec4(min(col, vec3(60.)), 1.);
         oGeo = vec4(octEnc(normalize((viewMatrix * vec4(N, 0.)).xyz)), ink, s.hatch * fade);
       }`,

@@ -29,7 +29,7 @@ export class Audio {
   constructor(private g: Game) {
     g.input.onFirst.push(() => this.start());
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
-    g.on('wonder', () => this.found()); g.on('tessera', (e) => this.tile(e.count)); g.on('land', (e) => this.step(Math.min(1, e.speed * .12 + .4))); g.on('complete', () => this.found(12));
+    g.on('wonder', () => this.found()); g.on('tessera', (e) => this.tile(e.count)); g.on('land', (e) => this.step(Math.min(1, e.speed * .12 + .4))); g.on('complete', () => this.found(12)); g.on('chime', (e) => this.chime(e.note, e.far));
   }
   private start() {
     if (this.c) { void this.c.resume(); return; }
@@ -90,6 +90,8 @@ export class Audio {
     this.beat++; if (this.beat % 32 === 0) this.motif = this.phrase();
   }
   private found(k = 7) { if (!this.c) return; const t = this.c.currentTime + .02, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length; for (let i = 0; i < k; i++) { const m = s.root + 12 + s.scale[i % n] + 12 * Math.floor(i / n); this.tone(hz(m), t + i * .11, 5, .055, { fm: [2, .7], pan: (i % 2 ? 1 : -1) * .4, wet: 1, dry: .4 }); } this.tone(hz(s.root - 12), t, 6, .12, { type: 'triangle', attack: .05, wet: .7 }); this.burst(t, 2.6, .05, 5200, .7, { to: 700, wet: .9 }); }
+  /** A world rings something. `note` is a degree of its scale; `far` sounds from behind a wall. */
+  private chime(note: number, far: boolean) { if (!this.c) return; const t = this.c.currentTime + .01, s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length, f = hz(s.root + 24 + s.scale[note % n] + 12 * Math.floor(note / n)); for (const [m, v] of [[1, 1], [2.76, .4], [5.4, .18]]) this.tone(f * m, t, 5 / m, .06 * v * (far ? .6 : 1), { wet: 1, dry: far ? .04 : .5 }); }
   private tile(count: number) { if (!this.c) return; const t = this.c.currentTime, s = (PLAN[this.key] ?? PLAN.stair).score, d = count - 1, m = s.root + 24 + s.scale[d % s.scale.length] + 12 * Math.floor(d / s.scale.length); for (const [k, q] of [[0, 1], [.09, 1.5]]) this.tone(hz(m) * q, t + k, 1.8, .05, { fm: [4, .4], wet: .8, dry: .5 }); }
   private step(v: number) {
     if (!this.c) return; const t = this.c.currentTime, k = this.g.world.step?.(this.g) ?? (PLAN[this.key] ?? PLAN.stair).step, p = (this.side *= -1) * .12, r = .9 + this.R() * .2;
