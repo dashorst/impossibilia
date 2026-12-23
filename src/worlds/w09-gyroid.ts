@@ -272,6 +272,11 @@ export function gyroidWorld(game: Game): World {
     spawn: { p: spawnAt.p, fwd: spawnF, up: spawnAt.n },
     tile: [[-1, 0], [-.62, -.3], [-.2, -.24], [0, -.62], [.3, -.95], [.42, -.5], [.8, -.42], [1, 0], [.62, .3], [.2, .24], [0, .62], [-.3, .95], [-.42, .5], [-.8, .42]], tileColor: '#f08a7a',
     wrap: (g) => torus.wrap(g),
+    sound(g) { // two airs, and what is near
+      const p = g.walker.pos, d = .5 - extra.uSide.value * .5, ov = g.orbit.overview, fall = (q: V3, r: number) => 1 / (1 + (near(p, q) / r) ** 2); let wet = 0; for (const b of life.bowls) wet = Math.max(wet, b.side === side ? .7 * fall(b.at, 3) : b.full * fall(b.top.p, 4)); const gate = fall(GATE, 3);
+      return { choir: 1 - .85 * d + .3 * gate, wind: (1 - d) * (.6 + .4 * ov) + .8 * gate, drips: .15 + .85 * d, deep: .2 + .42 * d + .3 * ov, crickets: d * (1 - ov) * (1 - .7 * wet), water: wet * (1 - ov) };
+    },
+    step(g) { const p = g.walker.pos; return LENSES.some((c) => near(p, c) < LENS) ? 'glass' : life.bowls.some((b) => b.side === side && near(p, b.at) < b.r - .15) ? 'wet' : near(p, GATE) < DOOR + .5 ? 'metal' : bells.some((b) => near(p, b.there.p) < .65) ? 'metal' : side < 0 ? 'metal' : 'soft'; },
     placed(g) { torus.turns.set(0, 0, 0); side = Math.sign(depth(g.walker.pos)) || 1; extra.uSide.value = side; trail.length = 0; still = 0; crossed = 0; },
     update(g, dt) {
       const w = g.walker, c = g.orbit.cam;
