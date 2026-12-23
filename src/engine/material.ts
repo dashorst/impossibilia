@@ -49,6 +49,7 @@ VARY vec3 vW; VARY vec3 vN; VARY vec3 vP; VARY vec3 vPN; VARY vec4 vMat; VARY ve
 struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; float trans; float metal; float ao; };
 uniform vec4 uM;            // rough bias, grain, hatch, translucency
 uniform vec3 uTint;
+uniform vec4 uFeet;
 uniform vec4 uCut;          // walker cut-out: radius, on, 0, 0
 `;
 
@@ -107,7 +108,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         if (uCut.y > .5) {
           vec3 f = uFocus - uEye; float fl = length(f); f /= fl;
           float t = dot(vW - uEye, f);
-          if (t < fl - 1.4 * uUnit) {
+          if (t < fl - 1.4 * uUnit && (dot(vW, uFeet.xyz) > uFeet.w || dot(uEye, uFeet.xyz) < uFeet.w)) {
             float r = length(vW - uEye - f * t);
             float R = uCut.x * mix(.35, 1., sat(t / fl));
             if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard;

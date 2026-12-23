@@ -30,6 +30,8 @@ export const U = {
   uShadowM1: { value: new THREE.Matrix4() },
   uShadowP: { value: new THREE.Vector4(0.02, 0.1, 2.2, 1) },
   uHatchPx: { value: 5 },
+  /** Plane under the walker's feet; ground below it is never cut away. */
+  uFeet: { value: new THREE.Vector4(0, 1, 0, -1e9) },
   uCut: { value: new THREE.Vector4(2.2, 1, 0, 0) },
   uLampPos: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
   uLampCol: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color()) },
