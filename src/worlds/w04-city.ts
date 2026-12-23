@@ -11,7 +11,9 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { toward, watching } from '../engine/route';
+import type { Leg, Lamp, World } from '../engine/world';
+import { guide } from './city/guide';
 
 /*
  * The City Without Down.
@@ -317,11 +319,25 @@ export function cityWorld(game: Game): World {
   const tesserae = [pt(0, 0, 2, 0, 2.6), pt(0, 1, -6, 0, 1), pt(0, 2, 10, 0, 1.4), pt(0, 3, 4, 0, 1), pt(1, 0, -8, 0, 1.3), pt(1, 1, 5, 0, 2), pt(1, 2, 12, 0, 1.3), pt(1, 3, -3, 0, 1), pt(2, 0, 9, 0, 1.3), pt(2, 1, -7, 0, 1), pt(2, 2, -12, 0, 1.3), pt(2, 3, 2, 0, 1)];
   const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, start: 6.6, from: 13, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52 };
   let echo: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null;
+
+  // ---- a walk through all of it ----------------------------------------------------------------------
+  type Steer = Exclude<Leg, THREE.Vector3>;
+  const way = guide(L, F, towers, GAP), goal = (i: number, r: number, k: number, x: number, z: number): Leg => { const l = way.to(r, k, x, z, .3) as Steer; return (g, dt) => (g.save.tiles.city ?? []).includes(i) ? null : l(g, dt); };
+  /** Stand beside the tram until it is there, get on, and stay until it has brought its passenger back. */
+  const rideTram = (t: Tram): Leg => { const inside = V(), go = toward((g) => t.wait > .8 || g.walker.body === t.body ? g.walker.pos.clone().sub(inside.setY(0).transformDirection(t.body.matrix).multiplyScalar(3)) : fold(way.at(t.r, t.k, t.stop, 3.2), g.walker.pos, L), 0) as Steer; return (g, dt) => { const w = g.walker; if (g.got('tram')) return null; fold(w.pos, inside.setFromMatrixPosition(t.body.matrix), L, inside).applyMatrix4(t.body.inverse); return w.body === t.body && Math.hypot(inside.x, inside.z) < .4 || !w.body && t.wait <= .8 && Math.abs(inside.z) < 2 ? {} : go(g, dt); }; };
+  const boardP = boardAt.clone().applyMatrix4(F[0][0]);
+  const leapOff = (): Leg => { let gone = false; const z = AX[(0 + 2) % 3]; return (g) => { const w = g.walker, d = fold(boardP, w.pos, L).sub(w.pos); if (gone && w.grounded) return null; if (gone) return w.airTime < .45 ? { wish: z } : {}; if (d.clone().negate().dot(z) > 1.2 && Math.abs(d.x) < .6) { gone = true; return { wish: z, jump: true }; } return { wish: Math.abs(d.x) > .3 ? d.clone().setZ(Math.min(0, d.z + 2.6)).normalize() : z }; }; };
+  const along = (r: number, dir: number, until: (g: Game) => boolean): Leg => (g) => until(g) ? null : { wish: AX[r].clone().multiplyScalar(dir) };
+  /** Let a tram go by before stepping onto the rails. */
+  const mind = (l: Steer): Leg => (g, dt) => { const p = l(g, dt), w = g.walker; if (!p?.wish || w.body) return p; return trams.some((t) => { const q = fold(w.pos, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse), h = p.wish!.clone().transformDirection(t.body.inverse); return t.v > .5 && Math.abs(q.y) < .8 && q.x * t.dir > -3.6 && q.x * t.dir < 9 && Math.abs(q.z) > .9 && Math.abs(q.z) < 2 && h.z * q.z < -.2 * Math.abs(q.z); }) ? {} : p; };
+  const T = [[0, 0, 2, 2.6], [0, 1, -6, 1], [0, 2, 10, 1.4], [0, 3, 4, 1], [1, 0, -8, 1.3], [1, 1, 5, 2], [1, 2, 12, 1.3], [1, 3, -3, 1], [2, 0, 9, 1.3], [2, 1, -7, 1], [2, 2, -12, 1.3], [2, 3, 2, 1]];
+  const pick = (i: number) => goal(i, T[i][0], T[i][1], T[i][2], T[i][3]);
+  const route: Leg[] = ([rideTram(trams[0]), way.to(0, 0, -5, -1.25, .25), along(0, 1, (g) => g.got('return')), pick(0), way.to(0, 0, lx, -.9, 1.5), way.to(0, 0, boardAt.x, 4), leapOff(), toward((g) => way.under(g.walker) ? null : fold(way.at(0, 0, boardAt.x, 4.5), g.walker.pos, L), 0), way.to(0, 0, -7, 3), pick(1), way.to(0, 2, -6, -1), way.to(0, 3, -6, 1), way.to(0, 0, -1, -1), way.to(0, 1, -3, 0), pick(2), pick(3), pick(4), pick(5), pick(6), pick(7), pick(8), pick(9), pick(10), pick(11), way.to(pool.r, pool.k, pool.x, pool.z, .8)] as Leg[]).map((l) => watching(mind(l as Steer)));
   // what the walker has been through
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, atLamp = false, atPool = false;
 
   const world: World = {
-    key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb }, tesserae, lamps, cam,
+    key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb }, tesserae, lamps, cam, route,
     wonders: [
       { id: 'return', line: 'Straight on, all the way back.' },
       { id: 'fall', line: 'You fell off the street and onto it.' },
@@ -339,6 +355,7 @@ export function cityWorld(game: Game): World {
       const w = g.walker, c = g.orbit.cam;
       if (echoOf !== g.avatar) { echoOf = g.avatar; g.avatar.visible = false; g.avatar.root.visible = false; echo = new Echo(g.avatar.root, near27, scene); stilts.forEach((s) => { s.echo = new Echo(s.w.root, near27, scene, 2); s.w.root.visible = false; }); tiles = [g.tiles, g.tileCore].map((t) => { t.visible = false; const m = new THREE.InstancedMesh(t.geometry, t.material, t.count * 27); m.frustumCulled = false; scene.add(m); return m; }); }
       cam.focus.copy(w.pos); rain.uFall.value.lerp(w.up, 1 - Math.exp(-dt * 2.2)).normalize();
+      for (const t of tesserae) fold(t.p, w.pos, L, t.p); // the game looks for them where they are, not where they also are
       // trams keep a timetable, and wait for people
       for (const t of trams) { const q = fold(w.pos, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse), ahead = q.x * t.dir > 2.9 && q.x * t.dir < 7 && Math.abs(q.z) < 1.3 && Math.abs(q.y) < 1.5, left = mod((t.stop - t.s) * t.dir, L); let want = 6.4; if (t.wait > 0) { t.wait -= dt; want = 0; if (t.wait <= 0) t.s += t.dir * .02; } else if (left < 6.5) { want = Math.max(.35, left * .95); if (left < .06) { t.wait = 6.5; want = 0; t.s = t.stop; } } if (ahead) want = 0; t.v += Math.max(-9 * dt, Math.min(2.2 * dt, want - t.v)); if (want === 0 && t.wait > 0) t.v = 0; const s0 = t.s; t.s += t.v * t.dir * dt; if (Math.abs(t.s) > HALF) t.s -= Math.sign(t.s) * L; t.body.prev.copy(tramM(t, t.s - (t.v * t.dir * dt), M1)); t.body.matrix.copy(tramM(t, t.s, M1)); t.body.sync(); void s0; t.lamp.p.copy(fold(V(0, 1.7, 0).applyMatrix4(t.body.matrix), w.pos, L)); }
       for (const s of stilts) { const near = Object.create(g, { walker: { value: { pos: fold(w.pos, s.w.pos, L) } } }) as Game; s.w.update(near, ground, s.home, 4, dt); s.w.lamp.p.copy(fold(s.w.lamp.p, w.pos, L)); }
@@ -350,7 +367,8 @@ export function cityWorld(game: Game): World {
       if (!w.grounded && !air) { air = true; leap.copy(far); leapUp.copy(w.up); }
       if (!w.grounded && air) { const d = far.clone().sub(leap), fell = -d.dot(leapUp); if (fell > 9) { d.addScaledVector(leapUp, fell); if (d.length() > .4) w.vel.addScaledVector(d.normalize(), -dt * 5.5); } }
       if (w.grounded && air) { air = false; const d = far.clone().sub(leap), fell = -d.dot(leapUp); d.addScaledVector(leapUp, fell); if (fell > L * .9 && d.length() < 6) g.wonder('fall'); }
-      { let r = 0, best = 1e9, a = 0; for (let i = 0; i < 3; i++) { const b = w.pos.getComponent((i + 1) % 3), q = w.pos.getComponent((i + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), d = Math.max(Math.abs(bb), Math.abs(cc)); if (d < best) { best = d; r = i; a = Math.atan2(cc, bb); } } const al = far.getComponent(r); if (r !== rod || !onFoot) { rod = r; ang = a; turned = 0; ax0 = al; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; if (Math.abs(turned) > 6.25 && Math.abs(al - ax0) < 14) { g.wonder('round'); turned = 0; ax0 = al; } if (Math.abs(al - ax0) > 20) { turned = 0; ax0 = al; } } }
+      { const r = way.under(w)?.r ?? Math.max(rod, 0), b = w.pos.getComponent((r + 1) % 3), q = w.pos.getComponent((r + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), a = Math.atan2(cc, bb); // a terrace is left for another one only by standing in its street
+        const al = far.getComponent(r); if (r !== rod || !w.grounded) { rod = r; ang = a; turned = 0; ax0 = al; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; if (Math.abs(turned) > 6.25 && Math.abs(al - ax0) < 14) { g.wonder('round'); turned = 0; ax0 = al; } if (Math.abs(al - ax0) > 20) { turned = 0; ax0 = al; } } }
       { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .93 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16; if (ok && !col.cast(chest, d, L - 1)) { seen += dt; if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else { seen = 0; seenFrom = far.getComponent(i) * d.getComponent(i); } }
       if (body) { if (riding !== body) { riding = body; ride = 0; } const t = trams.find((q) => q.body === body)!; ride += t.v * dt; if (ride > L - .8) g.wonder('tram'); } else riding = null;
       { const a = fold(lampAt, w.pos, L, off).distanceTo(w.pos); if (a < 2.2) atLamp = true; if (fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.7) atPool = true; if (atLamp && atPool) g.wonder('lamp'); }

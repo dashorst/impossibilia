@@ -10,7 +10,9 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { comeBack, survey, toward, watching } from '../engine/route';
+import type { Lamp, Leg, World } from '../engine/world';
+import { Paths } from './gyroid/paths';
 
 /*
  * The Twin Labyrinths.
@@ -180,11 +182,9 @@ export function gyroidWorld(game: Game): World {
     for (const f of spots(side, 1.5, 150)) { const g = soft[i], n = 9 + (R() * 9 | 0); g.mat4(stand(f.p, f.n, R() * 6), () => { for (let q = 0; q < n; q++) { const a = R() * 6.283, r = Math.sqrt(R()) * .62, h = R.range(.25, .75), lean = R.range(.1, .35); g.at(Math.cos(a) * r, -.02, Math.sin(a) * r, () => { g.with({ color: i ? R.pick(['#1f8f7e', '#2fb39a', '#156a70']) : R.pick(['#e8a3a0', '#f3c9bb', '#d77f8c']), flex: 1, rough: .6 }, () => g.mesh([-.022, 0, 0, .022, 0, 0, .016, h * .55, lean * .4, -.016, h * .55, lean * .4, 0, h, lean], [0, .4, .9, 0, .4, .9, 0, .5, .8, 0, .5, .8, 0, .6, .8], [0, 1, 2, 0, 2, 3, 3, 2, 4], { flex: [0, 0, .5, .5, 1.3] })); if (q % 4 === 0) g.with({ color: i ? '#ffd27a' : '#fff0e2', glow: i ? 3.4 : 2.2, flex: 1.3, vary: 0 }, () => g.at(0, h, lean, () => g.lathe([[0, 0], [.028, .03], [0, .075]], 5))); }, R() * 6.283); } }); }
   }
   // a thread of light along the pearl side: from the hub to the gate
-  const graph = (() => { const adj: Map<number, V3>[] = S.p.map(() => new Map()); for (const q of S.quads) for (let i = 0; i < 4; i++) for (const j of [1, 2]) { const a = q[i], b = q[(i + j) % 4]; adj[a.v].set(b.v, b.s.clone().sub(a.s)); adj[b.v].set(a.v, a.s.clone().sub(b.s)); } const idx = (p: V3) => { let b = 0, d = 1e9; S.p.forEach((q, i) => { const e = near(q, p); if (e < d) { d = e; b = i; } }); return b; };
-    /** Shortest way over the net, as points of unwrapped space, first one nearest to `from`. */
-    return (from: V3, to: V3, avoid: { p: V3; r: number }[] = []) => { const a = idx(from), b = idx(to), D = new Float32Array(S.p.length).fill(1e9), prev = new Int32Array(S.p.length).fill(-1), done = new Uint8Array(S.p.length), heap: [number, number][] = [[0, a]]; D[a] = 0; const pop = () => { let m = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[m][0]) m = i; const r = heap[m]; heap[m] = heap[heap.length - 1]; heap.pop(); return r; }; while (heap.length) { const [d, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === b) break; for (const [v, s] of adj[u]) { let w = S.p[v].clone().add(s).distanceTo(S.p[u]); for (const q of avoid) if (near(S.p[v], q.p) < q.r) w *= 12; if (d + w < D[v]) { D[v] = d + w; prev[v] = u; heap.push([D[v], v]); } } } const o: number[] = []; for (let u = b; u >= 0; u = prev[u]) o.push(u); o.reverse(); const P = [wrapTo(S.p[o[0]], from)]; for (let i = 1; i < o.length; i++) P.push(P[i - 1].clone().add(S.p[o[i]].clone().add(adj[o[i - 1]].get(o[i])!).sub(S.p[o[i - 1]]))); return P; }; })();
+  const paths = new Paths(S.p, S.quads, L);
   const smooth = (P: V3[], side: number, lift: number) => { let q = P.map((p) => p.clone()); for (let it = 0; it < 14; it++) q = q.map((p, i) => i && i < q.length - 1 ? p.clone().multiplyScalar(2).add(q[i - 1]).add(q[i + 1]).multiplyScalar(.25) : p); return q.flatMap((p, i) => i + 1 < q.length ? [0, .25, .5, .75].map((t) => p.clone().lerp(q[i + 1], t)) : [p]).map((p) => foot(p, side, lift).p); };
-  const thread = smooth(graph(HUB, GATE, PLAIN.map((p) => ({ p, r: 3.4 }))), 1, .02).filter((p) => near(p, HUB) > LENS + .4 && near(p, GATE) > DOOR + .9 && !bells.some((b) => near(p, HUB.clone().multiplyScalar(2).sub(b.here.p)) < 1.3));
+  const thread = smooth(paths.way(HUB, GATE, PLAIN.map((p) => ({ p, r: 3.4 }))), 1, .02).filter((p) => near(p, HUB) > LENS + .4 && near(p, GATE) > DOOR + .9 && !bells.some((b) => near(p, HUB.clone().multiplyScalar(2).sub(b.here.p)) < 1.3));
   { const home = V(); for (let i = 0; i + 1 < thread.length; i += 1) { const a = thread[i], b = thread[i + 1]; if (a.distanceTo(b) > .9) continue; home.set(L * Math.round(a.x / L), L * Math.round(a.y / L), L * Math.round(a.z / L)); shine(orn[0], '#7ff0dc', 1.5, () => orn[0].tube([a.clone().sub(home), b.clone().sub(home)], .026, 4)); } }
 
   // ---- light and meshes ----------------------------------------------------------------------------
@@ -222,8 +222,18 @@ export function gyroidWorld(game: Game): World {
   let echo: Echo | null = null, twin: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null, side = 1, crossed = 0, still = 0, spun = 0, lastA = 0; const rung = new Set<number>(), trail: { p: V3; up: V3; at: number }[] = [], heading = V(), far = V(), under = new Set<Pool>(), look = [new THREE.Color('#e9a79a'), new THREE.Color('#0d4650'), new THREE.Color('#ffd9c6'), new THREE.Color('#1c7f86'), new THREE.Color('#d98a9c'), new THREE.Color('#071f33')], M1 = new THREE.Matrix4(), TP = V();
   const spawnF = nave[0].clone(), spawnAt = foot(HUB.clone().addScaledVector(nave[0], -3.3), 1);
 
+  // ---- a walk through all of it ----------------------------------------------------------------------
+  const door = { p: GATE, r: 3.4 }, mine = (i: number) => (g: Game) => (g.save.tiles.gyroid ?? []).includes(i);
+  /** Over the sheet to a point, by the shortest way that stays on this side. */
+  const to = (at: V3 | (() => V3), near = .6, until: (g: Game) => boolean = () => false): Leg => { let D: Float32Array | null = null, goal = V(); return toward((g) => { const p = g.walker.pos; if (until(g)) return null; if (!D) { goal = (typeof at === 'function' ? at() : at).clone(); D = paths.field(goal, [door]); } const q = fold(goal, p, L), d = q.clone().sub(p); d.addScaledVector(g.walker.up, -d.dot(g.walker.up)); return d.length() < near && q.distanceTo(p) < 3 ? null : q.distanceTo(p) < 2.4 ? q : paths.ahead(D, p, 2); }, 0); };
+  /** Up to the rim, over it and away on the other side. */
+  const through = (): Leg => { let from = 0; const n = V(); return (g) => { const w = g.walker, d = fold(GATE, w.pos, L, TP).clone().sub(w.pos); if (!from) { from = side; n.copy(w.up); } if (side !== from && d.length() > 3.3) return null; return { wish: side === from ? d.normalize().addScaledVector(n, -1.2) : d.negate().addScaledVector(n, -.4) }; }; };
+  const twinOf = (p: V3) => p.clone().negate(), ringing: Leg = (() => { let i = 0; return toward((g) => { if (g.got('chime')) return null; const t = fold(twinOf(bells[i % BELLS].here.p), g.walker.pos, L); if (t.distanceTo(g.walker.pos) < .95) i++; return t; }, 0); })();
+  const onward = (d: V3, until: (g: Game) => boolean): Leg => { const v = d.clone(); return (g) => { if (until(g)) return null; const w = g.walker; v.lerp(d, .02).addScaledVector(w.up, -v.dot(w.up)); if (v.length() < .15) v.copy(w.fwd); return { wish: v.normalize().clone() }; }; };
+  const tile = (i: number) => to(tesserae[i].p, .3, mine(i)), route: Leg[] = ([to(HUB, .5), (g: Game) => g.got('twin') ? null : {}, ringing, tile(0), tile(1), tile(2), to(() => [...under][0]?.c ?? pools[0].c, .3, (g) => g.got('pool')), tile(3), tile(4), tile(5), tile(6), onward(V(1, 0, 0), (g) => g.got('home')), to(GATE, 2.7), through(), tile(7), tile(8), tile(9), tile(10), tile(11), survey('both', false, .5), comeBack] as Leg[]).map((l) => watching(l));
+
   const world: World = {
-    key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam,
+    key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route,
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
@@ -241,6 +251,7 @@ export function gyroidWorld(game: Game): World {
       const w = g.walker, c = g.orbit.cam;
       if (echoOf !== g.avatar) { echoOf = g.avatar; g.avatar.visible = false; g.avatar.root.visible = false; echo = new Echo(g.avatar.root, near27, scene); twin = new Echo(g.avatar.root, near27, scene, 1.6, new THREE.Matrix4().makeScale(-1, -1, -1)); wicks.forEach((s) => { s.echo = new Echo(s.w.root, near27, scene, 2); s.w.root.visible = false; }); tiles = [g.tiles, g.tileCore].map((t) => { t.visible = false; const m = new THREE.InstancedMesh(t.geometry, t.material, t.count * 27); m.frustumCulled = false; scene.add(m); return m; }); }
       cam.focus.copy(w.pos); const d0 = depth(w.pos), gateD = near(w.pos, GATE);
+      for (const t of tesserae) fold(t.p, w.pos, L, t.p);
       // nobody falls through the sheet except at the gate
       if (!w.grounded && gateD > DOOR && side * d0 < half(w.pos) * .7) { settle(w.pos, side * half(w.pos)); const n = grad(w.pos).normalize().multiplyScalar(side); w.up.copy(n); w.fwd.addScaledVector(n, -w.fwd.dot(n)).normalize(); w.grounded = true; w.vy = 0; }
       const now = Math.sign(d0) || side; if (now !== side) { side = now; crossed = 1; trail.length = 0; } if (crossed && gateD > 3 && w.grounded) { crossed = 0; g.wonder('cross'); }
@@ -254,7 +265,7 @@ export function gyroidWorld(game: Game): World {
       if (w.grounded && w.speed > .5) { const v = w.vel.clone().normalize(); if (heading.lengthSq() < .1 || trail.length === 0) heading.copy(v); if (heading.dot(v) < -.35) { trail.length = 0; heading.copy(v); } heading.lerp(v, 1 - Math.exp(-dt * 2.5)).normalize(); const last = trail[trail.length - 1]; if (!last || last.p.distanceTo(far) > 1) { trail.push({ p: far.clone(), up: w.up.clone(), at: (last?.at ?? 0) + 1 }); for (const q of trail) { if (trail.length - trail.indexOf(q) < 22) break; const d = far.clone().sub(q.p), kx = Math.round(d.x / L), ky = Math.round(d.y / L), kz = Math.round(d.z / L); if ((kx || ky || kz) && d.sub(TP.set(kx, ky, kz).multiplyScalar(L)).length() < 3.4 && q.up.dot(w.up) > .5) { g.wonder('home'); trail.length = 0; break; } } } } else if (!w.grounded && w.airTime > 1.2) trail.length = 0;
       for (const p of pools) { if (p.side !== side) continue; const q = fold(p.c, w.pos, L), d = q.clone().sub(w.pos), l = d.length(); if (l < p.r - .2 && w.grounded && under.has(p)) g.wonder('pool'); if (l > 4 && l < 17 && d.dot(w.up) / l > .62 && !under.has(p)) { const eye = w.pos.clone().addScaledVector(w.up, 1.3), top = foot(q, side, .5).p, to = top.sub(eye), h = to.length(); if (!col.cast(eye, to.normalize(), h - .1)) under.add(p); } }
       { const o = g.orbit; if (o.overview > .85) { const a = c.position.clone().sub(o.target).normalize(), r0 = V().crossVectors(o.up, REF).normalize(), f0 = V().crossVectors(r0, o.up), an = Math.atan2(a.dot(r0), a.dot(f0)), da = Math.atan2(Math.sin(an - lastA), Math.cos(an - lastA)); lastA = an; if (Math.abs(da) < .5) spun += da; if (Math.abs(spun) > 1.5) g.wonder('both', w.pos); } else spun = 0; }
-      (world as any).debug = { side, nave, depth: d0, HUB, GATE, LENSES, pools, under, graph, foot, bells, thread, trail, torus, parts, quads: S.quads.length, lights: lights.length, bone, wicks };
+      (world as any).debug = { side, nave, depth: d0, HUB, GATE, LENSES, pools, under, foot, bells, thread, trail, torus, parts, quads: S.quads.length, lights: lights.length, bone, wicks };
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {
