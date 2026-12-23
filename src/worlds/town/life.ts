@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import { Geo } from '../../engine/geo';
-import { inkMaterial, type WorldShader } from '../../engine/material';
+import { inkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
 import { rng } from '../../engine/noise';
 import type { Lamp } from '../../engine/world';
 import { church, house, T, windmill } from './houses';
@@ -20,6 +20,14 @@ const inSight = (gm: Game, x: number, z: number, reach: number) => { const c = g
 /** The walker in the metres of the street at x: along it, up, and away from the centre. */
 export const localTo = (x: number, p: THREE.Vector3) => p.clone().applyMatrix4(frame(x).invert());
 
+export const crab = (g: Geo) => {
+  g.paint({ collide: false, vary: .02 });
+  g.with({ flex: -1 }, () => g.at(0, .02, 0, () => house(g, 0, { w: 4, d: 3.8, y0: 0, y1: 3.3, z: 0, color: T.white, trim: T.blue, faces: [{ side: 1, door: true, from: .1, to: 3.2 }, { side: -1, from: .1, to: 3.2 }], roof: 'dome', seed: 41 }, rng(41)), 0, .245)); g.with({ flex: -2 }, () => g.at(0, .02, 0, () => windmill(g, 1), 0, .2)); g.with({ flex: -3 }, () => g.at(0, .02, 0, () => church(g, 1), Math.PI, .115));
+  g.with({ color: '#e8743c', rough: .5, flex: 1 }, () => { g.at(0, .1, .1, () => g.sphere(.3, 0, 0, 0, 16, .42)); g.at(0, .1, .44, () => g.sphere(.17, 0, 0, 0, 12, .7)); for (const s of [-1, 1]) { g.tube([V(s * .2, .08, .42), V(s * .36, .1, .56), V(s * .3, .1, .72)], .045, 7); g.at(s * .27, .11, .8, () => { g.sphere(.1, 0, 0, 0, 10, .75); for (const q of [-1, 1]) g.at(q * .045, 0, .07, () => g.lathe([[.045, 0], [.035, .08], [0, .17]], 7), 0, 1, Math.PI / 2 - .1, 0); }, -s * .5); g.tube([V(s * .07, .16, .5), V(s * .1, .3, .56)], .018, 5); g.with({ color: '#f7f3ea' }, () => g.sphere(.05, s * .1, .33, .57, 10)); g.with({ color: '#1b2030', rough: .2 }, () => g.sphere(.03, s * .1, .335, .605, 8)); } });
+  g.with({ color: '#d9602c', rough: .55 }, () => { let i = 0; for (const s of [-1, 1]) for (const z of [.22, .02, -.18]) { const k = i++; g.tube([V(s * .2, .08, z), V(s * .52, .17, z * 1.5), V(s * .7, .02, z * 1.8), V(s * .76, -.2, z * 1.9)], (t) => .042 * (1 - t * .65), 6, { flex: (t) => 2 + k + t * .9 }); } });
+};
+/** aPh holds how far it has risen, the phase of its walk and how wide the steps are; aKind says which building it carries. */
+export const CRAB: InkOptions = { common: decl('vec3', 'aPh') + decl('float', 'aKind'), vertex: '{ float f = aMat.z; if (f < -.5) { if (abs(-f - 1. - aKind) > .5) p = vec3(0., -.1, 0.); } else if (f > .5) { if (f > 1.5) { float i = floor(f - 2.), t = (f - 2. - i) / .9, a = aPh.y + i * 2.1; p.y += max(0., sin(a)) * t * .15 * aPh.z; p.x += cos(a) * t * .1 * aPh.z; } p = mix(vec3(0., .14, .1), p, mix(.2, 1., aPh.x)); } p.y += .2 * aPh.x + .015 * sin(aPh.y * 2.) * aPh.z; }' };
 /**
  * Hermit crabs that live in houses of this town, down to the painted doors. At rest they sit in a spiral, each a little larger than the
  * one before, and look like a model of the place. They get up when somebody comes close, and sit down again when nobody is looking.
@@ -28,11 +36,8 @@ export class Crabs {
   private m: THREE.InstancedMesh; private ph: THREE.InstancedBufferAttribute; private kind: THREE.InstancedBufferAttribute; private all: { hx: number; hz: number; x: number; z: number; yaw: number; home: number; s: number; rise: number; walk: number; go: number; fear: number }[] = [];
   static readonly N = 15;
   constructor(scene: THREE.Scene, ws: WorldShader) {
-    const g = new Geo(71); g.paint({ collide: false, vary: .02 });
-    g.with({ flex: -1 }, () => g.at(0, .02, 0, () => house(g, 0, { w: 4, d: 3.8, y0: 0, y1: 3.3, z: 0, color: T.white, trim: T.blue, faces: [{ side: 1, door: true, from: .1, to: 3.2 }, { side: -1, from: .1, to: 3.2 }], roof: 'dome', seed: 41 }, rng(41)), 0, .245)); g.with({ flex: -2 }, () => g.at(0, .02, 0, () => windmill(g, 1), 0, .2)); g.with({ flex: -3 }, () => g.at(0, .02, 0, () => church(g, 1), Math.PI, .115));
-    g.with({ color: '#e8743c', rough: .5, flex: 1 }, () => { g.at(0, .1, .1, () => g.sphere(.3, 0, 0, 0, 16, .42)); g.at(0, .1, .44, () => g.sphere(.17, 0, 0, 0, 12, .7)); for (const s of [-1, 1]) { g.tube([V(s * .2, .08, .42), V(s * .36, .1, .56), V(s * .3, .1, .72)], .045, 7); g.at(s * .27, .11, .8, () => { g.sphere(.1, 0, 0, 0, 10, .75); for (const q of [-1, 1]) g.at(q * .045, 0, .07, () => g.lathe([[.045, 0], [.035, .08], [0, .17]], 7), 0, 1, Math.PI / 2 - .1, 0); }, -s * .5); g.tube([V(s * .07, .16, .5), V(s * .1, .3, .56)], .018, 5); g.with({ color: '#f7f3ea' }, () => g.sphere(.05, s * .1, .33, .57, 10)); g.with({ color: '#1b2030', rough: .2 }, () => g.sphere(.03, s * .1, .335, .605, 8)); } });
-    g.with({ color: '#d9602c', rough: .55 }, () => { let i = 0; for (const s of [-1, 1]) for (const z of [.22, .02, -.18]) { const k = i++; g.tube([V(s * .2, .08, z), V(s * .52, .17, z * 1.5), V(s * .7, .02, z * 1.8), V(s * .76, -.2, z * 1.9)], (t) => .042 * (1 - t * .65), 6, { flex: (t) => 2 + k + t * .9 }); } });
-    const n = Crabs.N * COPIES.length; this.m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { common: decl('vec3', 'aPh') + decl('float', 'aKind'), vertex: '{ float f = aMat.z; if (f < -.5) { if (abs(-f - 1. - aKind) > .5) p = vec3(0., -.1, 0.); } else if (f > .5) { if (f > 1.5) { float i = floor(f - 2.), t = (f - 2. - i) / .9, a = aPh.y + i * 2.1; p.y += max(0., sin(a)) * t * .15 * aPh.z; p.x += cos(a) * t * .1 * aPh.z; } p = mix(vec3(0., .14, .1), p, mix(.2, 1., aPh.x)); } p.y += .2 * aPh.x + .015 * sin(aPh.y * 2.) * aPh.z; }' }), n); this.m.frustumCulled = false; scene.add(this.m);
+    const g = new Geo(71); crab(g);
+    const n = Crabs.N * COPIES.length; this.m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, CRAB), n); this.m.frustumCulled = false; scene.add(this.m);
     this.ph = attr(this.m, 'aPh', 3); this.kind = attr(this.m, 'aKind', 1); const c = new THREE.Color(), R = rng(9), cols = ['#ffffff', '#fff3e6', '#ffe6da', '#e6f0fa', '#ffffff'];
     for (let i = 0; i < Crabs.N; i++) { const a = -.5 + i * .47, r = 1.05 * Math.exp(.083 * i), yaw = Math.atan2(Math.cos(a), Math.sin(a)); this.all.push({ hx: COVE.x + Math.cos(a) * r, hz: COVE.z + Math.sin(a) * r, x: COVE.x + Math.cos(a) * r, z: COVE.z + Math.sin(a) * r, yaw, home: yaw, s: .31 * r, rise: 0, walk: R() * 6, go: 0, fear: 0 }); const kind = [0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 2, 0, 1, 0, 0][i], col = c.set(cols[i % cols.length]); COPIES.forEach((_, k) => { this.kind.setX(i + k * Crabs.N, kind); this.m.setColorAt(i + k * Crabs.N, col); }); }
   }

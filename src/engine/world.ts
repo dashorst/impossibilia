@@ -44,10 +44,14 @@ export interface World {
   draw?(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game): void;
   /** How loud each layer of the world's ambience is here and now, 0..1. A layer that is left out plays at full level. */
   sound?(g: Game): Partial<Record<keyof Ambience, number>>;
+  /** How many voices of the canon sing here, 1 to 5. Left out, three come in one after another. */
+  canon?(g: Game): number;
   /** What the walker treads on here, for the sound of the step. */
   step?(g: Game): Step;
   dispose?(): void;
   /** Seconds of falling after which the walker is taken to be lost and comes back in from above. 2.2 unless the world has a longer fall in it. */
   fall?: number;
 }
+/** Worlds 0 to 9 are plates: they have a key, a place in the folio and a band on the cloak. What comes after them is where they lead, is never finished itself and opens when all ten are. */
+export const PLATES = 10;
 export type WorldFactory = (g: Game) => World;

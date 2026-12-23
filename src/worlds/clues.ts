@@ -80,4 +80,7 @@ export const CLUES: Record<string, Record<string, string>> = {
     rooms: 'Go in by the same door in every season.',
     above: 'Step back until you can see all the weather there is.',
   },
+  coda: {
+    zero: 'Follow the tape until there is no more of it to measure.',
+  },
 };

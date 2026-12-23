@@ -114,9 +114,9 @@ vec3 skyColor(vec3 d){
 }`;
 
 /** Paint pattern 1 is thatch, 2 is hay: combed strands that run down the slope of whatever they cover. */
-const STRAW = /* glsl */ `if (vMat.w > .5) { float a = vMat.w < 1.5 ? vP.x * 7. : atan(vP.z, vP.x) * 9., y = vP.y; float st = texture(uNoise, vec3(a * .9, y * .22, .3)).b, sm = texture(uNoise, vec3(a * 2.3, y * .5, .7)).b, br = texture(uNoise, vP * .35).r; float lay = fract(y * 1.6 + st * .35); s.albedo *= (.5 + st * .75 + sm * .4) * (.72 + .4 * smoothstep(0., .35, lay)) * (.8 + br * .4); }`;
+export const STRAW = /* glsl */ `if (vMat.w > .5) { float a = vMat.w < 1.5 ? vP.x * 7. : atan(vP.z, vP.x) * 9., y = vP.y; float st = texture(uNoise, vec3(a * .9, y * .22, .3)).b, sm = texture(uNoise, vec3(a * 2.3, y * .5, .7)).b, br = texture(uNoise, vP * .35).r; float lay = fract(y * 1.6 + st * .35); s.albedo *= (.5 + st * .75 + sm * .4) * (.72 + .4 * smoothstep(0., .35, lay)) * (.8 + br * .4); }`;
 /** Thatched cottage, door toward +z. */
-function cottage(g: Geo, glow: number, o: { wall?: string; door?: string } = {}) {
+export function cottage(g: Geo, glow: number, o: { wall?: string; door?: string } = {}) {
   const w = 5.4, d = 4, hw = w / 2, hd = d / 2, wall = o.wall ?? '#e6d8bb', beam = '#5d4433', pane = glow ? '#ffb35c' : '#5d7f9c';
   g.with({ color: '#9a8f86', vary: .1 }, () => g.box(w + .2, 1.25, d + .2, 0, -.85, 0, .06));
   g.with({ color: wall }, () => { g.box(w, 2.3, d, 0, .3, 0, .05); for (const s of [-1, 1]) g.at(s * (hw - .09), 2.55, 0, () => g.extrude([[-hd, 0], [hd, 0], [0, 1.95]], .18), Math.PI / 2); });
@@ -130,7 +130,7 @@ function cottage(g: Geo, glow: number, o: { wall?: string; door?: string } = {})
   for (const [x, z, r] of [[-1.65, hd, 0], [1.65, hd, 0], [-1.3, -hd, Math.PI], [1.3, -hd, Math.PI], [hw, 0, Math.PI / 2], [-hw, .8, -Math.PI / 2]]) g.at(x, 1.05, z, () => { windowBay(g, .8, 1, { glow, pane, frame: '#f0e6d0', arched: false, shutters: Math.abs(z) > 1 && r === 0 ? o.door ?? '#3f6b62' : undefined }); g.with({ color: '#7b5638', collide: false }, () => g.box(.95, .2, .24, 0, -.38, .2, .02)); for (let i = 0; i < 9; i++) g.with({ color: g.rnd.pick(['#e8536a', '#f7c948', '#f2f0ea', '#8a6fd1']), collide: false, vary: .1 }, () => g.sphere(.055 + g.rnd() * .03, (i - 4) * .1, -.13 + g.rnd() * .09, .2 + (g.rnd() - .5) * .14, 6)); }, r);
 }
 
-function windmill(g: Geo) {
+export function windmill(g: Geo) {
   g.with({ color: '#a89c90', vary: .1 }, () => g.lathe([[2.75, -.9], [2.75, .1], [2.6, .5]], 28));
   g.with({ color: '#e9dec6' }, () => g.lathe([[2.5, .4], [2.3, 2.6], [1.75, 8.2], [1.72, 8.4]], 28));
   g.with({ color: '#7b5638', collide: false }, () => { g.lathe([[2.4, 3], [3.35, 3.05], [3.4, 3.2], [2.3, 3.2]], 28); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; g.at(cos(a) * 3.25, 3.2, sin(a) * 3.25, () => g.box(.08, .85, .08, 0, 0, 0, .01)); if (i % 2) g.tube([new V3(cos(a) * 2.42, 1.9, sin(a) * 2.42), new V3(cos(a) * 3.2, 3.05, sin(a) * 3.2)], .06, 5); } g.lathe([[3.2, 4], [3.32, 4], [3.32, 4.09], [3.2, 4.09], [3.2, 4]], 28); });
@@ -139,12 +139,12 @@ function windmill(g: Geo) {
   g.with({ color: '#7b5638', collide: false }, () => g.at(0, 9.05, 1.7, () => g.lathe([[.22, 0], [.22, .9], [.32, .95], [.32, 1.15], [0, 1.2]], 12), 0, 1, Math.PI / 2));
 }
 /** Four lattice sails in the xy plane, turning about z. */
-function sails(g: Geo) {
+export function sails(g: Geo) {
   g.paint({ color: '#7b5638', collide: false });
   for (let i = 0; i < 4; i++) g.at(0, 0, 0, () => { g.box(.15, 5.9, .12, 0, .1, 0, .02); for (let j = 0; j < 12; j++) g.box(1.3, .05, .05, .55, 1.1 + j * .42, 0, .008); for (const x of [.55, 1.18]) g.box(.05, 4.85, .05, x, 1, 0, .008); g.with({ color: '#f3e8d0', flex: 0 }, () => g.box(.98, 4.4, .02, .62, 1.25, -.045, .005)); }, 0, 1, 0, i * Math.PI / 2 + .3);
 }
 /** Dandle: a grazing creature with a dandelion clock for a fleece. Our own animal; it lets a few seeds go when you come near. */
-function dandle(g: Geo) {
+export function dandle(g: Geo) {
   g.paint({ color: '#6d5a4a', rough: .9, collide: false, vary: .04 }); g.sphere(.27, 0, .62, 0, 14, .85);
   for (const [x, z] of [[-.13, -.16], [.13, -.16], [-.13, .16], [.13, .16]]) g.at(x, 0, z, () => g.lathe([[.045, 0], [.05, .05], [.028, .1], [.035, .5]], 7));
   g.with({ color: '#3a2f38' }, () => { g.at(0, .6, .36, () => g.sphere(.115, 0, 0, 0, 12, 1.15), 0, 1, .5); for (const s of [-1, 1]) g.at(s * .1, .72, .33, () => g.lathe([[0, 0], [.03, .03], [.036, .12], [0, .2]], 6), 0, 1, .2, -s * 1.1); }); g.with({ color: '#fff4d8', glow: .3 }, () => { for (const s of [-1, 1]) g.sphere(.017, s * .055, .66, .455, 6); });

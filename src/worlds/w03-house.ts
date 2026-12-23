@@ -88,14 +88,18 @@ const PATTERNS = /* glsl */ `
     float wv = .8 + .2 * sin(v * 160.) * smoothstep(9., 3., distance(vW, uEye)) + g2 * .5; s.albedo = c * wv * (1. + g1 * .5); s.rough = .95; }
 }`;
 
+export const moth = (g: Geo) => {
+  g.paint({ color: '#f0e2c2', rough: .9, vary: 0, collide: false });
+  for (const s of [-1, 1]) for (let l = 0; l < 3; l++) { const P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], C: number[] = [], n = 4; for (let i = 0; i <= n; i++) { const x = i / n; for (const z of [-.2, .2]) { P.push(s * x * (.27 - l * .02), .012 - l * .008 + Math.sin(x * Math.PI) * .02 * (1 - l * .4), z * (1 - l * .06)); N.push(0, 1, 0); F.push(x * (1 + l * .06)); const c = new THREE.Color(l === 2 ? '#7a2c22' : '#f0e2c2'); C.push(c.r, c.g, c.b); } if (i < n) { const q = i * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } g.mesh(P, N, I, { flex: F, colors: C }); }
+};
+export const MOTH: InkOptions = { side: THREE.DoubleSide, solid: true, grain: .1, translucency: .4, vertex: '{ float f = sin(uTime * (5. + vSeed * 3.) + vSeed * 40.); float a = aMat.z * (f * .75 + .25); float r = abs(p.x); p.x = sign(p.x) * r * cos(a); p.y += r * sin(a); nrm = normalize(vec3(-sign(p.x) * sin(a), cos(a), 0.)); }' };
 /** An open volume with two flapping leaves. They circle in the air of one floor and take that floor's word for what is up. */
 class Bookmoths {
   readonly mesh: THREE.InstancedMesh; private s: { k: number; c: V3; r: number; h: number; sp: number; ph: number }[] = []; private near: number[] = [];
   constructor(mat: (o: InkOptions) => THREE.Material, spots: { k: number; x: number; z: number; n: number }[], R0: ReturnType<typeof rng>) {
-    const g = new Geo(8); g.paint({ color: '#f0e2c2', rough: .9, vary: 0, collide: false });
-    for (const s of [-1, 1]) for (let l = 0; l < 3; l++) { const P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], C: number[] = [], n = 4; for (let i = 0; i <= n; i++) { const x = i / n; for (const z of [-.2, .2]) { P.push(s * x * (.27 - l * .02), .012 - l * .008 + Math.sin(x * Math.PI) * .02 * (1 - l * .4), z * (1 - l * .06)); N.push(0, 1, 0); F.push(x * (1 + l * .06)); const c = new THREE.Color(l === 2 ? '#7a2c22' : '#f0e2c2'); C.push(c.r, c.g, c.b); } if (i < n) { const q = i * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } g.mesh(P, N, I, { flex: F, colors: C }); }
+    const g = new Geo(8); moth(g);
     let n = 0; spots.forEach((q) => { for (let i = 0; i < q.n; i++) { this.s.push({ k: q.k, c: V(q.x, 0, q.z), r: 1.5 + R0() * 4.5, h: 2.6 + R0() * 3.4, sp: .28 + R0() * .3, ph: R0() * 9 }); this.near.push(0); n++; } });
-    this.mesh = new THREE.InstancedMesh(g.build(), mat({ side: THREE.DoubleSide, solid: true, grain: .1, translucency: .4, vertex: '{ float f = sin(uTime * (5. + vSeed * 3.) + vSeed * 40.); float a = aMat.z * (f * .75 + .25); float r = abs(p.x); p.x = sign(p.x) * r * cos(a); p.y += r * sin(a); nrm = normalize(vec3(-sign(p.x) * sin(a), cos(a), 0.)); }' }), n); this.mesh.frustumCulled = false;
+    this.mesh = new THREE.InstancedMesh(g.build(), mat(MOTH), n); this.mesh.frustumCulled = false;
   }
   update(g: Game, dt: number) {
     const m = new THREE.Matrix4(), a = V(), b = V(), c = V(), w = g.walker;
