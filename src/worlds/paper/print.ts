@@ -101,10 +101,10 @@ function glyphs() {
   const t = new THREE.DataTexture(data, S, S, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-export interface PrintUniforms { [k: string]: THREE.IUniform; uGlyph: THREE.IUniform; uPool: THREE.IUniform; uMap: THREE.IUniform; uMapOn: THREE.IUniform; uGate: THREE.IUniform; uGateIn: THREE.IUniform; uAhead: THREE.IUniform; uLeaf: THREE.IUniform; uPgN: THREE.IUniform; uPgY: THREE.IUniform; uSq: THREE.IUniform; uPx: THREE.IUniform; uBake: THREE.IUniform }
+export interface PrintUniforms { [k: string]: THREE.IUniform; uGlyph: THREE.IUniform; uPool: THREE.IUniform; uMap: THREE.IUniform; uMapOn: THREE.IUniform; uDark: THREE.IUniform; uAhead: THREE.IUniform; uLeaf: THREE.IUniform; uPgN: THREE.IUniform; uPgY: THREE.IUniform; uSq: THREE.IUniform; uPx: THREE.IUniform; uBake: THREE.IUniform }
 export const printUniforms = (): PrintUniforms => ({
   uGlyph: { value: glyphs() }, uPool: { value: new THREE.Vector4(-10, -4, 138, 104) }, uMap: { value: null }, uMapOn: { value: 0 },
-  uGate: { value: new THREE.Vector4() }, uGateIn: { value: 0 }, uAhead: { value: new THREE.Vector3(0, 0, 1) }, uLeaf: { value: new THREE.Vector4() },
+  uDark: { value: 0 }, uAhead: { value: new THREE.Vector3(0, 1, 0) }, uLeaf: { value: new THREE.Vector4() },
   uPgN: { value: new THREE.Vector3(0, 0, 1) }, uPgY: { value: new THREE.Vector3(0, 1, 0) }, uSq: { value: 1 }, uPx: { value: 6 }, uBake: { value: 0 },
 });
 
@@ -113,7 +113,7 @@ const COMMON = /* glsl */ `
 in vec4 aEdge;
 #endif
 VARY vec4 vE; VARY float vFlat;
-uniform sampler2D uGlyph, uMap; uniform vec4 uPool, uGate, uLeaf; uniform float uGateIn, uMapOn, uSq, uPx, uBake; uniform vec3 uAhead, uPgN, uPgY;
+uniform sampler2D uGlyph, uMap; uniform vec4 uPool, uLeaf; uniform float uMapOn, uSq, uPx, uBake; uniform vec3 uAhead, uPgN, uPgY;
 #define fall(a, b, x) (1. - smoothstep(a, b, x))
 float lampPool(vec3 w){ vec2 q = (w.xz - uPool.xy) / uPool.zw; return 1. - smoothstep(.62, 1.22, length(q)); }
 `;
@@ -123,18 +123,18 @@ const PRESS = /* glsl */ `
 // ruled lines that keep their pitch on screen; width 0..1 of the pitch
 float rule(float c, float width, float px){
   float fw = length(vec2(dFdx(c), dFdy(c))) + 1e-7, o = log2(fw * px), fo = floor(o), t = o - fo, k = exp2(-fo), x = c * k;
-  float d = abs(fract(x) - .5) * 2., even = step(.5, fract(x * .5));
+  float d = abs(fract(x + .5) - .5) * 2., even = step(fract(x * .5 + .25), .5);   // every second line stays where it is when the pitch doubles
   float w = width * mix(1., even * 2., smoothstep(.25, 1., t)), aa = fw * k * 1.7;
   return (1. - smoothstep(w - aa, w + aa, d)) * smoothstep(0., .04, w);
 }
-float dots1(vec2 q, float k, float cov){
+float dots1(vec2 q, float k, float cov, float fw){
   vec2 g = q * k, c = floor(g); float r = 0.;
-  vec2 f = g - c - .5, j = (vec2(hash12(c + .5), hash12(c.yx + 7.5)) - .5) * .5; float R = sqrt(cov) * .52, aa = length(vec2(dFdx(g.x), dFdy(g.x))) + length(vec2(dFdx(g.y), dFdy(g.y)));
+  vec2 f = g - c - .5, j = (vec2(hash12(c + .5), hash12(c.yx + 7.5)) - .5) * .5; float R = sqrt(cov) * .52, aa = fw * k * 2.;   // k jumps, so its slope means nothing
   return 1. - smoothstep(R - aa * .6, R + aa * .6, length(f - j));
 }
 float stipple(vec2 q, float cov, float px){
   float fw = max(length(dFdx(q)), length(dFdy(q))) + 1e-7, o = log2(fw * px), fo = floor(o), t = o - fo;
-  return mix(dots1(q, exp2(-fo), cov), dots1(q + 3.7, exp2(-fo - 1.), cov), smoothstep(.3, 1., t)) * smoothstep(0., .05, cov);
+  return mix(dots1(q, exp2(-fo), cov, fw), dots1(q, exp2(-fo - 1.), cov, fw), smoothstep(.3, 1., t)) * smoothstep(0., .05, cov);
 }
 // a line at distance d from its centre: never thinner than a pixel, never fatter than w metres
 float pen(float d, float w){ float f = fwidth(d) + 1e-6; float h = max(w, f * mix(.62, 1.35, uBake)); return 1. - smoothstep(h - f * .55, h + f * .55, d); }
@@ -161,6 +161,9 @@ const FINISH = /* glsl */ `{
   float lit = 1. - exp(-(luma(LL) + through * luma(uSunColor) * .8) * 1.5);
   float drawn = .3 + .78 * sat(dot(n0, normalize(vec3(-.55, .55, .62))));
   float t = mix(lit, drawn * (.35 + .65 * lit), vFlat); t = mix(t, .1 + .9 * drawn, uBake); lit = mix(lit, 1., uBake); float dark = 1. - t;
+#ifdef NIGHT
+  dark = .02 + .62 * drawn;   // cut in white line: the lit faces are the ones with the most work in them
+#endif
   vec3 paper = s.albedo; float ink = 0., wob = n1 * .16 + .10 * sin(q.x * .8 + q.y * .5) + .07 * sin(q.y * 1.7 - q.x * 1.1); vec3 inkCol = vec3(.0065, .008, .017); float press = .97;
   float px = uPx;
   // each facing gets its own angle of the burin
@@ -189,6 +192,9 @@ const FINISH = /* glsl */ `{
   }
   else if (st == ${ST.ink}) { ink = 1.; inkCol = s.albedo; hatchK = 0.; }
   else if (st == ${ST.map}) { vec2 uv = vE.xy / max(vE.zw, .01); float l = texture(uMap, uv).r * uMapOn + (1. - uMapOn); l = smoothstep(.10, .62, l); ink = 1. - l; vec2 b = min(vE.xy, vE.zw - vE.xy); ink = max(ink, pen(abs(min(b.x, b.y) - .5), .05)); if (min(b.x, b.y) < .5) ink = 0.; hatchK = .4; }
+#ifdef NIGHT
+  if (st == ${ST.paper}) { hatchK = 0.; ink = 0.; }
+#endif
   if (hatchK > 0.) {
     float h = rule(dot(q, d1) + wob * .5, sat(dark * 1.1 - .24) * .84, px);
     if (dark > .5) h = max(h, rule(dot(q, d2) + wob * .5, sat(dark - .5) * 1.3, px));
@@ -208,20 +214,25 @@ const FINISH = /* glsl */ `{
   col += through * vec3(1., .72, .38) * paper * .5 * (1. - ink);
   col += s.emissive * (1. - vFlat) * (1. - edge);
   col += spec * .12 * (1. - vFlat);
+#ifdef NIGHT
+  { vec3 line = mix(vec3(.46, .56, .92), vec3(1.05, .98, .86), .30 + .45 * drawn); if (st == ${ST.ink}) { line = vMat.z > 5. ? vec3(.004, .005, .013) : line * .8; }
+    col = mix(s.albedo * (st == ${ST.paper} ? vec3(.017, .026, .085) : vec3(.030, .046, .135)), line * .60, ink * .8) * (.62 + .75 * lit) + s.emissive * vec3(1.25, 1., .62) * (1. - edge) * 1.7; }
+#endif
   s.ink = 1. - ink; s.hatch = 0.;
 }`;
 
-/** The cut-out that keeps the walker in sight, but never through the ground they stand on. */
-const CUT = /* glsl */ `if (uCut.y > .5 && vW.y > uFocus.y - .75) { vec3 f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(vW - uEye, f); if (t < fl - 1.4) { float r = length(vW - uEye - f * t), R = uCut.x * mix(.35, 1., sat(t / fl)) * .8, e = r - R, px = fwidth(r) + 1e-5; if (e < 0.) discard; cutLine = smoothstep(px * 2.6, px * 1.4, e); } }`;
+/** The cut-out that keeps the walker in sight, but never through the ground they stand on, nor through the slope they come down. */
+const CUT = /* glsl */ `if (uCut.y > .5) { vec3 f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(vW - uEye, f); float r = length(vW - uEye - f * t), R = uCut.x * mix(.35, 1., sat(t / fl)) * .8, e = r - R, px = fwidth(r) + 1e-5; if (t < fl - 1.4 && vW.y > uFocus.y - .75 && (vN.y < .8 || vW.y > uFocus.y + 1.8)) { if (e < 0.) discard; cutLine = smoothstep(px * 2.6, px * 1.4, e); } }`;
 const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
 /** Drawings on a page: full depth in the source, pressed flat along local z. */
 export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; p.z = max(p.z, -7.4) * .004 + .034; nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
-/** Fold-outs: instanced, hinged on the line y = 0, z = 0. They stand near the walker and lie on the sheet everywhere else. */
-export const foldPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { ...o, vertex: `{
-  vec2 to = M[3].xz - uFocus.xz; float d = length(to), a = dot(to / max(d, .01), uAhead.xz);
-  float up = fall(12. + 4. * a, 21. + 9. * a, d + (vSeed - .5) * 5.) * uAhead.y; up = up * up * (3. - 2. * up); float over = sin(up * 3.1416) * .10;
+/** The same press on the other face of a sheet, where it is night: midnight blue paper, white line, lamps behind the windows. */
+export const nightPrint = (ws: WorldShader, o: InkOptions = {}) => pagePrint(ws, { ...o, common: `#define NIGHT\n${o.common ?? ''}` });
+/** Fold-outs: instanced, hinged on the line y = 0, z = 0. `aUp` says how far each of them stands. */
+export const foldPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { ...o, common: `#ifdef attribute\nin float aUp;\n#endif\n${o.common ?? ''}`, vertex: `{
+  float up = aUp * uAhead.y, over = sin(up * 3.1416) * .10;
   float th = (1. - up) * 1.5708 - over, k = mix(.004, 1., smoothstep(.15, .95, up)), c = cos(th), sn = sin(th); vFlat = 1. - smoothstep(.35, .9, up);
   p.z *= k; p = vec3(p.x, p.y * c + p.z * sn + .05 * (1. - up), -p.y * sn + p.z * c);
   nrm = up > .5 ? vec3(nrm.x, nrm.y * c + nrm.z * sn, -nrm.y * sn + nrm.z * c) : vec3(0., sn, c); }${o.vertex ?? ''}` });

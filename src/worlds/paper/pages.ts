@@ -14,6 +14,18 @@ export class FlatPage implements Page {
   get matrix() { return new THREE.Matrix4().makeBasis(this.X, this.Y, this.N).setPosition(this.o); }
 }
 
+/** The side edge of a standing sheet: half a turn from the end of one face to the start of the other, on the spot where the paper stops. x runs over the arc. */
+export class EdgePage implements Page {
+  static R = 1.1; readonly standing = false; readonly w = Math.PI * EdgePage.R;
+  constructor(readonly from: FlatPage, readonly h = from.h) {}
+  at(x: number, y: number): Frame {
+    const { X, N, Y, o, w } = this.from, a = x / EdgePage.R, c = Math.cos(a), s = Math.sin(a);
+    return { p: o.clone().addScaledVector(X, w).addScaledVector(Y, y), X: X.clone().multiplyScalar(c).addScaledVector(N, -s), Y, N: N.clone().multiplyScalar(c).addScaledVector(X, s) };
+  }
+}
+/** The other face of a sheet. */
+export const behind = (p: FlatPage) => new FlatPage(p.o.clone().addScaledVector(p.X, p.w), p.X.clone().negate(), p.Y, p.w, p.h);
+
 /** The turning leaf. `turn` 0 lies on the right, 1 on the left; between them the leaf is an arc whose outer edge leads. */
 export class Leaf implements Page {
   turn = 0; readonly standing = false;
@@ -38,29 +50,38 @@ export function bendable(g: THREE.BufferGeometry, d: number) {
 
 /** A corner of the walked line. `n` is the number of drawn steps on the way here from the corner before. */
 export interface Stop { page: Page; x: number; y: number; n?: number }
-export interface Gate { /** direction a solid walker comes in by */ into: THREE.Vector3; /** where a solid walker leaves */ out?: THREE.Vector3; face?: THREE.Vector3; /** or the line that goes on elsewhere */ link?: { strip: Strip; end: 0 | 1 }; act?: () => boolean }
+export interface Gate { /** direction a solid walker comes in by */ into: THREE.Vector3; /** where a solid walker leaves */ out?: THREE.Vector3; face?: THREE.Vector3; /** or the line that goes on elsewhere */ link?: { strip: Strip; end: 0 | 1 }; act?: () => boolean;
+  /** or a spot on a longer line that this one branches off */ join?: { strip: Strip; s: number } }
 
 export class Strip {
-  private s0: number[] = [0]; readonly length: number; ends: [Gate | null, Gate | null] = [null, null]; busy = false;
-  constructor(readonly name: string, readonly stops: Stop[]) {
+  private s0: number[] = [0]; readonly length: number; ends: [Gate | null, Gate | null] = [null, null];
+  /** Lines that leave this one: whoever holds up when they pass takes the branch. */
+  readonly branches: { s: number; strip: Strip }[] = [];
+  /** `closed` lines run back into their own beginning. */
+  constructor(readonly name: string, readonly stops: Stop[], readonly closed = false) {
     for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i]; this.s0.push(this.s0[i - 1] + (a.page === b.page ? Math.hypot(b.x - a.x, b.y - a.y) : 0)); }
     this.length = this.s0[this.s0.length - 1];
   }
   private seg(s: number, dir: number) { const e = 1e-5 * dir; let i = 1; while (i < this.stops.length - 1 && (s + e >= this.s0[i] || this.s0[i] === this.s0[i - 1])) i++; return i; }
+  /** On a closed line the beginning is also the end; which of the two it is depends on where one is going. */
+  private turn(s: number, dir: number) { if (!this.closed) return Math.min(this.length, Math.max(0, s)); s = ((s % this.length) + this.length) % this.length; return dir < 0 && s < 1e-6 ? this.length : dir > 0 && s > this.length - 1e-6 ? 0 : s; }
   /** Point, frame and forward direction. `dir` picks the side at a corner. */
   at(s: number, dir = 1) {
-    s = Math.min(this.length, Math.max(0, s)); const i = this.seg(s, dir), a = this.stops[i - 1], b = this.stops[i], l = this.s0[i] - this.s0[i - 1] || 1, u = Math.min(1, Math.max(0, (s - this.s0[i - 1]) / l)), x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
+    s = this.turn(s, dir); const i = this.seg(s, dir), a = this.stops[i - 1], b = this.stops[i], l = this.s0[i] - this.s0[i - 1] || 1, u = Math.min(1, Math.max(0, (s - this.s0[i - 1]) / l)), x = a.x + (b.x - a.x) * u; let y = a.y + (b.y - a.y) * u;
     if (b.n) { const c = u * b.n, f = c - Math.floor(c), up = Math.sign(b.y - a.y), g = up > 0 ? Math.min(1, f / .3) : Math.max(0, (f - .7) / .3); y += (g * g * (3 - 2 * g) - f) * (b.y - a.y) / b.n; }
     const f = b.page.at(x, y), t = f.X.clone().multiplyScalar(b.x - a.x).addScaledVector(f.Y, b.y - a.y).normalize();
     return { ...f, x, y, t, page: b.page, i };
   }
-  corner(i: number) { return this.s0[i]; }
-  /** The s at which the line passes x on standing page segment i. */
-  sAt(i: number, x: number) { const a = this.stops[i - 1], b = this.stops[i]; return this.s0[i - 1] + (x - a.x) / (b.x - a.x) * (this.s0[i] - this.s0[i - 1]); }
-  /** Moves along the line towards `wish`, continuing through switchbacks. Returns the new s and the direction taken. */
-  walk(s: number, last: number, wish: THREE.Vector3, d: number): { s: number; dir: number } {
-    const want = (q: number) => { let f = -2, b = -2; if (q < this.length - 1e-6) f = this.at(q, 1).t.dot(wish); if (q > 1e-6) b = -this.at(q, -1).t.dot(wish); const T = .16; return f > T && b > T ? last || 1 : f > T ? 1 : b > T ? -1 : 0; };
-    let dir = 0; for (let guard = 0; guard < 6 && d > 1e-7; guard++) { const k = want(s); if (!k) break; dir = last = k; const i = this.seg(s, k), stop = k > 0 ? this.s0[i] : this.s0[i - 1], room = Math.abs(stop - s), m = Math.min(room, d); s += k * m; d -= m; if (m < room - 1e-9) break; s = stop; if (k > 0 ? s >= this.length - 1e-6 : s <= 1e-6) break; }
-    return { s, dir };
+  /** The place on this line that lies at x on a face, as near to height y as there is one, or null. */
+  find(page: Page, x: number, y: number) {
+    let best: { s: number; off: number } | null = null;
+    for (let i = 1; i < this.stops.length; i++) { const a = this.stops[i - 1], b = this.stops[i]; if (a.page !== page || b.page !== page || a.x === b.x || x < Math.min(a.x, b.x) || x > Math.max(a.x, b.x)) continue; const u = (x - a.x) / (b.x - a.x), off = Math.abs(a.y + (b.y - a.y) * u - y); if (!best || off < best.off) best = { s: this.s0[i - 1] + u * (this.s0[i] - this.s0[i - 1]), off }; }
+    return best;
+  }
+  /** Moves along the line towards `wish`, continuing through switchbacks. Returns the new s, the direction taken and the way made. */
+  walk(s: number, last: number, wish: THREE.Vector3, d: number): { s: number; dir: number; moved: number } {
+    const want = (q: number) => { let f = -2, b = -2; if (this.closed || q < this.length - 1e-6) f = this.at(q, 1).t.dot(wish); if (this.closed || q > 1e-6) b = -this.at(q, -1).t.dot(wish); const T = .16; return f > T && b > T ? last || 1 : f > T ? 1 : b > T ? -1 : 0; };
+    let dir = 0, moved = 0; for (let guard = 0; guard < 8 && d > 1e-7; guard++) { const k = want(s); if (!k) break; dir = last = k; s = this.turn(s, k); const i = this.seg(s, k), stop = k > 0 ? this.s0[i] : this.s0[i - 1], room = Math.abs(stop - s), m = Math.min(room, d); s += k * m; d -= m; moved += m; if (m < room - 1e-9) break; s = stop; if (!this.closed && (k > 0 ? s >= this.length - 1e-6 : s <= 1e-6)) break; }
+    return { s, dir, moved };
   }
 }

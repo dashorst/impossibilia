@@ -9,11 +9,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 /** The walker as a drawing: black cloak, white hat, red tape, and a contour where the solid would have turned away. */
 export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
   side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true,
-  common: 'uniform vec3 uPgN, uPgY; uniform float uSq; VARY vec3 vO;', vertex: '{ vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }',
+  common: 'uniform vec3 uPgN, uPgY; uniform float uSq, uDark; VARY vec3 vO;', vertex: '{ vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }',
   surface: '{ vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
   finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = max(step(vCol.g * 3., vCol.r) * step(.2, vCol.r), step(vCol.b * 5., vCol.r) * step(.6, vCol.r)); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
-    float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028);
-    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; }`,
+    float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028); if (uDark > .5) { inkC = vec3(.70, .76, 1.); paperC = l > .35 ? vec3(1.35, 1.05, .62) : vec3(.04, .055, .14); }   // on a night sheet they are cut in white
+    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5 * step(uDark, .5)); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; }`,
 });
 
 /** A plan of the table, taken from the table. It is baked twice, so the plan on the plan is there too. */

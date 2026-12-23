@@ -72,7 +72,7 @@ export function masonry(g: Ink, legs: Leg[], o: { slab?: boolean; tint?: string;
       if (l.n) {
         const n = l.n, r = (y1 - y0) / n, w = dx / n, top: Pt[] = []; for (let i = 0; i < n; i++) { const up = r > 0, h = y0 + (up ? i + 1 : i) * r; top.push([x0 + i * w, h], [x0 + (i + 1) * w, h]); }
         const lo = (x: number, y: number): Pt => o.slab ? [x, y - .75] : [x, 0]; const poly: Pt[] = [...top, lo(x1, Math.min(y1, y1)), lo(x0, y0)]; if (!o.slab && y0 < .05) poly.pop();
-        g.style(ST.brick, () => g.extrude(poly, .8)); if (!o.slab) { const cx = (x0 + x1) / 2 + s * Math.sign(r) * L * .1, hh = Math.min(y0, y1) + Math.abs(y1 - y0) * .5; if (hh > 2.4) { const hw = Math.min(1.5, L * .2), sp = hh - hw - .6; g.at(cx, 0, .41, () => { g.style(ST.ink, () => g.extrude([[-hw, 0], [hw, 0], ...arc(0, sp, hw, 0, Math.PI, 14)], .02), { color: INK }); g.with({ color: white }, () => g.extrude([...arc(0, sp, hw + .3, 0, Math.PI, 14), ...arc(0, sp, hw, Math.PI, 0, 14)], .12)); }); } }
+        g.style(ST.brick, () => g.extrude(poly, .8)); if (!o.slab) { const cx = (x0 + x1) / 2 + s * Math.sign(r) * L * .1, hh = Math.min(y0, y1) + Math.abs(y1 - y0) * .5; if (hh > 2.4) { const hw = Math.min(1.5, L * .2), sp = hh - hw - .6; g.at(cx, 0, .41, () => { g.style(ST.ink, () => g.extrude([[-hw, 0], [hw, 0], ...arc(0, sp, hw, 0, Math.PI, 14)], .02), { color: INK, flex: 9 }); g.with({ color: white }, () => g.extrude([...arc(0, sp, hw + .3, 0, Math.PI, 14), ...arc(0, sp, hw, Math.PI, 0, 14)], .12)); }); } }
         g.with({ color: white }, () => { for (let i = 0; i < n; i++) g.box(Math.abs(w) + .06, .09, .95, x0 + (i + .5) * w, y0 + (r > 0 ? i + 1 : i) * r - .09, 0); });
         if (o.rail !== false) { g.with({ color: INK, pattern: ST.ink }, () => { for (let i = 0; i <= n; i += 2) g.box(.04, .95, .04, x0 + i * w, y0 + i * r, -.5); }); g.stroke([V(x0, y0 + .98, -.5), V(x1, y1 + .98, -.5)], .09, Z); }
       } else if (y0 > .6) {
@@ -83,10 +83,11 @@ export function masonry(g: Ink, legs: Leg[], o: { slab?: boolean; tint?: string;
     })); });
 }
 /** Clouds, a round thing in the sky and birds: strokes only. */
-export function heavens(g: Ink, R: Rng, w: number, h: number, o: { disc?: 'sun' | 'moon' | null; x?: number; y?: number; r?: number } = {}) {
+export function heavens(g: Ink, R: Rng, w: number, h: number, o: { disc?: 'sun' | 'moon' | null; x?: number; y?: number; r?: number; stars?: number } = {}) {
   g.at(0, 0, -6.2, () => {
+    for (let i = 0; i < (o.stars ?? 0); i++) { const x = 1.2 + R() * (w - 2.4), y = h * (.42 + R() * .52), s = .07 + R() * R() * .28; for (const a of R() < .4 ? [0, H, H / 2, -H / 2] : [0, H]) g.stroke([V(x - Math.cos(a) * s, y - Math.sin(a) * s, 0), V(x, y, 0), V(x + Math.cos(a) * s, y + Math.sin(a) * s, 0)], .05, Z, { taper: 1 }); }
     for (let i = 0; i < 7; i++) { const cx = R() * w, cy = h * (.62 + R() * .32), L = 2 + R() * 5; for (let j = 0; j < 5; j++) { const l = L * (1 - Math.abs(j - 2) * .28) * (.7 + R() * .5), x = cx + (R() - .5) * 1.4; const a = Math.max(.8, x - l / 2), b = Math.min(w - .8, x + l / 2); if (b - a > .8) g.stroke(Array.from({ length: 12 }, (_, k) => V(a + (b - a) * k / 11, cy + j * .26 + Math.sin(k * .9 + j * 2) * .05, 0)), .07, Z, { taper: .9 }); } }
-    if (o.disc) { const x = o.x ?? w * .7, y = o.y ?? h * .8, r = o.r ?? 1.7; g.with({ color: o.disc === 'sun' ? RED : white, collide: false }, () => g.at(x, y, .1, () => g.style(o.disc === 'sun' ? ST.paper : ST.stipple, () => g.extrude(arc(0, 0, r, 0, Math.PI * 2 * 47 / 48, 47), .04, { line: .07 })))); const n = o.disc === 'sun' ? 48 : 28; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r0 = r * 1.18, r1 = r * (i % 2 ? 1.5 : 1.95); g.stroke([V(x + Math.cos(a) * r0, y + Math.sin(a) * r0, 0), V(x + Math.cos(a) * (r0 + r1) / 2, y + Math.sin(a) * (r0 + r1) / 2, 0), V(x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0)], .07, Z, { taper: .8 }); } }
+    if (o.disc) { const x = o.x ?? w * .7, y = o.y ?? h * .8, r = o.r ?? 1.7; g.with({ color: o.disc === 'sun' ? RED : white, collide: false, glow: o.disc === 'sun' ? 0 : .8 }, () => g.at(x, y, .1, () => g.style(o.disc === 'sun' ? ST.paper : ST.stipple, () => g.extrude(arc(0, 0, r, 0, Math.PI * 2 * 47 / 48, 47), .04, { line: .07 })))); const n = o.disc === 'sun' ? 48 : 28; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r0 = r * 1.18, r1 = r * (i % 2 ? 1.5 : 1.95); g.stroke([V(x + Math.cos(a) * r0, y + Math.sin(a) * r0, 0), V(x + Math.cos(a) * (r0 + r1) / 2, y + Math.sin(a) * (r0 + r1) / 2, 0), V(x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0)], .07, Z, { taper: .8 }); } }
   });
 }
 /** Plate mark, double rule and a caption nobody can read. */
@@ -96,11 +97,13 @@ export function plate(g: Ink, w: number, h: number, caption = true) {
 
 // ---- the table -----------------------------------------------------------------------------------------------------------------
 export function book(g: Ink, w: number, h: number, d: number, color: string, o: { spine?: 'x' | 'z'; title?: boolean } = {}) {
-  const t = Math.min(.5, h * .14); g.with({ color, vary: .01 }, () => { g.style(ST.cloth, () => { g.box(w, t, d, 0, 0, 0); g.box(w, t, d, 0, h - t, 0); }); });
+  const t = Math.min(.5, h * .14), solid = g.solid; g.solid = false; g.with({ color, vary: .01 }, () => { g.style(ST.cloth, () => { g.box(w, t, d, 0, 0, 0); g.box(w, t, d, 0, h - t, 0); }); });
   g.with({ color: white }, () => g.style(ST.pages, () => g.box(w - 1.4, h - 2 * t, d - 1.6, -.2, t, 0))); g.style(ST.cloth, () => { g.at(w / 2 - .5, 0, 0, () => g.extrude([[0, 0], [.5, 0], [.9, h * .2], [1, h * .5], [.9, h * .8], [.5, h], [0, h]], d, { collide: true })); }, { color });
   g.with({ color: OCHRE }, () => { for (const z of [-.36, -.3, .3, .36]) g.box(1.62, h * .9, .22, w / 2 - .24, h * .05, z * d); });
   if (o.title !== false) g.style(ST.script, () => g.quad(V(-w * .28, h + .02, d * .2), V(w * .28, h + .02, d * .2), V(w * .28, h + .02, -d * .2), V(-w * .28, h + .02, -d * .2)), { color: CREAM, flex: 1.9 });
   g.style(ST.ink, () => { const m = 1.2, y = h + .015, X = w / 2 - m, D = d / 2 - m; g.stroke([V(-X, y, D), V(X, y, D), V(X, y, -D), V(-X, y, -D), V(-X, y, D)], .16, Y, { color: OCHRE }); });
+  // one block to walk against: between the covers there is a slit nobody comes out of
+  g.solid = solid; g.hull(w + .4, h, d, .2, 0, 0);
 }
 /** Dip pen lying along +x, nib at the far end. */
 export function pen(g: Ink, L: number, r: number, color: string) {
