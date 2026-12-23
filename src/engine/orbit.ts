@@ -21,8 +21,10 @@ export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
   pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private slip = 0;
+  /** Set by a world while the walker is somewhere it knows better than walls can tell: how many metres the eye may go back along a direction. It neither climbs nor swings then. */
+  room: ((back: THREE.Vector3) => number) | null = null;
   reset(w: Walker, spec: CamSpec) {
-    this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = this.slip = 0;
+    this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = this.slip = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
@@ -50,7 +52,8 @@ export class Orbit {
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // with a wall behind the walker the eye climbs over them; only where that gives no room either does it come closer
     let v = this.view(this.pitch + this.raise), pull = 1;
-    if (col && this.dist < NEAR) {
+    if (this.room && this.dist < NEAR) { this.raise *= Math.exp(-dt * 8); this.slip = 0; v = this.view(this.pitch + this.raise); pull = Math.min(1, this.room(v.clone().negate()) / this.dist); }
+    else if (col && this.dist < NEAR) {
       const rays = this.dist * w.scale; let best = -1, up = 0;
       for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
       this.raise += (up - this.raise) * (1 - Math.exp(-dt * (up > this.raise ? 8 : 1.6))); v = this.view(this.pitch + this.raise); pull = this.free(w, col, v, rays);
@@ -59,7 +62,7 @@ export class Orbit {
       if (this.slip) { const a = Math.sign(this.slip) * Math.min(Math.abs(this.slip), dt * 1.8); this.dir.applyAxisAngle(this.up, a); this.slip -= a; }
     } else this.raise *= Math.exp(-dt * 3);
     if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
-    const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : 3)));
+    const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : this.room ? 9 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? 4 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
