@@ -11,7 +11,7 @@ import { Walker } from './walker';
 import type { Lamp, World, WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
 
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
@@ -48,6 +48,8 @@ export class Game {
     const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
     this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
   }
+  /** Let the picture come up out of bare paper. */
+  rise() { this.fadeT = 1; }
   load(i: number) {
     this.world?.dispose?.(); if (this.world) disposeScene(this.world.scene);
     this.index = i; this.lampBus.length = 0; this.script = null;
@@ -107,7 +109,7 @@ export class Game {
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
     // the next world is built only once a frame of bare paper is on the screen
-    if (this.pending !== null) { if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else { const i = this.pending; this.pending = null; if (i === this.index) this.dropIn(); else this.load(i); } }
+    if (this.pending !== null) { if (this.fadeT < 1) { this.fadeT = Math.min(1, this.fadeT + dt * 2.6); if (this.fadeT === 1 && this.pending !== this.index) this.emit('leave', { index: this.pending }); } else { const i = this.pending; this.pending = null; if (i === this.index) this.dropIn(); else this.load(i); } }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
     this.inked += ((this.print ? 1 : 0) - this.inked) * (1 - Math.exp(-dt * 3)); this.pipe.inkBase = Math.max(Math.min(1, this.fadeT * (this.pending !== null ? 1.6 : 1.9)), this.inked < .004 ? 0 : this.inked);
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); 
