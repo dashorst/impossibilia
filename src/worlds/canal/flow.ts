@@ -34,7 +34,7 @@ export class Flow {
     }
     if (this.shut > .9 && this.lead < 0) { this.lead = 0; this.sent = 0; } if (this.lead >= 0) { this.lead += Flow.SPEED * dt; if (this.lead > ring.L + 12 && this.shut < .1 || this.shut < .1 && this.sent < Flow.ENOUGH) this.lead = -1; }
     ring.weirs.forEach((w, i) => { const l = this.level(w); if (this.high[i] ? l < .3 : l > .6) { this.high[i] = !this.high[i]; weir(i, this.high[i]); } });
-    ring.cells.forEach((c, i) => { const a = this.level(c.s0 + .2), b = this.level(c.s0 + c.len - .2); this.uLevel.value[i].set(a, b, 1 / c.len, Math.min(1, Math.max(0, a - b) * 2.4)); });
+    ring.cells.forEach((c, i) => { const a = this.level(c.s0), b = this.level(ring.cells[(i + 1) % ring.cells.length].s0); this.uLevel.value[i].set(a, b, 1 / c.len, Math.min(1, Math.max(0, a - b) * 2.4)); });
   }
 }
 /** Lowers the water of the ring to its level and lets it stand still where it is low. Before `onRing`. */
