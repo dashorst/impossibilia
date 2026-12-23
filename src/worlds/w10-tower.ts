@@ -117,7 +117,7 @@ export function towerWorld(game: Game): World {
     s.albedo = c; s.rough = .95; s.hatch *= .8; }`;
   const earth = mat({ castShadow: false, solid: true, grain: .6, vertex: '{ vec3 b = (M * vec4(p, 1.)).xyz; float n = texture(uNoise, vec3(b.xz * .05, .3)).r; p.y += snowK(yr(b)) * (.09 + .1 * n) * smoothstep(1.4, 2.6, abs(length(b.xz) - 25.)) * smoothstep(7.4, 8.6, length(b.xz)); }', common: `uniform vec3 uTrees[${TREES.length}];`, uniforms: treeU, surface: SOIL + SNOW + 's.albedo *= 1. - hedge * snowK(yr(vW)) * vec3(.42, .36, .24);' });
   const gn = ground(nearR, 200, true); add(gn, earth); soup(gn.cpos); add(ground(farR, 150, false), earth);
-  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; col.at(Math.cos(a) * EDGE, -1, Math.sin(a) * EDGE, () => col.hull(.4, 5, EDGE * TAU / 40 + .3), -a); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; col.at(Math.cos(a) * EDGE, -1, Math.sin(a) * EDGE, () => col.hull(.4, 4.2, EDGE * TAU / 40 + .3), -a); }
   // the path: one ring of flags, and a spur to the door
   const flags = new Geo(3); flags.paint({ color: '#b8a888', vary: .09, collide: false }); for (let k = 0; k < 4; k++) { const r = PATH - 1.2 + k * .8, n = Math.round(r * TAU / (.85 + (k % 2) * .25)); for (let i = 0; i < n; i++) { const a = (i + (k % 2) * .5) / n * TAU; flags.at(Math.cos(a) * r, -.03 + RN() * .012, Math.sin(a) * r, () => flags.box(.72, .07, r * TAU / n - .05, 0, 0, 0, .025, false), -a + (RN() - .5) * .03); } } for (let i = 0; i < 6; i++) for (const s of [-1, 0, 1]) { const p = polar(DOOR, TOWER + 1.2 + i * .66); flags.at(p.x, -.02, p.z + s * .7, () => flags.box(.6, .07, .64, 0, 0, 0, .025, false), (RN() - .5) * .05); }
   add(flags, mat({ surface: SNOW.replace('float c = ', 'sn *= .74 + .3 * sat(abs(length(vW.xz) - 12.6) - .5); float c = ') , castShadow: false }));
@@ -295,6 +295,7 @@ export function towerWorld(game: Game): World {
   const route: Leg[] = [...STOPS.map(([t, legs]) => ({ d: mod(t - L, 4), t, legs })).sort((a, b) => a.d - b.d).flatMap(({ t, legs }, i) => [month(t), ...legs, ...(i === 3 ? [turnBack] : [])]), month(mod(L + .02, 4)), ...clockwork];
 
   const world: World = {
+    leads: () => ({ seed: planted === null ? BED : null, door: polar(DOOR, TOWER + 1.5), rooms: polar(DOOR, TOWER - 1.5) }),
     key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, wonders, tesserae, lamps, route, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
     cam: { ...CAM, start: 11, pitch: .03, max: 128, fov: 50, focus: V(0, 7, 0), focusFrom: 14, focusTo: 62, minPitch: -.2 },
     spawn: { p: START, fwd: V(.38, 0, .92).normalize() },

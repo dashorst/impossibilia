@@ -311,6 +311,8 @@ export function stairWorld(game: Game): World {
     spawn: { p: tc[2].clone().addScaledVector(tc[2].clone().normalize(), -3), fwd: tc[2].clone().negate().setY(0).normalize().applyAxisAngle(Y, -.14) },
     tile: [[-1, -.5], [-.35, -.62], [0, -1], [.35, -.62], [1, -.5], [.72, 0], [1, .5], [.35, .38], [0, 0.02], [-.35, .38], [-1, .5], [-.72, 0]], tileColor: '#e2703a',
 
+    leads: (gm) => ({ tower: light.at.clone().addScaledVector(light.helix.out(0), 4.1), leaves: gm.walker.pos.y < GARDEN / 2 ? lift : null }),
+    again(gm: Game) { if (hop) hopV = gm.walker.jumpSpeed; else gm.walker.vy = gm.walker.jumpSpeed; },
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker, eye = gm.orbit.cam.position; k.vel.lerp(wish.clone().multiplyScalar(run ? k.runSpeed : k.walkSpeed), 1 - Math.exp(-dt * 11));
       if (rising) { ride(gm, dt); return; }

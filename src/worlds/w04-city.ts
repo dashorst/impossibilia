@@ -213,6 +213,7 @@ export function cityWorld(game: Game): World {
 
   const world: World = {
     fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb }, tesserae, lamps, cam, route,
+    leads: (g) => Object.fromEntries(Object.entries({ fall: boardAt.clone().applyMatrix4(F[0][0]), tram: tramM(trams[0], trams[0].stop, M1) && V().setFromMatrixPosition(M1), lamp: atLamp ? poolAt : lampAt }).map(([id, p]) => [id, fold(p, g.walker.pos, L, V())])),
     wonders: [
       { id: 'return', line: 'Straight on, all the way back.' },
       { id: 'fall', line: 'You fell off the street and onto it.' },

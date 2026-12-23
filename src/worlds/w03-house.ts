@@ -381,6 +381,7 @@ export function houseWorld(game: Game): World {
 
   const world: World = {
     key: 'house', name: 'The House With Three Floors', shader: ws, scene, collider, wonders, tesserae, get lamps() { return burning; }, route,
+    leads: () => ({ pane: on(READING, PANE.x, 0, PANE.z), tea: on(READING, CUP.x, 0, CUP.z), book: on(MAPS, 18.2, 0, 10.6), ladder: ride.start.clone(), well: V(24.6, 24.6, 0) }),
     footing: { mode: 'cling', edge: 'hold', normal: upAt, sided: true, skirt: true, climb: (_n, p) => Math.abs(clearance(p)) < .08 },
     look: { ...LOOK, sunDir: [.74, 1, .86], sunColor: '#ffc98a', sunPower: .85, skyAmb: '#6a5a78', midAmb: '#6d5868', lowAmb: '#4a3340', ambPower: .34, zenith: '#0a1030', horizon: '#241a38', nadir: '#120e22', skyPower: 1, cloud: [0, .2, 1, 1], cloudTint: '#40385a', fogColor: '#1b1530', fog: [.0035, 0, 0, 0], mist: [0, 0, .1, .02], mistColor: '#ffffff', shafts: .25, exposure: 1.12, contrast: 1.05, saturation: 1.12, shadowTint: '#e2dcff', highTint: '#fff2de', bloom: .42, hatch: .5, outline: .5, vignette: .5, aoTint: '#1c0f18', aoRadius: 1.5 },
     cam: { ...CAM, start: 7.5, pitch: .3, max: 56, fov: 54, focus: V(10, 10, 10), focusFrom: 16, focusTo: 48, minPitch: -.45 },

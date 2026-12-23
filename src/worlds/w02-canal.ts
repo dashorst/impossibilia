@@ -240,6 +240,8 @@ export function canalWorld(game: Game): World {
     spawn: { p: local(0, 0, .3), fwd: inward[0].clone() },
     tile: [[1, 0], [.62, .3], [.5, .87], [.05, .69], [-.5, .87], [-.57, .39], [-1, 0], [-.62, -.3], [-.5, -.87], [-.05, -.69], [.5, -.87], [.57, -.39]], tileColor: '#2fa58c',
 
+    leads: () => ({ sluice: ring.at(GATE, -O), moon: evening.from, well: WELL, season: local(1, 2.6, 2.8) }),
+    again(gm: Game) { if (leap.y) leap.v = 4.6; else gm.walker.vy = gm.walker.jumpSpeed; },
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker, cam = gm.orbit.cam.position; k.vel.lerp(wish.clone().multiplyScalar(run ? k.runSpeed : k.walkSpeed), 1 - Math.exp(-dt * 11)); call = null; stoneOn = -1;
       if (place.on === 'ground') {

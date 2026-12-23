@@ -28,6 +28,8 @@ export interface World {
   tile: [number, number][]; tileColor: THREE.ColorRepresentation;
   tesserae: Tessera[];
   lamps?: Lamp[];
+  /** Where the wonders begin that begin somewhere, by name. The lamp leans that way for whoever has found nothing for a while. */
+  leads?(g: Game): Record<string, THREE.Vector3 | null>;
   /** A walk from the spawn past every tessera and every wonder. tools/play.mjs walks it. */
   route?: Leg[];
   /** Symmetries under which the tesserae repeat, identity included. */
@@ -38,6 +40,8 @@ export interface World {
   wrap?(g: Game): THREE.Matrix4 | null;
   /** Replaces the default walking step completely. */
   move?(g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number): void;
+  /** A second jump, off tiles in the air. For worlds that move the walker themselves; without it the walker's own fall is turned round. */
+  again?(g: Game): void;
   /** The walker was put somewhere from outside (spawn, tests). Drop any private idea of where they are. */
   placed?(g: Game): void;
   /** Last word on the camera, after the orbit. */

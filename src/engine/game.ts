@@ -23,6 +23,8 @@ export class Game {
   readonly save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
+  /** The tiles somebody has just stepped on in the air, and whether the walker has a step left in this jump. */
+  private tread = { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: 9, s: 1 }; private spare = false;
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
   print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; /** Wonders of this place that somebody came near to. */ readonly nearly = new Set<string>(); private gauge = 0; private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
@@ -82,12 +84,12 @@ export class Game {
   private makeTiles(w: World) {
     const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
     const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .085, { smooth: .7 });
-    const n = w.tesserae.length * (w.copies?.length ?? 1); this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
+    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length; this.tread.t = 9; this.spare = false; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
     for (const m of [this.tiles, this.tileCore]) { m.frustumCulled = false; w.scene.add(m); }
     const got = this.save.tiles[w.key] ?? []; this.tileState = w.tesserae.map((_, i) => ({ got: got.includes(i), t: got.includes(i) ? 1 : 0 }));
   }
   private stepTiles(dt: number) {
-    const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
+    const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Vector3(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
     w.tesserae.forEach((t, i) => {
       const st = this.tileState[i], up = t.up ?? Y, z = t.s ?? 1, c = t.p.clone().addScaledVector(up, (1.05 + Math.sin(this.time * 1.4 + i) * .08) * z);
       if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; if (l.length === w.tesserae.length) { this.file(`${w.key}.frame`, frame(w.tile, new THREE.Color(w.tileColor)), 'image/png'); this.emit('framed', { world: w }); } }
@@ -96,10 +98,24 @@ export class Game {
       q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k));
       copies.forEach((C, j) => { const mm = C === ID ? m : m.clone().premultiply(C), at = i * copies.length + j; this.tiles.setMatrixAt(at, mm); this.tileCore.setMatrixAt(at, mm); });
     });
+    const a = this.tread, on = Math.min(1, a.t / .11), gone = Math.max(0, (a.t - .4) / .5), first = w.tesserae.length * copies.length; a.t += dt;
+    TREAD.forEach(([x, z, r], i) => {
+      const late = Math.max(0, Math.min(1, on * 1.6 - (i ? .3 : 0))), k = gone < 1 ? late * (1 - gone * gone) * a.s * 1.15 : 0;
+      q.setFromAxisAngle(Y, r + gone * (i % 2 ? .9 : -.9)); c.set(x, -gone * gone * 1.4, z).multiplyScalar(a.s * (1 + .12 * on)).applyQuaternion(a.q).add(a.p); m.compose(c, q.premultiply(a.q).multiply(FLAT), S3.setScalar(k));
+      this.tiles.setMatrixAt(first + i, m); this.tileCore.setMatrixAt(first + i, m);
+    });
     this.tiles.instanceMatrix.needsUpdate = this.tileCore.instanceMatrix.needsUpdate = true;
   }
+  /** Whether this plate has given enough tiles to step on in the air. */
+  get treads() { return (this.save.tiles[this.world.key]?.length ?? 0) >= STEP; }
+  /** Tiles come together under the feet of whoever jumps while in the air, once in every jump. */
+  private stepUp() {
+    const k = this.walker, a = this.tread; this.spare = false; a.p.copy(k.pos).addScaledVector(k.up, -.06 * k.scale); a.s = k.scale; a.t = 0; a.q.setFromUnitVectors(Y, k.up);
+    if (this.world.again) this.world.again(this); else k.vy = k.jumpSpeed * k.scale;
+    this.emit('jump', {}); [4, 7].forEach((note, i) => this.emit('chime', { note, far: i > 0, level: .5 }));
+  }
   /** Take a running ink ring along through a symmetry. */
-  moveRing(M: THREE.Matrix4) { const r = this.pipe.ring; if (r.w <= 0) return; const c = new THREE.Vector3(r.x, r.y, r.z).applyMatrix4(M); r.set(c.x, c.y, c.z, r.w * M.getMaxScaleOnAxis()); }
+  moveRing(M: THREE.Matrix4) { this.tread.p.applyMatrix4(M); this.tread.q.premultiply(new THREE.Quaternion().setFromRotationMatrix(S4.extractRotation(M))); const r = this.pipe.ring; if (r.w <= 0) return; const c = new THREE.Vector3(r.x, r.y, r.z).applyMatrix4(M); r.set(c.x, c.y, c.z, r.w * M.getMaxScaleOnAxis()); }
   got(id: string) { return this.save.found[this.world.key]?.includes(id) ?? false; }
   /** Worlds call this every time an impossibility is truly experienced. Safe to call every frame. */
   wonder(id: string, at?: THREE.Vector3) {
@@ -131,9 +147,14 @@ export class Game {
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
+  /** Whether the lamp is leaning towards a wonder. */
+  led = false;
   private showWay(dt: number) {
-    this.quiet += dt; if (this.quiet < QUIET) { this.avatar.lure = null; return; } if ((this.look -= dt) > 0) return; this.look = .4;
+    this.quiet += dt; if (this.quiet < QUIET) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
     const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? []; let best: THREE.Vector3 | null = null, d = Infinity;
+    // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere
+    if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id)) { const l = q.distanceTo(p); if (l < d && l > 3 * this.walker.scale) { d = l; best = q.clone(); } }
+    if (this.led = !!best) { this.avatar.lure = (best as unknown as THREE.Vector3).sub(p).normalize(); return; }
     w.tesserae.forEach((t, i) => { if (!got.includes(i)) for (const C of w.copies ?? [ID]) { const q = t.p.clone().applyMatrix4(C), l = q.distanceTo(p); if (l < d && l < 500) { d = l; best = q; } } });
     this.avatar.lure = best && d > 2.5 * this.walker.scale ? (best as THREE.Vector3).sub(p).normalize() : null;
   }
@@ -153,8 +174,9 @@ export class Game {
     if (sc?.wish) wish = sc.wish; else { const [x, y] = inp.move, f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
     if (this.returning) wish.set(0, 0, 0);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
+    if (jump && !k.grounded && this.spare && this.treads) this.stepUp();
     if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
-    if (wasG && !k.grounded && jump) this.emit('jump', {}); if (!wasG && k.grounded) this.emit('land', { speed: -vy });
+    if (wasG && !k.grounded && jump) { this.spare = true; this.emit('jump', {}); } else if (k.grounded) this.spare = false; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
     this.avatar.update(k, w.collider, this.time, dt);
@@ -187,8 +209,10 @@ export class Game {
 }
 /** What the plates are called in the save, in order. */
 export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
-/** Seconds without a find before the lamp starts to help. */
-const QUIET = 70;
+/** Seconds without a find before the lamp starts to help, and without a wonder before it helps with those. */
+const QUIET = 70, LOST = 90;
+/** So many tiles of a plate make a step in the air there: where they lie round the foot, and how each is turned. */
+const STEP = 4, TREAD: [x: number, z: number, turn: number][] = [[0, 0, 0], ...[0, 1, 2, 3, 4, 5].map((i): [number, number, number] => [Math.cos(i * Math.PI / 3) * .56, Math.sin(i * Math.PI / 3) * .56, i * Math.PI / 3])], FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), S3 = new THREE.Vector3(), S4 = new THREE.Matrix4();
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
 /** The twelve tiles of a place, laid round where its picture goes. */
 function frame(tile: [number, number][], c: THREE.Color) {

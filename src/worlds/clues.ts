@@ -10,7 +10,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   },
   canal: {
     down: ['Follow the water all the way.', 'Walk along the canal in one direction, over 140 m, until you are back where you began.'],
-    sluice: ['This canal has no other source than its own end.', 'Stand on the round stone by the red gate, at the first bridge. Then watch the water above the gate.'],
+    sluice: ['By the red gate the water comes from nowhere. Stand there and look.', 'Stand on the round stone by the red gate, at the first bridge. Then watch the water above the gate.'],
     moon: ['Behind one round gate it is evening. The moon lays a road on the water.', 'Go through the round gate past the well. On the far side of the evening island, walk out over the water on the strip of moonlight, to its end.'],
     wake: ['The boats take passengers.', 'Walk up to the water. A boat comes; keep walking and you are in it. Stay aboard for one round.'],
     season: ['The round pool does not keep the same time as you.', 'Go to the island with the maple tree, stand at the round pool and look into the water.'],
@@ -26,11 +26,11 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   },
   city: {
     return: ['Pick a street and stay on it.', 'Forty metres in one straight line along one street, without turning off it.'],
-    fall: ['The springboard is there to be used.', 'A plank with red stripes sticks out over the edge of the street where you began. Walk off the end.'],
+    fall: ['Near the place where you began a springboard sticks out over the edge. It is there to be used.', 'A plank with red stripes sticks out over the edge of the street where you began. Walk off the end.'],
     round: ['Walk over the edge of the street, and over the next.', 'Walk across a street, over its edge, across the next, and so on. After the fourth you are back.'],
-    back: ['Somebody else out here has a red umbrella. Keep up.', 'Walk along the middle of a street, look straight down it over your umbrella, and keep walking. That is you, one block on.'],
+    back: ['Look down a long street: somebody far ahead carries your umbrella. Keep up.', 'Walk along the middle of a street, look straight down it over your umbrella, and keep walking. That is you, one block on.'],
     tram: ['Take the tram, and stay on past the last stop.', 'Get on a tram at its stop, and do not get off before that stop comes round again.'],
-    lamp: ['One lamp shines on nothing. Find its light.', 'Stand at the lamp whose beam goes straight up. Then go and stand in the light, on the street above it.'],
+    lamp: ['One street lamp shines straight up. Find the place where its light lands.', 'Stand at the lamp whose beam goes straight up. Then go and stand in the light, on the street above it.'],
   },
   meadow: {
     under: ['Follow the path once round.', 'Walk along the path in one direction for a whole round. You end up under the place where you began.'],
@@ -59,7 +59,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   paper: {
     flat: ['The drawings are open. Step in.', 'Walk straight into any drawing that stands upright, and go on along it.'],
     climb: ['Somebody has drawn a stair.', 'A tall folded picture stands where the street ends. Step into it and follow its stair to the top.'],
-    door: ['In the big prints a stair goes up to a door.', 'Big prints hang along the left side of the table. Step into one, hold up at the stair, and walk into the door at its top.'],
+    door: ['In the big prints along the left side of the table a drawn stair goes up to a door.', 'Big prints hang along the left side of the table. Step into one, hold up at the stair, and walk into the door at its top.'],
     leaf: ['A sheet of paper has two sides.', 'Step into any upright drawing, walk to the side edge of the sheet, and keep walking.'],
     thin: ['One street is longer than the paper it is on.', 'Far along the left side of the table stands a white frame with a street in it. Walk down that street and out of the gate at its end.'],
     table: ['On this table lies a drawing of this table.', 'It lies at the far end on the right, where the long scroll comes down. Walk about on it.'],
@@ -68,8 +68,8 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     twin: ['Stand on the glass, and keep still.', 'Walk onto one of the round windows in the floor and stand there for two seconds.'],
     cross: ['Follow the thread to where it ends, and go on.', 'The bright thread beside the first window ends at a round hole. Walk over its edge, or jump in.'],
     home: ['Hook your tape to a milestone, and never turn back.', 'Walk past a round milestone, then follow the row of stones. Go on until you find your own yellow tape.'],
-    chime: ['The round plates ring somewhere else. Try them all.', 'Three round windows have plates about them. Step on every plate, and wait for the bells behind the glass.'],
-    pool: ['The water here falls up. See where it lands.', 'Step into a pool. Its water rises to the next one. Walk to that one too, until all four are joined.'],
+    chime: ['The round plates about a window ring somewhere else. Step on all of them.', 'Round plates lie about a round window. Step on every plate of one window, and wait for the bells behind the glass.'],
+    pool: ['The water here falls up. See where it lands.', 'Step into a pool. Its water rises to the next one. Walk to that one too. After the third the water finds the last one by itself.'],
     bloom: ['Something grows where you walk, on the other side.', 'Go through the hole in the wall. Follow the flowers there: they stand under the way you came.'],
   },
   tower: {
@@ -77,7 +77,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     self: ['Somebody came along here before you. Go back and meet them.', 'Walk half way round the tower, turn, and go back the way you came. Stop for whoever comes towards you.'],
     door: ['The year is shortest near the middle.', 'Go in at the door of the tower, walk once round the pillar and go out again.'],
     prints: ['Snow remembers who walked in it.', 'Leave footprints in the snow, go round four times, and walk in them again. Round the pillar indoors counts too.'],
-    seed: ['Somebody left a seed lying on an empty bed.', 'Step on the seed in the round bed beside the path. Two times round the tower later, come back and look.'],
+    seed: ['A seed lies in a round bed of bare earth beside the path.', 'Step on the seed in the round bed beside the path. Two times round the tower later, come back and look.'],
     rooms: ['One door. Count the rooms behind it.', 'Go into the tower and walk round the pillar, through the arch, until you have seen all four rooms.'],
   },
   coda: {

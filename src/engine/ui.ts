@@ -6,7 +6,7 @@ import { plateOf } from './sheet';
 export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'];
 /** Where the ten plates lead. */
 export const LAST = 'What It Comes To';
-const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'], COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** Seconds without a find after which the folio speaks plainly. */
 const PLAIN = 180;
 const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
@@ -20,11 +20,11 @@ const CSS = `
 #folio{--u:min(1vw,1.74vh);inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:center;justify-items:center;gap:calc(2.5*var(--u))}
 #folio.on{opacity:1;pointer-events:auto}#folio .p{display:grid;grid-template-columns:repeat(5,calc(16.6*var(--u)));gap:calc(1.8*var(--u)) calc(1.7*var(--u))}
 #folio button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:calc(.5*var(--u));font-size:clamp(12.5px,calc(1.24*var(--u)),24px);line-height:1.2}
-#folio .im{position:relative;aspect-ratio:16/9;border:1px solid #1f1a17;box-sizing:border-box;overflow:hidden;background:#e6dbc2}#folio .im i{position:absolute;inset:0;background:center/cover}#folio .im .far{filter:grayscale(1) brightness(1.7) contrast(1.15);opacity:.36;mix-blend-mode:multiply;transition:opacity .3s,filter .3s}#folio .im .far.all{filter:none;opacity:1;mix-blend-mode:normal}#folio button:hover .far:not(.all),#folio button:focus-visible .far:not(.all){opacity:.8}
+#folio .im{position:relative;aspect-ratio:16/9;border:1px solid #1f1a17;box-sizing:border-box;overflow:hidden;background:#e6dbc2}#folio .im i{position:absolute;inset:0;background:center/cover}#folio .im .far{filter:grayscale(1) brightness(1.7) contrast(1.15);opacity:.36;mix-blend-mode:multiply;transition:opacity .3s,filter .3s}#folio .im .far.deep{opacity:.17}#folio .im .far.all{filter:none;opacity:1;mix-blend-mode:normal}#folio button:hover .far:not(.all),#folio button:focus-visible .far:not(.all){opacity:.8}
 #folio .im .pr{-webkit-mask:linear-gradient(#000 var(--f),#0000 calc(var(--f) + 9%));mask:linear-gradient(#000 var(--f),#0000 calc(var(--f) + 9%));transition:opacity .3s}#folio button:hover .pr,#folio button:focus-visible .pr{opacity:0}#folio .im .fr{background-size:100% 100%}#folio .im:has(.fr) .far{inset:12.6% 7.1%}
 #folio button.here .im{outline:2px solid #1f1a17;outline-offset:3px}#folio button:focus-visible .im{outline:2px solid #1f1a17}#folio .n{flex:1}#folio .n b{font-weight:400;font-style:italic;opacity:.6;margin-right:.5em}
 #folio .pip{display:flex;align-items:center;gap:calc(.42*var(--u))}#folio .pip u{width:calc(.72*var(--u));height:calc(.72*var(--u));border-radius:50%;border:1px solid #1f1a17;box-sizing:border-box}#folio .pip u.y{background:#1f1a17}#folio .pip s{width:1px;height:calc(.72*var(--u));background:#1f1a1740}#folio .pip u+s{margin-left:calc(.7*var(--u))}#folio .pip s.y{background:#b4552d;box-shadow:0 0 0 1px #b4552d}
-#folio button.on{flex-direction:row;align-items:center;gap:18px}#folio .on .im{width:calc(8*var(--u))}
+#folio button.on{flex-direction:row;align-items:center;gap:18px}#folio button.shut{cursor:default;font-style:italic;color:#6d5c4a}#folio .shut .im{border-style:dashed;background:none}#folio .on .im{width:calc(8*var(--u))}
 #folio p{margin:0;text-align:center;font-style:italic;font-size:clamp(12.5px,calc(1.12*var(--u)),20px);max-width:calc(86*var(--u));line-height:1.45}#folio .end{font-size:clamp(17px,calc(1.7*var(--u)),30px)}
 #folio ul{list-style:none;margin:0;padding:0;width:calc(86*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em calc(3*var(--u));font-size:clamp(13px,calc(1.3*var(--u)),25px);line-height:1.28}#folio li.no{font-style:italic;color:#6d5c4a}`;
 
@@ -36,10 +36,11 @@ export class Ui {
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
     g.on('wonder', (e) => this.say(e.line));
-    g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : 'It is stitched on your cloak now.' }; });
+    g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `It is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'It is stitched on your cloak now.' }; });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Walk into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Walk into it, or stay as long as you like.`); });
     g.on('tessera', (e) => { if (g.save.plates.length === 0) this.once('tile', `Twelve tiles lie in every plate. They will frame its print.`); void e; });
     g.on('wedged', () => this.say('H goes back to the door.'));
+    g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
     g.on('close', () => { this.queue = []; this.title(`Ten plates, sixty impossibilities, ${this.spent()}.`, 'None of it can be built.', 13, true); });
     g.on('leave', (e) => { this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
@@ -55,7 +56,7 @@ export class Ui {
   toggle(on = !this.open) { if (on) { this.told.add('folio').add('more'); this.fill(); } this.folio.classList.toggle('on', on); this.folio.setAttribute('aria-hidden', String(!on)); this.g.input.clear(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } }
   private fill() {
     const mk = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
-    const picture = (i: number, key: string, part: number) => { const im = mk('div', 'im'), put = (c: string, url: string) => { const e = mk('i', c); e.style.backgroundImage = `url(${url})`; im.append(e); return e; }, print = this.g.prints.get(key), frame = this.g.prints.get(`${key}.frame`); put(`far${part >= 1 ? ' all' : ''}`, plateOf(i)); if (print && part && part < 1) put('pr', print).style.setProperty('--f', `${Math.round(part * 100)}%`); if (frame) put('fr', frame); return im; };
+    const picture = (i: number, key: string, part: number) => { const im = mk('div', 'im'), put = (c: string, url: string) => { const e = mk('i', c); e.style.backgroundImage = `url(${url})`; im.append(e); return e; }, print = this.g.prints.get(key), frame = this.g.prints.get(`${key}.frame`); put(`far${part >= 1 ? ' all' : key === 'paper' ? ' deep' : ''}`, plateOf(i)); if (print && part && part < 1) put('pr', print).style.setProperty('--f', `${Math.round(part * 100)}%`); if (frame) put('fr', frame); return im; };
     const p = mk('div', 'p'), g = this.g;
     NAMES.forEach((n, i) => {
       const b = mk('button', i === g.index ? 'here' : ''), f = g.save.found[KEYS[i]]?.length ?? 0, t = g.save.tiles[KEYS[i]]?.length ?? 0, name = mk('span', 'n', n), pip = mk('span', 'pip'); name.prepend(mk('b', '', String((i + 1) % 10)));
@@ -65,16 +66,18 @@ export class Ui {
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
     const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? ['']; l.append(mk('li', got ? '' : 'no', got ? x.line : (g.stuck > PLAIN || g.nearly.has(x.id)) && plain ? plain : hint)); }
-    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. The number keys go straight to a plate. Shift runs, Space jumps, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come.`);
+    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Four tiles of a plate hold a second jump there, twelve frame its print. The number keys go straight to a plate. Shift runs, Space jumps, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come.`);
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${this.spent()}. None of it can be built.`;
-    const on = mk('button', `on${g.index >= PLATES ? ' here' : ''}`); on.append(picture(PLATES, 'coda', g.save.found.coda ? 1 : 0), mk('span', '', LAST)); on.onclick = () => { this.toggle(false); g.go(PLATES); };
-    this.folio.replaceChildren(p, l, ...(this.g.save.found.coda ? [end] : []), ...(this.g.open(PLATES) ? [on] : []), q);
+    // the last sheet lies there from the beginning, blank for as long as the plates are not all finished
+    const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)).length, on = mk('button', `on${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`); on.append(open ? picture(PLATES, 'coda', g.save.found.coda ? 1 : 0) : mk('div', 'im'), mk('span', '', open ? LAST : `An eleventh sheet, still blank. ${left === PLATES ? 'It belongs to whoever finishes all ten.' : `${COUNT[left]} ${left > 1 ? 'plates' : 'plate'} to go.`}`)); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else (on as HTMLButtonElement).disabled = true;
+    this.folio.replaceChildren(p, l, ...(this.g.save.found.coda ? [end] : []), on, q);
   }
   /** Only a finished plate can be printed, and the place behind the last one. */
   print() { const g = this.g; if (g.printable) g.print = !g.print ? 'ink' : g.print === 'ink' && g.framed ? 'negative' : ''; }
   update(dt: number) {
     const g = this.g; if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
+    if (g.led && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

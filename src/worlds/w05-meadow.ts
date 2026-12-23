@@ -333,6 +333,7 @@ export function meadowWorld(game: Game): World {
   const world: World = {
     key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps, route,
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false, round: false },
+    leads: () => { const day = here.u > .5 * LAP && here.u < 1.5 * LAP ? -1 : 1, q = wellAt(day), t = crowns[0] ? 1 : 0; return { well: point(q.u, q.v), through: point(q.u, q.v), fence: point(here.u, W - 1), twin: point(TWIN.u + t * LAP, t ? -TWIN.v : TWIN.v) }; },
     wonders: [
       { id: 'under', line: 'One lap, and you stand under the place you left.' },
       { id: 'well', line: 'At the bottom of the well there is another sky.' },

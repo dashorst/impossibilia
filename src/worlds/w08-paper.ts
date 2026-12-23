@@ -372,8 +372,9 @@ export function paperWorld(game: Game): World {
     spawn: { p: V(108, 5.08, 34), fwd: V(-1, 0, -.02).normalize() },
     tile: [[-1, -.5], [-.35, -.62], [0, -1], [.35, -.62], [1, -.5], [.72, 0], [1, .5], [.35, .38], [0, .02], [-.35, .38], [-1, .5], [-.72, 0]], tileColor: '#d2452a',
 
+    leads: () => ({ climb: climb.at(0).p.clone().setY(0), door: S[0][0].at(0).p.clone().setY(0), thin: V(cx, 0, cz), table: V(MAP.x, 0, MAP.z) }),
     move(gm: Game, wish, run, jump, dt) {
-      const k = gm.walker; coolT -= dt;
+      const k = gm.walker; coolT -= dt; gm.orbit.follow = !drawn;   // before a picture the eye keeps facing the page
       if (riding && drawn) { k.speed = 0; k.vel.set(0, 0, 0); k.grounded = true; const f = drawn.strip.at(drawn.s); k.pos.copy(f.p); k.up.copy(f.Y); lastPage = f; return; }
       if (drawn) { walkPage(gm, drawn, wish, run, jump, dt); world.collider = drawn ? collider : walled; } else walkTable(gm, wish, run, jump, dt);
     },
