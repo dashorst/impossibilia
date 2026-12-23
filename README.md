@@ -2,7 +2,7 @@
 
 # Impossibilia
 
-A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. Six impossibilities finish a place, and a sheet of paper with a picture of the next one appears nearby: walk into it. An eleventh place opens when all ten are finished.
+A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. Six impossibilities finish a place, and a sheet of paper with a picture of the next one appears nearby: keep walking into it. An eleventh place opens when all ten are finished.
 
 The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
 
@@ -47,7 +47,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |
 | `tools/paper.mjs [wonders]` | Can somebody with only keys and a mouse reach the wonders of the Paper World, each in more than one way? |
 | `tools/twins.mjs [name…]` | The same for the Twin Labyrinths. |
-| `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
+| `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach, does it let go of whoever turns back, and take whoever walks on? |
+| `tools/air.mjs [worlds]` | How many steps in the air 0, 4, 8 and 12 tiles hold, and whether whoever climbs the air comes down on solid ground. |
 | `tools/town.mjs` | Does somebody with only keys and mouse find each wonder of the town in more than one way, and does holding W keep them going? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
 | `tools/canal.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the canal in more than one way? |

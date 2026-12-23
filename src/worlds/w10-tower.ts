@@ -264,7 +264,7 @@ export function towerWorld(game: Game): World {
   // one tile for every month; a tile is only there in its own season
   const TILE: [number, number, number][] = [[.1, PATH, 0], [.42, 20.6, 0], [.72, 29.6, 0], [1.08, PATH, 0], [1.4, 21, 0], [1.75, 34, 0], [2.12, 9.4, 0], [2.5, 3.2, 0], [2.85, 31, 0], [3.15, CANAL, WL], [3.5, 3.2, 0], [3.8, 21, 0]], tesserae = TILE.map(() => ({ p: V(0, -900, 0) })); const tileAt = TILE.map(([t, r, h]) => { const q = polar(t * TAU, r); q.y = r === CANAL ? h : r < TOWER ? 0 : land(q.x, q.z); return q; });
   const wonders = [
-    { id: 'year', line: 'A whole year has gone round you, and it is the same morning again.' },
+    { id: 'year', line: 'A whole year has gone round you, and it is the same day again.' },
     { id: 'self', line: 'That is you. You have been here before.' },
     { id: 'door', line: 'A minute indoors, and a season has gone by outside.' },
     { id: 'prints', line: 'Your own footprints. They have waited a year.' },

@@ -12,7 +12,7 @@ const NEAR = 14;
 /** How far the eye climbs, in steps, to keep this many metres between itself and the walker. The last step looks straight down. */
 const RAISES = [0, .3, .6, .9, 9], ROOM = 4.5, OVER = 1.5;
 /** Closer than this it looks for another side, at these angles. */
-const PINNED = 2, SIDES = [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.7];
+const PINNED = 2, SIDES = [.6, -.6, 1.2, -1.2];
 /** It also looks for another side after this many seconds of looking down more steeply than this. */
 const STEEP = 1.1, BORED = .6;
 /** Nobody has steered for this many seconds: the eye comes round behind whoever walks on. Quickly where a wall leads them another way than they push, in radians per second, and slowly where they push aside themselves. */

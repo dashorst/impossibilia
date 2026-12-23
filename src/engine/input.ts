@@ -28,7 +28,9 @@ export class Input {
   }
   private press() { this.onPress.forEach((f) => f()); }
   /** Let go of everything. */
-  clear() { this.down.clear(); this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = 0; }
+  clear() { this.down.clear(); this.rest(); }
+  /** Forget what was asked, but not which keys are held: whoever opens the folio with W down and closes it again walks on. */
+  rest() { this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = 0; }
   held(...c: string[]) { return c.some((k) => this.down.has(k)); }
   /** Key codes pressed since the last call. */
   take() { const p = this.pressed; this.pressed = []; return p; }

@@ -64,4 +64,6 @@ export interface World {
 }
 /** Worlds 0 to 9 are plates: they have a key, a place in the folio and a band on the cloak. What comes after them is where they lead, is never finished itself and opens when all ten are. */
 export const PLATES = 10;
+/** In which order the plates are numbered, hung and led to: the ones that ask most of whoever walks there come last but one. */
+export const ORDER = [0, 1, 2, 7, 4, 5, 8, 6, 3, 9];
 export type WorldFactory = (g: Game) => World;

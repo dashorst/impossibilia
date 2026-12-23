@@ -42,9 +42,13 @@ count breaks. The folio has a hint about every wonder, and says outright what to
 found nothing for three minutes. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. At the fifth wonder a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
-find the last one to go on. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
-colours. The twelve tiles are a second layer for who wants to stay. Four of them hold a second jump in that world: they come
-together under the feet in the air, in the world's own tiling. All twelve frame the picture and turn the print white on black.
+find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
+pushes back whoever stops, hangs only where there is room to go past, and stays away for two and a half minutes from somebody who
+left it behind. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
+City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
+colours. The twelve tiles are a second layer for who wants to stay. Four of them hold a step in the air in that world: they come
+together under the feet in mid jump, in the world's own tiling. Eight hold two steps, and all twelve as many as one likes, up to
+sixty metres from where the jump began. All twelve also frame the picture and turn the print white on black.
 
 The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
 walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. With a wall at

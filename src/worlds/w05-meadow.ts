@@ -316,7 +316,7 @@ export function meadowWorld(game: Game): World {
   /** Every stretch of the edge that somebody walked along, in whatever order. `hug` is the side they keep to and where they last were at the fence. */
   const trod = new Uint8Array(BINS); let trodden = 0, hug: { side: number; x: number } | null = null;
   const tread = (a: number, b: number) => { const n = Math.ceil(Math.abs(b - a) / ALL * BINS * 2) + 1; for (let i = 0; i <= n; i++) { const k = Math.floor(mod(a + (b - a) * i / n, ALL) / ALL * BINS) % BINS; if (!trod[k]) { trod[k] = 1; trodden++; } } };
-  const wellAt = (side: number) => ({ u: side > 0 ? WELL.u : LAP, v: side * WELL.v }), REACH = 3.4, STRAY = 9.5, GAP = 45 / R; const round: Lamp = { p: point(0, 0), r: 7, c: new THREE.Color(0, 0, 0) }; lamps.push(round);
+  const wellAt = (side: number) => ({ u: side > 0 ? WELL.u : LAP, v: side * WELL.v }), REACH = 4.2, /** This part of the lamps, and the others light up by themselves. */ MOST = .66, STRAY = 9.5, GAP = 45 / R; const round: Lamp = { p: point(0, 0), r: 7, c: new THREE.Color(0, 0, 0) }; lamps.push(round);
   const M = new THREE.Matrix4(); let passed = 0;
   well.through = (gm, mouth) => { gm.wonder('through', mouth); const old = kept; kept = { at: cover, lap }; lap = old && Math.abs(old.at - cover) < .6 ? old.lap : { lo: cover, hi: cover }; hug = null; };
 
@@ -358,7 +358,7 @@ export function meadowWorld(game: Game): World {
       // the edge: along either fence, in either direction, in as many pieces as they like. Whoever leaves the fence for a tile or a house and comes back to it has followed it all the same
       const sd = Math.sign(q.v) || 1, x = edgeAt(q.u, q.v);
       if (W - Math.abs(q.v) < REACH) { const gap = hug?.side === sd ? wrapU(x - hug.x) : 9; tread(Math.abs(gap) < GAP ? x - gap : x, x); hug = { side: sd, x }; } else if (hug && W - q.v * hug.side > STRAY) hug = null;
-      if (hug && Math.abs(wrapU((hug.side > 0 ? q.u : q.u + LAP) - hug.x)) < GAP) gm.measure('edge', trodden / BINS / .9); if (trodden >= BINS * .9) gm.wonder('edge');
+      if (hug && Math.abs(wrapU((hug.side > 0 ? q.u : q.u + LAP) - hug.x)) < GAP) gm.measure('edge', trodden / BINS / MOST); if (trodden >= BINS * MOST) gm.wonder('edge');
       // a hand on the rail sends a light both ways round; the two halves meet across the lane from you
       const lean = wish.dot(frame(q.u).a) * sd; if (Math.abs(q.v) > W - 1.95 && lean > .2) touch += dt; else if (Math.abs(q.v) > W - 1.45 && lean > -.2 && k.speed < .5) touch += dt * .4; else touch = 0;
       if (touch > .25 && uPulse.value.y < 0) { uPulse.value.set(x, 0, 1, 0); pulseU = q.u; touch = 0; }

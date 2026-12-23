@@ -26,6 +26,8 @@ import type { Lamp, Leg, World } from '../engine/world';
 const RHO = 20, DISC = RHO * 2, TAU = Math.PI * 2, V3 = THREE.Vector3;
 const { sin, cos, sinh, cosh, tanh, hypot, abs, min, max, PI, sqrt } = Math;
 const IN = Math.acosh(cos(PI / 4) / sin(PI / 5)), OUT = Math.acosh(1 / (Math.tan(PI / 5) * Math.tan(PI / 4))), SIDE = 2 * Math.acosh(cos(PI / 5) / sin(PI / 4));
+/** So near to where two naves cross somebody has been there, also when they cut the corner. */
+const CROSSING = 6.2;
 const NAVE = 3.1, HALF = SIDE * RHO / 2, dirOf = (i: number) => i * TAU / 5, mod5 = (i: number) => ((i % 5) + 5) % 5;
 
 // ---- the group -----------------------------------------------------------------------------------------------------------
@@ -250,6 +252,8 @@ export function discWorld(game: Game): World {
   /** Kinds of tile that hold a tessera, and where, told from that tile: five on the great circle, three on the threads, four on the way. */
   const onRing = (deg: number): [number, C] => [BEACON[0], flat(round, CIRC * cos(deg / 180 * PI), CIRC * sin(deg / 180 * PI))];
   const onThread = (sd: number, t: number): [number, C] => { const h = cosh(t) * cosh(START); return [GATE, apply(gateIso, [sinh(t) / (1 + h), sd * cosh(t) * sinh(START) / (1 + h)])]; };
+  /** Where the two threads and the nearest circle lie, for the lamp. */
+  const lead = { part: new V3(), ring: new V3() };
   const TILES: [number, C][] = [[0, flat(along(0), 2.5, 0)], ...[12, 84, 156, 228, 300].map(onRing), onThread(1, 2.4), onThread(-1, 2.4), onThread(1, -2.4), [31, flat(round, 5.4, 0)], [4, flat(about(2), 0, 0)], [24, flat(about(4), 0, 0)]];
   /** One in four of those tiles, by address, really holds it: near enough to be found, far enough to be a walk. */
   const chosen = (w: readonly number[]) => [...spell(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0) * 7) % 1009, 0) % 4 === 0;
@@ -313,7 +317,7 @@ export function discWorld(game: Game): World {
       for (const q of parts) sent(q.m, q.n);
       const pack = (m: THREE.InstancedMesh, i: number, f: Iso) => { e[0] = f.a[0]; e[1] = f.a[1]; e[2] = f.b[0]; e[3] = f.b[1]; e[4] = f.odd ? -1 : 1; e[5] = 0; m.setMatrixAt(i, M); };
       const list = (want: (k: number) => boolean) => tiles.filter((t) => t.d < 5 && want(kk ^ t.k)).map((t) => ({ t, f: then(view, t.iso) })).map((x) => ({ ...x, d: far(apply(x.f, [0, 0])) })).sort((a, b) => a.d - b.d);
-      const gates = list((k) => k === GATE).slice(0, COPIES), near = list((k) => BEACON.includes(k)).map((x) => ({ ...x, key: spell(times(word, x.t.w)) })), spires = near.sort((a, b) => +(b.key === ring.key) - +(a.key === ring.key) || a.d - b.d).slice(0, COPIES); gates.forEach((x, i) => pack(threadM, i, then(x.f, gateIso))); threadM.count = gates.length; spires.forEach((x, i) => pack(ringM, i, x.f)); ringM.count = spires.length; threadM.instanceMatrix.needsUpdate = ringM.instanceMatrix.needsUpdate = true;
+      const gates = list((k) => k === GATE).slice(0, COPIES), near = list((k) => BEACON.includes(k)).map((x) => ({ ...x, key: spell(times(word, x.t.w)) })), spires = near.sort((a, b) => +(b.key === ring.key) - +(a.key === ring.key) || a.d - b.d).slice(0, COPIES); gates.forEach((x, i) => pack(threadM, i, then(x.f, gateIso))); threadM.count = gates.length; spires.forEach((x, i) => pack(ringM, i, x.f)); ringM.count = spires.length; { const at = (v: THREE.Vector3, f: Iso | undefined, w: C) => { if (!f) return v.set(0, 0, 0); const q = apply(f, w); return v.set(q[0] * DISC, 0, q[1] * DISC); }; at(lead.part, gates[0]?.f, apply(gateIso, [0, 0])); at(lead.ring, near[0]?.f, [0, 0]); } threadM.instanceMatrix.needsUpdate = ringM.instanceMatrix.needsUpdate = true;
       if (shelfAt !== word) { shelfAt = word; shelf = TILES.map(([k]) => tiles.filter((t) => (kk ^ t.k) === k && chosen(times(word, t.w)))); }
       TILES.forEach(([, at], i) => { let best = 99, bp: C = [0, 0]; for (const t of shelf[i]) { const p = apply(then(view, t.iso), at), d = far(p); if (d < best) { best = d; bp = p; } } const s = 1 - bp[0] ** 2 - bp[1] ** 2; tesserae[i].p.set(bp[0] * DISC, best > 90 ? -50 : 0, bp[1] * DISC); tesserae[i].s = s; });
       let li = 0; for (const t of tiles) { if (t.d > 1.9 || li >= lamps.length) break; const f = then(view, t.iso); for (const l of lampSpots) { if (li >= lamps.length) break; const p = apply(f, [l.p[0] / DISC, l.p[2] / DISC]), s = 1 - p[0] ** 2 - p[1] ** 2, s0 = 1 - (l.p[0] ** 2 + l.p[2] ** 2) / DISC ** 2, q = lamps[li++]; q.p.set(p[0] * DISC, l.p[1] / s0 * s, p[1] * DISC); q.r = l.r * s; q.c.set('#ffb457').multiplyScalar(l.k * s); } } for (; li < lamps.length; li++) lamps[li].p.y = -1e3;
@@ -323,7 +327,7 @@ export function discWorld(game: Game): World {
       // ---- what has been experienced ------------------------------------------------------------------------------------------------------------
       const p = local(), s = p[0] ** 2 + p[1] ** 2, X = 2 * p[0] / (1 - s), Y = 2 * p[1] / (1 - s), T = (1 + s) / (1 - s); here = { nave: 1e9, side: 0, cross: 1e9 }; let cr = 0; for (let i = 0; i < 5; i++) { const n = Math.asinh(T * sinh(IN) - (X * cos(dirOf(i)) + Y * sin(dirOf(i))) * cosh(IN)) * RHO; if (n < here.nave) { here.nave = n; here.side = i; } const t = dirOf(i + .5), v = Math.acosh(max(1, T * cosh(OUT) - (X * cos(t) + Y * sin(t)) * sinh(OUT))) * RHO; if (v < here.cross) { here.cross = v; cr = i; } }
       if (here.nave > NAVE + 4) strayed = true;
-      if (here.cross < 4.2) {
+      if (here.cross < CROSSING) {
         const id = corner(word, cr); if (strayed) { trail = []; strayed = false; }
         if (trail[trail.length - 1] !== id) {
           trail.push(id); if (trail.length > 8) trail.shift(); const a = mod5(cr + 1); sides = 0;
@@ -334,7 +338,7 @@ export function discWorld(game: Game): World {
           }
           if (sides >= 4) gm.wonder('four'); if (sides === 5) gm.wonder('five');
         }
-      } else if (sides === 4 && here.cross > 4.6 && (dist < 4.5 || (here.cross < 7 && corner(word, cr) === trail[trail.length - 5]))) gm.wonder('five');   // the fifth side ends where the first began, be it half way along a nave
+      } else if (sides === 4 && here.cross > CROSSING + .4 && (dist < 4.5 || (here.cross < CROSSING + 3 && corner(word, cr) === trail[trail.length - 5]))) gm.wonder('five');   // the fifth side ends where the first began, be it half way along a nave
       if (strayed) sides = 0; else if (sides > 1) { gm.measure('four', sides / 4); gm.measure('five', sides / 5); }
       if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160) gm.wonder('far'); } gm.measure('far', (dist - 50) / 110);
       // threads: begin at the gate, keep to one, and look how far the other has gone
