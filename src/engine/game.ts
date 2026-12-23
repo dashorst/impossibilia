@@ -22,7 +22,7 @@ export class Game {
   private pending: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper. */
   print = false;
-  private ringSpeed = 34; private fallen = 0; private safe = { p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), fwd: new THREE.Vector3(0, 0, 1) };
+  private ringSpeed = 34; private fallen = 0; private returning = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }[] = [];
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
 
@@ -38,14 +38,15 @@ export class Game {
 
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   go(i: number) { if (this.factories[i]) this.pending = i === this.index ? null : i; }
-  /** Nobody stays lost: whoever has been falling for a while drops back in from above, onto the last place they stood. */
+  /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
   private catchFall(dt: number) {
-    const k = this.walker, s = this.safe; if (k.grounded) { this.fallen = 0; if (!k.body) { s.p.copy(k.pos); s.up.copy(k.up); s.fwd.copy(k.fwd); } return; }
-    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) this.pending = this.index;
+    const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
+    if (k.grounded) { this.fallen = 0; this.returning = false; if (k.body) return; const [last] = this.steps, d = last ? last.p.distanceTo(k.pos) / k.scale : 1e9; if (d > 6) this.steps = [now(), now()]; else if (d > 1.5) this.steps = [now(), last]; return; }
+    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null && this.steps.length) this.pending = this.index;
   }
   private dropIn() {
-    const { p, up, fwd } = this.safe, s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 9 * s);
-    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 7 * s), fwd, up); this.walker.grounded = false;
+    const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
+    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
   }
   load(i: number) {
     this.world?.dispose?.(); if (this.world) disposeScene(this.world.scene);
@@ -55,7 +56,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); this.quiet = this.fallen = 0; this.print = false; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); this.quiet = this.fallen = 0; this.steps = []; this.print = false; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
   }
   /** Put the walker somewhere, camera and cloth included. */
@@ -113,6 +114,7 @@ export class Game {
     const w = this.world, k = this.walker, o = this.orbit, inp = this.input, sc = this.script?.(this, dt);
     let wish: THREE.Vector3;
     if (sc?.wish) wish = sc.wish; else { const [x, y] = inp.move, f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
+    if (this.returning) wish.set(0, 0, 0);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
     if (wasG && !k.grounded && jump) this.emit('jump', {}); if (!wasG && k.grounded) this.emit('land', { speed: -vy });
