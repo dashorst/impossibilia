@@ -59,7 +59,7 @@ export class Copies {
   cull(cam: THREE.PerspectiveCamera, near: [number, number], margin = 1.35, lens = 1) {
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const m of this.meshes) m.count = 0;
     for (const it of this.items) for (const [i, p] of this.powers.entries()) {
-      this.sp.center.copy(it.c).applyMatrix4(p.m); this.sp.radius = it.r * p.s * margin; const d = Math.max(0, this.sp.center.distanceTo(cam.position) - it.r * p.s) / (it.s * p.s); it.cast[i].forEach((ms, l) => { for (const m of ms) m.visible = d < 260 && (d < near[0] ? 0 : 1) === l; }); if (d * lens > 5200 || !this.fr.intersectsSphere(this.sp)) continue;
+      this.sp.center.copy(it.c).applyMatrix4(p.m); this.sp.radius = it.r * p.s * margin; const d = Math.max(0, this.sp.center.distanceTo(cam.position) - it.r * p.s) / (it.s * p.s); it.cast[i].forEach((ms, l) => { for (const m of ms) m.visible = d < 180 && (d < near[0] ? 0 : 1) === l; }); if (d * lens > 5200 || !this.fr.intersectsSphere(this.sp)) continue;
       const l = d * lens < near[0] ? 0 : d * lens < near[1] ? 1 : 2; for (const m of it.lods[l]) m.setMatrixAt(m.count++, p.m);
     }
     for (const m of this.meshes) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
