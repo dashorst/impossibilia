@@ -14,12 +14,14 @@ export class Body {
 }
 export const makeBvh = (tris: Float32Array) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(tris, 3)); return new MeshBVH(g); };
 
-const ray = new THREE.Ray();
+const ray = new THREE.Ray(), MC = new THREE.Matrix4();
 export class Collider {
   private bvh: MeshBVH | null = null;
   readonly bodies: Body[] = [];
   constructor(tris?: Float32Array) { if (tris && tris.length) this.bvh = makeBvh(tris); }
   add(tris: Float32Array, m?: THREE.Matrix4) { const b = new Body(makeBvh(tris), m); this.bodies.push(b); return b; }
+  /** Take a point along with a body, through the body's last move. */
+  carry(b: Body, p: THREE.Vector3) { return p.applyMatrix4(MC.copy(b.prev).invert().premultiply(b.matrix)); }
   /** First surface along d (unit). The normal always faces the ray origin. */
   cast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     let best: Hit | null = null;

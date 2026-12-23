@@ -26,6 +26,8 @@ export class TorusCollider extends Collider {
     for (const b of this.bodies) { const box = BB.copy(b.bvh.getBoundingBox(TB)).applyMatrix4(b.matrix), h = this.images(b.bvh, b, box, o, d, best ? best.dist : far); if (h) best = h; }
     if (best && best.n.dot(d) > 0) best.n.negate(); return best;
   }
+  /** A body that turns, turns round the copy of itself that is being ridden. */
+  override carry(b: Body, p: THREE.Vector3) { const at = new THREE.Vector3().setFromMatrixPosition(b.prev), off = fold(p, at, this.L, new THREE.Vector3()).sub(p); return super.carry(b, p.add(off)).sub(off); }
   private images(bvh: MeshBVH, body: Body | null, box: THREE.Box3, o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     const L = this.L; let best: Hit | null = null; end.copy(o).addScaledVector(d, far); lo.copy(o).min(end); hi.copy(o).max(end);
     lo0.set(Math.ceil((lo.x - box.max.x) / L - 1e-6), Math.ceil((lo.y - box.max.y) / L - 1e-6), Math.ceil((lo.z - box.max.z) / L - 1e-6)); hi0.set(Math.floor((hi.x - box.min.x) / L + 1e-6), Math.floor((hi.y - box.min.y) / L + 1e-6), Math.floor((hi.z - box.min.z) / L + 1e-6));
