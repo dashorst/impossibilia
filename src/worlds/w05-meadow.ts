@@ -11,7 +11,8 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { tessera, toward, wait } from '../engine/route';
+import type { Lamp, Leg, World } from '../engine/world';
 
 /*
  * The One-Sided Meadow.
@@ -318,8 +319,17 @@ export function meadowWorld(game: Game): World {
   let here = locate(spawn.p, spawn.up), cover = T0, start = T0, hugged = 0, hugSide = 0, touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1; const crowns = [0, 0];
   const M = new THREE.Matrix4();
 
+  // ---- a walk past everything, for tools/play.mjs: two laps down the lane, then the edge from one end of itself to the other --------
+  const follow = (v: (u: number) => number, stop: (gm: Game) => boolean): Leg => toward((gm) => stop(gm) ? null : point(here.u + .07, v(here.u)), 0);
+  const upTo = (u: number) => follow(lane, () => cover >= u), side = (v: number) => () => v;
+  const lookDown: Leg = (() => { let t = 0; return (gm: Game, dt: number) => { t += dt; if (gm.got('well') || t > 20) return null; const o = gm.orbit, want = SUN.clone().multiplyScalar(here.u > pi && here.u < 3 * pi ? 1 : -1), level = want.clone().addScaledVector(o.up, -want.dot(o.up)), turn = level.lengthSq() < 1e-3 ? 0 : Math.atan2(o.up.dot(new V3().crossVectors(o.dir, level)), o.dir.dot(level)); return { yaw: Math.max(-dt * 2, Math.min(dt * 2, turn)), pitch: Math.max(-dt, Math.min(dt, Math.asin(-want.dot(o.up)) - o.pitch)), zoom: Math.max(-dt, Math.min(dt, Math.log(8 / o.dist))) }; }; })();
+  const lean: Leg = (gm) => uPulse.value.y >= 0 ? null : { wish: point(.6 * pi, -13).sub(gm.walker.pos).normalize() };
+  const near = (u: number, legs: Leg[]): [number, Leg[]] => [T0 + mod(u - T0, ALL), legs], at = (u: number, v: number) => toward(() => point(u, v), .5);
+  const STOPS: [number, Leg[]][] = [...Array.from({ length: 12 }, (_, i): [number, Leg[]] => [T0 + (i + .55) / 12 * ALL - .1, [tessera(i)]]), near(TWIN.u, [at(TWIN.u, TWIN.v + 2.4)]), near(TWIN.u + LAP, [at(TWIN.u + LAP, -TWIN.v - 2.4)]), near(-.04 * pi, [at(-.012 * pi, 1.4), lookDown]), near(.6 * pi, [at(.6 * pi, -8), lean, wait(12, (gm) => gm.got('fence'))])];
+  const route: Leg[] = [...STOPS.sort((a, b) => a[0] - b[0]).flatMap(([u, legs]) => [upTo(u), ...legs]), upTo(T0 + ALL + .02), follow(side(W - 1.6), (gm) => gm.got('edge'))];
+
   const world: World = {
-    key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps,
+    key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps, route,
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false },
     wonders: [
       { id: 'under', line: 'One lap, and you stand under the place you left.' },

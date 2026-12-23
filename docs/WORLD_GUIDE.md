@@ -43,7 +43,8 @@ Run `npm ci`, then your own dev server: `npx vite --port <your port> --strictPor
 The js runs with `(g, step)`: `g.put(pos, fwd)` moves the walker, `g.script` drives them, `step(n)` advances n frames.
 Look at your pictures with the Read tool after every change that affects them, and be a harsh critic. Expect ten or more rounds.
 `node tools/play.mjs <world>` walks the world's `route` from the spawn at walking speed, prints when each tessera and wonder was reached
-and exits 1 when one was not; `--shots` keeps a picture of each in captures/play. Write `route` as waypoints and small steering functions.
+and exits 1 when one was not; `--shots` keeps a picture of each in captures/play. Write `route` as waypoints and small steering functions;
+`src/engine/route.ts` has the common pieces (`toward`, `tessera`, `wait`, `survey`). A route should take 5 to 7 minutes.
 
 Prove each wonder by scripting the walker into it with walking input, not by calling `wonder` yourself.
 Change engine files only for a bug or a small general addition. Commit those separately and list them in your report.

@@ -7,7 +7,8 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { comeBack, survey, toward } from '../engine/route';
+import type { Lamp, Leg, World } from '../engine/world';
 
 /*
  * The Disc Without Edge.
@@ -248,9 +249,25 @@ export function discWorld(_game: Game): World {
   let shelfAt: number[] | null = null, shelf: (typeof tiles)[] = [];
   const tesserae = TILES.map(() => ({ p: new V3(0, -50, 0), s: 1 }));
 
+  // ---- a walk past everything, for tools/play.mjs. A goal is an address: a tile, and a place in that tile ----------------------------
+  const seen = (w: readonly number[], p: C) => { const q = apply(then(view, isoOf(times([...word].reverse(), w))), p); return new V3(q[0] * DISC, 0, q[1] * DISC); };
+  const goal = (w: readonly number[], p: C, near = 1.2) => toward(() => seen(w, p), near), mid = (k: number) => flat(about(mod5(k)), 0, 0);
+  /** A stretch of the walk that is worked out once the walker gets there. */
+  const later = (f: (gm: Game) => Leg[]): Leg => { let legs: Leg[] | null = null; return (gm, dt) => { legs ??= f(gm); while (legs.length) { const l = legs[0], press = typeof l === 'function' ? l(gm, dt) : null; if (press) return press; legs.shift(); } return null; }; };
+  /** To the nearest place that holds tessera i, by way of the naves when none is near. */
+  const holder = (i: number) => { let best: number[] | null = null, d0 = 1e9; for (const t of shelf[i]) { const d = far(apply(then(view, t.iso), TILES[i][1])); if (d < d0) { d0 = d; best = [...times(word, t.w)]; } } return best; };
+  const fetch = (i: number): Leg => later(() => { const w = holder(i); return w ? [goal(w, TILES[i][1], .3)] : []; });
+  const thread = (w: number[], sd: number, t: number) => goal(w, onThread(sd, t)[1], .6);
+  const route: Leg[] = [
+    ...[0, 1, 2, 3, 4, 5].map((k) => goal([], mid(k))), fetch(0), fetch(10), fetch(11), fetch(9),
+    later(() => { const w = holder(6)!; return [thread(w, 1, -2.4), ...[-1.8, -1.2, -.6, 0, .6, 1.2, 1.8, 2.4, 2.7, 3].map((t) => thread(w, 1, t)), thread(w, -1, 2.4)]; }),
+    later(() => { const w = holder(1)!, p = apply(isoOf(times([...w].reverse(), word)), local()), a = Math.atan2(p[1], p[0]); return Array.from({ length: 34 }, (_, i) => goal(w, flat(round, CIRC * cos(a + i * .2), CIRC * sin(a + i * .2)), 1)); }),
+    survey('whole', true), comeBack,
+  ];
+
   const collider = new Collider();
   const world: World = {
-    key: 'disc', name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, footing: { mode: 'fixed', edge: 'hold' },
+    key: 'disc', name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, footing: { mode: 'fixed', edge: 'hold' },
     wonders: [
       { id: 'four', line: 'Four equal sides, four right angles, and not back.' },
       { id: 'five', line: 'Five right angles, and home.' },

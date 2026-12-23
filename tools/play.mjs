@@ -25,7 +25,7 @@ await page.evaluate(({ shots }) => {
         if (!planned && still > 1.2) aside = aside > 0 ? -1.4 : 1.4; if (still > (planned ? 5 : 20)) { give(`no way on, ${r.toFixed(1)} m short`); continue; }
         press = { wish: d.normalize() }; if (!planned && aside && still > 1.2) press.wish.applyAxisAngle(g.walker.up, aside * (Math.floor(legT / 3) % 2 ? 1 : -1));
       }
-      if (typeof L === 'function') { from ??= p.clone(); if (from.distanceTo(p) > 1 || press.yaw || press.pitch || press.zoom) { from = p.clone(); still = 0; } else still += dt; if (still > 40 || legT > 400) { give(`steering went nowhere for ${still.toFixed(0)} s`); continue; } }
+      if (typeof L === 'function') { from ??= g.walker.travelled; if (g.walker.travelled - from > 1 || press.yaw || press.pitch || press.zoom) { from = g.walker.travelled; still = 0; } else still += dt; if (still > 40 || legT > 400) { give(`steering went nowhere for ${still.toFixed(0)} s`); continue; } }
       // what a player has: a direction along the ground no longer than one, one jump per press, and the camera
       const wish = press.wish ? flat(press.wish.clone()) : new V(); if (wish.length() > 1) wish.normalize();
       g.input.yaw += press.yaw ?? 0; g.input.pitch += press.pitch ?? 0; g.input.zoom += press.zoom ?? 0; const jump = !!press.jump && jumped <= 0; jumped = jump ? .4 : jumped - dt;

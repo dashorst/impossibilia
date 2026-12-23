@@ -10,7 +10,8 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { tessera, toward, wait } from '../engine/route';
+import type { Lamp, Leg, World } from '../engine/world';
 
 /*
  * The House With Three Floors.
@@ -325,8 +326,18 @@ export function houseWorld(game: Game): World {
     U.uEye.value.copy(keepE); U.uCut.value.y = keepC; pu.uInvProj.value.copy(ip); pu.uInvView.value.copy(iv); gl.setRenderTarget(main); portU.tPort.value = port.texture; portU.uPort.value.set(w, h, 1, 0);
   };
 
+  // ---- a walk past everything, for tools/play.mjs -----------------------------------------------------------------------------
+  const via = (x: number, y: number, z: number, near = .8) => toward(() => V(x, y, z), near);
+  const carpet = [via(9, 0, 12), via(5, 0, 12), via(1.5, 1.5, 12), via(0, 5, 12)], toGlass = [via(0, 11, 11), via(0, 12, 5), via(1.5, 12, 1.5), via(5, 12, 0)], down = [via(12, 5, 0), via(12, 1.5, 1.5), via(12, 0, 5.8)];
+  const route: Leg[] = [
+    tessera(1), via(18.6, 0, 9.1), via(26, 0, 15), tessera(2), via(26, 0, 15), via(20, 0, 12.6), via(12, 0, 12.6), tessera(0), tessera(3), ...carpet.slice(2),
+    via(0, 10.8, 18.2), wait(6), tessera(4), tessera(5), tessera(6), tessera(7), ...toGlass, via(14, 14, 0), tessera(8), tessera(9), tessera(10), tessera(11), via(14, 14, 0), ...down,
+    via(12.4, 0, 12.6), via(12.4, 0, 22.6), wait(20, () => ride.dir === 0 && ride.s < 2), toward(() => track(1).p, .3), wait(20, (gm) => gm.got('ladder')),
+    via(0, 12, 20), via(0, 12, 12), ...toGlass.slice(1), via(14, 14, 0), via(22.4, 15.6, 0), via(24.6, 20, 0), toward((gm) => gm.got('well') ? null : V(24.6, 24.6, 0), .1),
+  ];
+
   const world: World = {
-    key: 'house', name: 'The House With Three Floors', shader: ws, scene, collider, wonders, tesserae, lamps,
+    key: 'house', name: 'The House With Three Floors', shader: ws, scene, collider, wonders, tesserae, lamps, route,
     footing: { mode: 'cling', edge: 'hold', normal: upAt, climb: (_n, p) => lift(p) < .08 },
     look: { ...LOOK, sunDir: [.74, 1, .86], sunColor: '#ffc98a', sunPower: .85, skyAmb: '#6a5a78', midAmb: '#6d5868', lowAmb: '#4a3340', ambPower: .34, zenith: '#0a1030', horizon: '#241a38', nadir: '#120e22', skyPower: 1, cloud: [0, .2, 1, 1], cloudTint: '#40385a', fogColor: '#1b1530', fog: [.0035, 0, 0, 0], mist: [0, 0, .1, .02], mistColor: '#ffffff', shafts: .25, exposure: 1.12, contrast: 1.05, saturation: 1.12, shadowTint: '#e2dcff', highTint: '#fff2de', bloom: .42, hatch: .5, outline: .5, vignette: .5, aoTint: '#1c0f18', aoRadius: 1.5 },
     cam: { ...CAM, start: 7.5, pitch: .3, max: 56, fov: 54, focus: V(10, 10, 10), focusFrom: 16, focusTo: 48, minPitch: -.45 },

@@ -11,7 +11,8 @@ import { LOOK, type Look } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import { waterMaterial, clear } from '../engine/water';
 import type { Game } from '../engine/game';
-import type { Lamp, World } from '../engine/world';
+import { comeBack, survey, tessera, toward, wait } from '../engine/route';
+import type { Lamp, Leg, World } from '../engine/world';
 
 /*
  * The Tower of Turning Years.
@@ -258,8 +259,16 @@ export function towerWorld(game: Game): World {
     { id: 'above', line: 'From up here it is all four at once.' },
   ];
 
+  // ---- a walk past everything, for tools/play.mjs: a year forward by way of every tile, bed and room, the start of the next, and back ----
+  const along = (turns: number): Leg => { let to: number | null = null; return (gm) => { to ??= L + turns; const d = Math.sign(turns), a = Math.atan2(gm.walker.pos.z, gm.walker.pos.x); return (to - L) * d <= .004 ? null : { wish: polar(a + d * .1, PATH).sub(gm.walker.pos).setY(0).normalize() }; }; };
+  const month = (m: number): Leg => { let leg: Leg | null = null; return (gm, dt) => { leg ??= along(mod(m - L, 4)); return (leg as Exclude<Leg, V3>)(gm, dt); }; };
+  const back = toward.bind(null, () => polar(L * TAU, PATH), 1), door = (x: number) => toward(() => V(-x, 0, 0), .6), bed = (r: number) => toward(() => polar(1.6, r), .5);
+  const STOPS: [number, Leg[]][] = [...TILE.map(([t, r], i): [number, Leg[]] => [t, r < TOWER ? [door(9), door(6), tessera(i), door(6), door(9), back()] : r === PATH ? [tessera(i)] : [tessera(i), back()]]),
+    [.255, [bed(17.6), wait(1.3), back()]], [2.255, [bed(15.4), back()]], ...[.5, 1.5].map((t): [number, Leg[]] => [t, [door(9), door(3), door(9), back()]])];
+  const route: Leg[] = [survey('above'), comeBack, ...STOPS.map(([t, legs]) => ({ d: mod(t - L, 4), t, legs })).sort((a, b) => a.d - b.d).flatMap(({ t, legs }) => [month(t), ...legs]), month(mod(L + .02, 4)), along(.4), along(-4.05)];
+
   const world: World = {
-    key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, wonders, tesserae, lamps, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
+    key: 'tower', name: 'The Tower of Turning Years', shader: ws, scene, collider, wonders, tesserae, lamps, route, footing: { mode: 'fixed', edge: 'hold' }, look: mixLook(L),
     cam: { ...CAM, start: 11, pitch: .03, max: 128, fov: 50, focus: V(0, 7, 0), focusFrom: 14, focusTo: 62, minPitch: -.2 },
     spawn: { p: START, fwd: V(.38, 0, .92).normalize() },
     tile: [[0, -1], [.45, -.45], [1, 0], [.45, .45], [0, 1], [-.2, .35], [-1, 0], [-.2, -.35]], tileColor: '#d98a3a',
@@ -276,7 +285,7 @@ export function towerWorld(game: Game): World {
       if (snow > .5 && !gm.got('prints')) for (const q of prints) if (Math.abs(L - q.L) > 3.4 && q.p.distanceToSquared(k.pos) < .8) { gm.wonder('prints', q.p); break; }
       // planting: stand on the bare earth in spring
       const bed = Math.hypot(k.pos.x - BED.x, k.pos.z - BED.z); if (planted === null && y < 1 && bed < 1.15) { standing += dt; if (standing > .9) { planted = L; gm.ripple(BED); } } else standing = 0; if (planted !== null && y >= 2 && y < 3 && bed < 4.2 && L - planted > 1.4) gm.wonder('seed', BED);
-      if (r < ROOM - 1.2) { been.add(mod(Math.floor(L), 4)); if (been.size === 4) gm.wonder('rooms'); }
+      if (r < ROOM - .8) { been.add(mod(Math.floor(L), 4)); if (been.size === 4) gm.wonder('rooms'); }
       if (gm.orbit.overview > .93) { above += dt; if (above > 2.2) gm.wonder('above', V(0, 0, 0)); } else above = 0;
       spell(gm); tesserae.forEach((t, i) => { const m = TILE[i][0], s = shown((m % 1) * TAU), there = Math.abs(mod(s - m + 2, 4) - 2) < .5 && (TILE[i][1] > TOWER || inside || Math.abs(wrapA(view.a - DOOR)) < 1.2); t.p.copy(there ? tileAt[i] : HID); });
       sphere.rotation.set(Math.sin(gm.time * .1) * .3, gm.time * .16, 0); bt.position.y = WL + .02 + (snow > .5 ? 0 : Math.sin(gm.time * 1.1) * .02); bt.rotation.z = snow > .5 ? 0 : Math.sin(gm.time * .9) * .03;
