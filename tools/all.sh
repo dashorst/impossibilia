@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# tools/all.sh <outdir> : every check over the build that BASE serves, one log each in <outdir>, one line each here. Exits 1 if any failed. Takes over an hour.
+cd "$(dirname "$0")/.." || exit 1; out=${1:?where should the logs go}; mkdir -p "$out"; bad=0
+one() { local name=$1; shift; local t=$SECONDS; timeout 2400 "$@" > "$out/$name.log" 2>&1; local c=$?; [ $c = 0 ] || bad=1; printf '%-10s exit %-3s %4ss  %s\n' "$name" $c $((SECONDS - t)) "$(grep -v '^ *{' "$out/$name.log" | tail -1 | cut -c1-200)"; }
+one types npx tsc --noEmit
+for w in 1 2 3 4 5 6 7 8 9 10 11; do one "play-$w" node tools/play.mjs $w; done
+one robust node tools/robust.mjs; one sheet node tools/sheet.mjs; one fresh node tools/fresh.mjs; one switch node tools/switch.mjs; one adapt node tools/adapt.mjs
+for s in 1 2 3; do one "lost-$s" node tools/lost.mjs --minutes 10 --seed $s --shots "$out/lost-$s"; done
+for w in 1 4 7; do one "live-$w" node tools/live.mjs $w; done
+exit $bad
