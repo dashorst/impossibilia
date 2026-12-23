@@ -105,7 +105,7 @@ export class Game {
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
   private stepLamps() {
-    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP };
+    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP.clone().multiplyScalar(this.world.look.lamp ?? 1) };
     const near = all.map((l) => ({ l, d: l.p.distanceTo(eye) - l.r })).sort((a, b) => a.d - b.d).slice(0, MAX_LAMPS - 1); const list = [{ l: own, d: 0 }, ...near];
     list.forEach(({ l }, i) => { U.uLampPos.value[i].set(l.p.x, l.p.y, l.p.z, l.r); const f = l.flicker ? 1 - l.flicker * (.5 + .5 * Math.sin(this.time * 9 + i * 7) * Math.sin(this.time * 5.3 + i * 3)) : 1; U.uLampCol.value[i].copy(l.c).multiplyScalar(f); }); U.uLampN.value = list.length;
   }

@@ -21,7 +21,7 @@ export interface Look {
   shadowTint: THREE.ColorRepresentation; highTint: THREE.ColorRepresentation;
   bloom: number; hatch: number; outline: number; vignette: number;
   paper: THREE.ColorRepresentation; ink: THREE.ColorRepresentation;
-  aoTint: THREE.ColorRepresentation; aoRadius: number;
+  aoTint: THREE.ColorRepresentation; aoRadius: number; /** Strength of the walker's own lamp; less in bright worlds. */ lamp?: number;
 }
 
 export const LOOK: Look = {
