@@ -26,6 +26,16 @@ export class Leaf implements Page {
   }
 }
 
+/** Splits every edge that runs further than `d` along x, so that straight things on a page can follow its bend. */
+export function bendable(g: THREE.BufferGeometry, d: number) {
+  const src = g.toNonIndexed(), names = Object.keys(src.attributes), size = names.map((n) => src.attributes[n].itemSize), P = names.indexOf('position'), out: number[][] = names.map(() => []);
+  type Vert = number[][]; const mid = (a: Vert, b: Vert): Vert => a.map((v, i) => v.map((x, j) => (x + b[i][j]) / 2)), dx = (a: Vert, b: Vert) => Math.abs(a[P][0] - b[P][0]);
+  const put = (a: Vert, b: Vert, c: Vert) => { const e = [dx(a, b), dx(b, c), dx(c, a)], m = Math.max(...e); if (m > d) { const [p, q, r] = e[0] === m ? [a, b, c] : e[1] === m ? [b, c, a] : [c, a, b], h = mid(p, q); put(p, h, r); put(h, q, r); return; } for (const v of [a, b, c]) v.forEach((x, i) => out[i].push(...x)); };
+  const at = (k: number): Vert => names.map((n, i) => Array.from({ length: size[i] }, (_, j) => src.attributes[n].getComponent(k, j)));
+  for (let k = 0; k < src.attributes.position.count; k += 3) put(at(k), at(k + 1), at(k + 2));
+  const r = new THREE.BufferGeometry(); names.forEach((n, i) => r.setAttribute(n, new THREE.Float32BufferAttribute(out[i], size[i]))); g.dispose(); return r;
+}
+
 /** A corner of the walked line. `n` is the number of drawn steps on the way here from the corner before. */
 export interface Stop { page: Page; x: number; y: number; n?: number }
 export interface Gate { /** direction a solid walker comes in by */ into: THREE.Vector3; /** where a solid walker leaves */ out?: THREE.Vector3; face?: THREE.Vector3; /** or the line that goes on elsewhere */ link?: { strip: Strip; end: 0 | 1 }; act?: () => boolean }

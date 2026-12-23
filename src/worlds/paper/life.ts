@@ -13,7 +13,7 @@ export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
   surface: '{ vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
   finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = step(vCol.g * 3., vCol.r) * step(.2, vCol.r); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
     float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028);
-    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face)); s.ink = luma(col) > .3 ? 1. : 0.; }`,
+    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; }`,
 });
 
 /** A plan of the table, taken from the table. It is baked twice, so the plan on the plan is there too. */

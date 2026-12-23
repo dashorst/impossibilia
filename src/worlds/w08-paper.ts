@@ -9,7 +9,7 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import type { Lamp, Leg as Step, World } from '../engine/world';
 import { figureInk, ScrollSnail, TableMap } from './paper/life';
-import { FlatPage, Leaf, Strip, type Gate, type Page, type Stop } from './paper/pages';
+import { bendable, FlatPage, Leaf, Strip, type Gate, type Page, type Stop } from './paper/pages';
 import { BLUE, CREAM, DIM, foldPrint, INK, Ink, OCHRE, pagePrint, printUniforms, RED, solidPrint, ST } from './paper/print';
 import { book, burin, crumple, deskLamp, dividers, door, heavens, house, lampPost, masonry, pane, paperTree, pen, pencil, plate, shaving, tack, type HouseOpts, type Leg } from './paper/props';
 
@@ -145,7 +145,7 @@ export function paperWorld(game: Game): World {
   const leafMeshes = ([[false, upPts], [true, downPts]] as const).map(([back, pts]) => { const d = new Ink(back ? 611 : 610); d.paint(paint); d.solid = false; d.style(ST.paper, () => d.at(0, 0, -7.4, () => d.sheet(48, 2, (u, v, o) => o.set(u * bw, v * bh, 0), [bw, bh])));
     plate(d, bw, bh); masonry(d, legs(pts as any), { slab: true, tint: back ? '#eadbb8' : CREAM }); const r = rng(back ? 71 : 70); for (const y of [2, 8, 14, 20]) for (let i = 0; i < 6; i++) d.at(2.95 + i * 3.82, y, -5.6 - (y / 6) * .1, () => archBay(d, { w: 3.82, h: 5.5, d: .5, pier: .55, spring: 3.4, trim: '#efe4c8', collide: false })); d.style(ST.stipple, () => d.at(0, 0, -6.6, () => d.quad(V(1, 1.6), V(bw - 1, 1.6), V(bw - 1, 25.8), V(1, 25.8))), { color: '#cfc3a4' });
     for (const [x, y, k] of back ? [[4, 29.4, 0], [19, 23, 1], [5, 16.6, 2], [12.4, 3, 0]] : [[20, 5, 1], [4, 11, 0], [20, 17, 2], [5, 23, 1]]) d.at(x, y - 2.6, -2.5, () => paperTree(d, 4, r, k)); textBlock(d, back ? 9 : 2.2, back ? 30 : 29.6, 13, 4.6, .55); d.at(back ? 20 : 12, back ? 9 : 27.6, -3, () => house(d, r, { w: 4.4, h: 5, d: 3, roof: back ? 'cone' : 'gable', tile: back ? BLUE : RED, back: false }), 0, .8);
-    const m = add(d, leafMat(back)); m.position.copy(lo); m.frustumCulled = false; return m; });
+    const m = add(d, leafMat(back)); m.geometry = bendable(m.geometry, 1.4); m.position.copy(lo); m.frustumCulled = false; return m; });
   const up = new Strip('up', stops(recto, upPts)), down = new Strip('down', stops(verso, downPts));
   wedge(bx + 23, bz + 7, 0, 7.1, by, 4, '#efe0bc'); wedge(bx - 23, bz + 7, 0, 7.1, by, 4, '#efe0bc');
 
@@ -192,6 +192,10 @@ export function paperWorld(game: Game): World {
   lay(-100, 18, 20, 15, .3, { style: ST.script, h: 1.1 }); lay(112, -4, 22, 16, -.24, { style: ST.script, h: .9 }); lay(30, 73, 30, 17, .05, { style: ST.script, h: 1.2 }); lay(-98, 78, 24, 12, -.08, { style: ST.script, h: .8 }); lay(-66, -30, 16, 20, .4);
   g.at(112, 0, 34, () => book(g, 26, 5, 30, '#3f5c8a')); ramp(V(99.6, 5.02, 34), V(80, .06, 34), 3.6, (L) => ruler(L, 4)); lay(112, 34, 15, 11, -.12, { y: 5.02, style: ST.script, h: .42 });
 
+  // candle ends along the side the lamp does not reach
+  for (const [x, z, h, r] of [[123.5, 53.5, 4.6, 1.5], [129.6, 27, 2.6, 1.2], [122.6, 6, 6.2, 1.6], [128.6, -18, 3.4, 1.3], [118, -30, 5, 1.4], [-126, 62, 4.2, 1.5]]) { g.at(x, 0, z, () => {
+      g.style(ST.rings, () => g.lathe([[r * 1.9, 0], [r * 2.1, .14], [r * 1.8, .3], [r * 1.3, .34], [r * 1.08, .7], [r, 1.2], [r, h], [r * .86, h + .1], [r * .5, h - .12], [0, h - .16]], 32), { color: '#f3e3bd' });
+      g.with({ collide: false }, () => { for (let i = 0; i < 5; i++) { const a = i * 1.35 + x, l = .8 + (i * .37 % 1) * h * .5; g.at(Math.cos(a) * r, h - l, Math.sin(a) * r, () => g.lathe([[0, 0], [.17, .1], [.13, l], [0, l + .05]], 8, { collide: false })); } g.style(ST.ink, () => g.cyl(.05, .5, 0, h - .16, 0, 6)); g.with({ glow: 5, color: '#ffc46a' }, () => g.at(0, h + .28, 0, () => g.lathe([[0, 0], [.17, .16], [.2, .34], [.1, .7], [0, 1.05]], 12, { collide: false }))); }); }); warm(x, h + 1.6, z, 26, 13); }
   add(g);
   const lampG = new Ink(11), head = V(-90, 66, 20); deskLamp(lampG, V(-117, 0, 8), V(-128, 58, -14), head, V(...SUN).normalize().negate()); const lampMesh = add(lampG, unshadowed); col.at(-117, 0, 8, () => col.hullCyl(13, 3, 0, 20));
   // the beam: two shells of air that only add light
@@ -294,7 +298,9 @@ export function paperWorld(game: Game): World {
     update(gm: Game, dt) {
       const k = gm.walker, a = gm.avatar, eye = gm.orbit.cam.position; press += ((drawn ? 1 : 0) - press) * (1 - Math.exp(-dt * 9)); if (!drawn && press < .02) press = 0;
       // the leaf
-      if (turning) { recto.turn = Math.min(1, Math.max(0, recto.turn + turning * dt / 4.6)); const mine = drawn && (drawn.strip === up || drawn.strip === down); if (turning > 0 && mine) riding = true; if (recto.turn >= 1 || recto.turn <= 0) { if (riding && drawn && recto.turn >= 1) { drawn.strip = down; drawn.s = 0; drawn.dir = 1; drawn.side = 1; lastSide = 1; gm.wonder('leaf'); coolT = .3; } riding = false; turning = 0; } }
+      if (turning) { const f0 = riding ? up.at(up.length) : null; recto.turn = Math.min(1, Math.max(0, recto.turn + turning * dt / 4.6)); if (f0) { // feet, cloth and sash are simulated in the world, so the page has to carry them along
+        const f1 = up.at(up.length), T = new THREE.Matrix4().makeBasis(f1.X, f1.Y, f1.N).setPosition(f1.p).multiply(new THREE.Matrix4().makeBasis(f0.X, f0.Y, f0.N).setPosition(f0.p).invert()); a.transform(T); k.fwd.transformDirection(T); }
+        const mine = drawn && (drawn.strip === up || drawn.strip === down); if (turning > 0 && mine) riding = true; if (recto.turn >= 1 || recto.turn <= 0) { if (riding && drawn && recto.turn >= 1) { drawn.strip = down; drawn.s = 0; drawn.dir = 1; drawn.side = 1; lastSide = 1; verso.turn = 1; { const f = down.at(0); lastPage = { p: f.p, N: f.N, Y: f.Y }; } gm.wonder('leaf'); coolT = .3; } riding = false; turning = 0; } }
       else if (recto.turn >= 1 && !drawn && Math.hypot(k.pos.x - bx, k.pos.z - mid) > 46) turning = -1;
       verso.turn = recto.turn; const [la, lb] = Leaf.angles(recto.turn); U.uLeaf.value.set(la, lb, bw, 0); if (riding && drawn) { const f = up.at(up.length), q = gm.orbit.cam.position.clone().sub(f.p).dot(f.N); lastPage = { p: f.p, N: f.N, Y: f.Y }; lastSide = q >= 0 ? 1 : -1; k.pos.copy(f.p); }
       { const f = on(up, up.length * .62), h = on(down, down.length * .45); leafTile.p.copy(f.p); versoTile.p.copy(h.p); leafTile.up.copy(f.up); versoTile.up.copy(h.up); if (recto.turn < .5) versoTile.p.y -= 4; else leafTile.p.y -= 4; }
