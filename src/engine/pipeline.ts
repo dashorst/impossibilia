@@ -71,6 +71,8 @@ export class Pipeline {
   private timer: { ext: any; pending: WebGLQuery[]; free: WebGLQuery[] } | null = null;
   private pu: Record<string, THREE.IUniform>;
   private frameTimes: number[] = [];
+  /** For a frame that is late now and then: how many were in the last few windows, and the last step taken for it. */
+  private missed = 0; private windows = 0; private still = 900; private eased: { missed: number; scale: number } | null = null;
   /** What `adapt` remembers: frames to wait, the highest scale allowed and for how long, how long the next holds last, and the step it is trying out. */
   private cool = 0; private top = 1; private hold = 0; private trial = 300; private idle = 900; private late = 0; private rose = 0; private doubt = false; private from: { mean: number; scale: number } | null = null;
 
@@ -323,7 +325,7 @@ export class Pipeline {
   /** The sky hangs in the scene of the world but belongs to the engine. */
   clearSky() { this.skyMesh.removeFromParent(); }
   setWorld(look: Look, ws: WorldShader) {
-    this.cool = this.hold = this.late = this.rose = 0; this.top = 1; this.trial = 300; this.idle = 900; this.doubt = false; this.from = null; this.frameTimes.length = 0;   // another place, another load
+    this.cool = this.hold = this.late = this.rose = 0; this.top = 1; this.trial = 300; this.idle = 900; this.doubt = false; this.from = null; this.frameTimes.length = this.missed = this.windows = 0; this.still = 900; this.eased = null;   // another place, another load
     this.look = look; this.clearSky(); (this.skyMesh.material as THREE.Material).dispose();
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
@@ -499,7 +501,7 @@ export class Pipeline {
   /** Resolution gives way before frame rate does. Call once per real frame with the raw rAF interval. */
   adapt(intervalMs: number) {
     if (!this.adaptive || intervalMs > 200) return;
-    this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--; if (this.hold > 0 && !--this.hold) this.top = 1;
+    this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--; if (this.hold > 0 && !--this.hold) { this.top = 1; this.eased = null; }
     if (this.frameTimes.length < 45) return;
     const s = [...this.frameTimes].sort((a, b) => a - b), p90 = s[(s.length * .9) | 0], mean = s.reduce((a, b) => a + b) / s.length; this.frameTimes.length = 0;
     if (this.cool > 0) return;
@@ -508,16 +510,29 @@ export class Pipeline {
     // Only late frames count. A GPU timer is no help: Safari has none, and on Metal it was seen to read more than a whole frame takes.
     // So trying has to tell. A step down halves the pixels, so if they are what is late the frames come at least a fifth sooner; if not, the machine is slow for a reason of its own and all of them come back.
     // Up in small steps; the first one that costs frames is taken back, and the next try waits twice as long. Nothing is decided on a single bad moment.
-    if (slow) {
+    if (slow) { this.missed = this.windows = 0; this.eased = null;
       if (++this.late < 2) return; this.late = 0; const from = this.from, rose = this.rose; this.from = null; this.rose = 0;
       if (rose) { this.top = rose; this.hold = this.trial = Math.min(this.trial * 2, 28800); this.doubt = true; this.rescale(rose, 20); }
       else if (this.doubt) { this.doubt = false; this.top = 1; this.hold = 0; this.trial = 300; }
       else if (from && mean > from.mean * .8) this.rescale(from.scale, this.idle = Math.min(this.idle * 2, 7200));
       else if (k > .5) { this.from = { mean, scale: from?.scale ?? k }; this.rescale(k * .7, 20); }
-    } else {
+    } else if (!this.ease(s.filter((x) => x > 25).length)) {
       this.late = 0; this.from = null; this.doubt = false; if (this.rose) { this.rose = 0; if (this.top < 1) this.cool = 150; else { this.cool = 45; this.trial = 300; } return; }
       if (even && k < this.top - .015) { this.rose = k; this.rescale(Math.min(this.top, k * 1.06), 20); }
     }
+  }
+  /**
+   * The mean is good and yet one frame in thirty comes late: a picture that only just does not fit. One or two small steps down are enough.
+   * They are held for a while and taken back if as many come late as before. Says whether the resolution should be left alone for now.
+   */
+  private ease(missed: number) {
+    this.missed += missed; if (++this.windows < 4) return this.eased !== null;
+    const n = this.missed, was = this.eased, k = this.scale, from = was?.scale ?? k; this.missed = this.windows = 0;
+    if (n < 6) return false;
+    this.rose = 0;
+    if (was && n > was.missed * .67) { this.eased = null; this.top = 1; this.hold = 0; this.rescale(from, this.idle = Math.min(this.idle * 2, 7200)); return true; }
+    if (k <= Math.max(.5, from * .85)) return false;
+    this.eased = { missed: n, scale: from }; this.top = k * .9; this.hold = this.still = Math.min(this.still * 2, 14400); this.rescale(this.top, 20); return true;
   }
   private rescale(k: number, cool: number) {
     k = Math.max(.45, Math.min(1, k)); if (Math.abs(k - this.scale) <= .015) return;
