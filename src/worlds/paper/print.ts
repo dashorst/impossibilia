@@ -137,14 +137,14 @@ float stipple(vec2 q, float cov, float px){
   return mix(dots1(q, exp2(-fo), cov), dots1(q + 3.7, exp2(-fo - 1.), cov), smoothstep(.3, 1., t)) * smoothstep(0., .05, cov);
 }
 // a line at distance d from its centre: never thinner than a pixel, never fatter than w metres
-float pen(float d, float w){ float f = fwidth(d) + 1e-6; float h = max(w, f * .62); return 1. - smoothstep(h - f * .55, h + f * .55, d); }
+float pen(float d, float w){ float f = fwidth(d) + 1e-6; float h = max(w, f * mix(.62, 1.35, uBake)); return 1. - smoothstep(h - f * .55, h + f * .55, d); }
 float script(vec2 q, float h, vec2 size){
   vec2 g = vec2(q.x / (h * .62), q.y / h), dx = dFdx(g), dy = dFdy(g); float row = floor(g.y), col = floor(g.x);
   float len = size.x > 0. ? size.x / (h * .62) : 1e6; float end = len - 2. - hash11(row * 3.1) * len * .22; if (hash11(row * 1.7 + 3.) < .1) end *= .45;
   if (g.x < 2. || col > end || g.y < 1.2 || (size.y > 0. && q.y > size.y - h * 1.2)) return 0.;
   float w = hash12(vec2(floor(col / 3.) + row * 17., row)); if (hash12(vec2(col, row * 2.3)) < .17 || (mod(col, 7.) == floor(w * 7.))) return 0.;
   float id = floor(hash12(vec2(col * 1.3, row + 9.)) * 63.99); vec2 f = fract(g), cell = vec2(mod(id, 8.), floor(id / 8.));
-  float s = textureGrad(uGlyph, (cell + .02 + f * .96) / 8., dx * .96 / 8., dy * .96 / 8.).r, a = max(fwidth(s), .03);
+  float s = textureGrad(uGlyph, (cell + .02 + f * .96) / 8., dx * .96 / 8., dy * .96 / 8.).r, a = clamp(max(length(dx), length(dy)) * 2.6, .03, .5);
   return smoothstep(.5 - a, .5 + a, s) * step(hash12(vec2(row, 4.)), .97);
 }
 `;
@@ -160,8 +160,8 @@ const FINISH = /* glsl */ `{
   vec3 LL = light - sunP * (1. - pool) - amb * s.ao * .8 * (1. - pool) - uSunColor * s.trans * sh * (.35 * sat(-ndl) + .25 * pow(sat(dot(-V, uSunDir)), 4.));
   float lit = 1. - exp(-(luma(LL) + through * luma(uSunColor) * .8) * 1.5);
   float drawn = .3 + .78 * sat(dot(n0, normalize(vec3(-.55, .55, .62))));
-  float t = mix(lit, drawn * (.35 + .65 * lit), vFlat); t = mix(t, .55 + .45 * drawn, uBake); lit = mix(lit, 1., uBake); float dark = 1. - t;
-  vec3 paper = s.albedo; float ink = 0., wob = n1 * .42; vec3 inkCol = vec3(.0065, .008, .017); float press = .97;
+  float t = mix(lit, drawn * (.35 + .65 * lit), vFlat); t = mix(t, .1 + .9 * drawn, uBake); lit = mix(lit, 1., uBake); float dark = 1. - t;
+  vec3 paper = s.albedo; float ink = 0., wob = n1 * .16 + .10 * sin(q.x * .8 + q.y * .5) + .07 * sin(q.y * 1.7 - q.x * 1.1); vec3 inkCol = vec3(.0065, .008, .017); float press = .97;
   float px = uPx;
   // each facing gets its own angle of the burin
   float fa = turned ? 0. : (floor(n0.x * 2.6 + .5) * 1.7 + floor(n0.y * 2.6 + .5) * .9 + floor(n0.z * 2.6 + .5) * 2.9); fa = fract(fa * .381) * 1.5 - .4 + (an.y > .65 ? .5 : 0.);
@@ -173,7 +173,7 @@ const FINISH = /* glsl */ `{
   } else if (st == ${ST.script}) { ink = script(vE.xy, max(vMat.z, .2), abs(vE.zw)) * .92; hatchK = .8; }
   else if (st == ${ST.rings}) { ink = rule(vE.x + wob * .12, sat(dark * 1.08 - .08) * .8, px); if (dark > .5) ink = max(ink, rule(vE.w * .8 + vE.x * .6, sat(dark - .5) * 1.5, px)); hatchK = 0.; }
   else if (st == ${ST.meridian}) { ink = rule(vE.w * (1. + 0.) + wob * .1, sat(dark * 1.1 - .06) * .84, px); if (dark > .55) ink = max(ink, rule(vE.x + vE.w * .3, sat(dark - .55) * 1.6, px)); hatchK = 0.; }
-  else if (st == ${ST.stipple}) { ink = stipple(q, sat(dark * 1.15 - .08) * .85, px * 1.05); if (dark > .72) ink = max(ink, rule(dot(q, d1), (dark - .72) * 2.2, px)); hatchK = 0.; }
+  else if (st == ${ST.stipple}) { ink = stipple(q, sat(dark * 1.15 - .08) * .85, px * .8); if (dark > .72) ink = max(ink, rule(dot(q, d1), (dark - .72) * 2.2, px)); hatchK = 0.; }
   else if (st == ${ST.brick}) { vec2 b = vec2(q.x / .62, q.y / .26); float r = floor(b.y); b.x += .5 * mod(r, 2.); vec2 f = fract(b), m = min(f, 1. - f) * vec2(.62, .26); float on = step(.42, hash12(floor(b) + vSeed)), far = fall(.03, .09, fwidth(q.y)); ink = max(pen(m.x, .008), pen(m.y, .008)) * on * far * .8; dark = sat(dark + (hash12(floor(b) * 1.7) - .55) * .22 * far); }
   else if (st == ${ST.tiles}) { vec2 tu = turned ? vE.wx : vE.xy; vec2 b = tu / vec2(.44, .4); float r = floor(b.y); b.x += .5 * mod(r, 2.); vec2 f = fract(b) - vec2(.5, 0.); float e = length(f * vec2(1., .92)) , far = fall(.05, .16, fwidth(tu.y)); ink = max(pen(abs(e - .52) * .44, .012), pen(abs(f.y - 0.) * .4, .003) * step(.44, abs(f.x)) ) * far; dark = sat(dark + (hash12(vec2(floor(b.x), r)) - .5) * .2 * far + fall(0., .5, f.y) * .12 * far); fa = 1.57; d1 = vec2(1., 0.); d2 = vec2(.2, 1.); }
   else if (st == ${ST.leaves}) { vec2 b = q * 2.3; b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b) - .5; float h = hash12(floor(b) + vSeed * 9.), a = (h - .5) * 2.2, far = fall(.12, .34, fwidth(b.y)); f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f; float e = abs(length(f * vec2(1., 1.5) + vec2(0., .12)) - .3) / 2.3; ink = pen(e, .014) * step(f.y, .08) * step(.2 - dark * .5, h) * far; dark = sat(dark * .95 + (1. - far) * .1); }
@@ -182,12 +182,13 @@ const FINISH = /* glsl */ `{
   else if (st == ${ST.metal}) { float g = turned ? vE.x : dot(q, d1); ink = rule(g + wob * .02, sat(dark * .9 + .06) * .8, px * .8); ink *= 1. - smoothstep(.35, 1.1, luma(spec)); paper += spec * .7; hatchK = 0.; }
   else if (st == ${ST.wood}) {
     // white-line engraving: the plank is ink, light is what the burin took away
-    vec3 w = vP; float pl = floor(w.z / 15.); w.x += hash11(pl + 2.) * 90.; float warp1 = texture(uNoise, vec3(w.x * .006, w.z * .035, pl * .37)).r - .5, kn = texture(uNoise, vec3(w.x * .017, w.z * .03, pl * .21)).g; float g = w.z * .9 + warp1 * 5.5 + kn * kn * 2.6;
+    vec3 w = vP; float pl = floor(w.z / 15.), hp = hash11(pl + 2.); w.x += hp * 90.; float g = w.z * .95 + .8 * sin(w.x * .047 + pl * 2.) + .34 * sin(w.x * .12 + w.z * .21 + pl) + .07 * sin(w.x * .41 + w.z * .7);
+    vec2 kc = vec2(floor(w.x / 44.), pl), kp = (vec2(kc.x, 0.) + vec2(.25 + .5 * hash12(kc + 3.), 0.)) * 44.; float kd = length(vec2((w.x - kp.x) * .3, vP.z - (pl + .3 + .4 * hash12(kc)) * 15.)); g += 5. * exp(-kd * kd * .10) * step(.35, hash12(kc + 11.));
     float seam = min(fract(w.z / 15.), 1. - fract(w.z / 15.)) * 15.; float cut = rule(g, sat(t * .62 - .06) * (.40 + .5 * sat(n1 * 2. + .5)), px * 1.25); cut *= 1. - pen(seam, .06);
-    ink = 1. - cut * .85; paper = vec3(.50, .33, .19) * (.5 + .5 * pool); if (uBake > .5) { ink = 0.; paper = vec3(.95); lit = t = 1.; } hatchK = 0.; press = 1.; inkCol = vec3(.012, .0105, .016) * (.6 + pool * .8);
+    ink = 1. - cut * .85; paper = vec3(.50, .33, .19) * (.5 + .5 * pool); if (uBake > .5) { ink = rule(g * .8, .16, 9.) * .75; paper = vec3(.95); lit = t = 1.; } hatchK = 0.; press = 1.; inkCol = vec3(.012, .0105, .016) * (.6 + pool * .8);
   }
   else if (st == ${ST.ink}) { ink = 1.; inkCol = s.albedo; hatchK = 0.; }
-  else if (st == ${ST.map}) { vec2 uv = vE.xy / max(vE.zw, .01); vec3 m = texture(uMap, uv).rgb; float l = luma(m) * uMapOn + (1. - uMapOn); l = smoothstep(.02, .55, l); ink = 1. - l; vec2 b = min(vE.xy, vE.zw - vE.xy); ink = max(ink, pen(abs(min(b.x, b.y) - .5), .05)); if (min(b.x, b.y) < .5) ink = 0.; hatchK = .4; }
+  else if (st == ${ST.map}) { vec2 uv = vE.xy / max(vE.zw, .01); float l = texture(uMap, uv).r * uMapOn + (1. - uMapOn); l = smoothstep(.10, .62, l); ink = 1. - l; vec2 b = min(vE.xy, vE.zw - vE.xy); ink = max(ink, pen(abs(min(b.x, b.y) - .5), .05)); if (min(b.x, b.y) < .5) ink = 0.; hatchK = .4; }
   if (hatchK > 0.) {
     float h = rule(dot(q, d1) + wob * .5, sat(dark * 1.1 - .24) * .84, px);
     if (dark > .5) h = max(h, rule(dot(q, d2) + wob * .5, sat(dark - .5) * 1.3, px));
@@ -204,13 +205,15 @@ const FINISH = /* glsl */ `{
   // ---- press: ink on a sheet that the lamp warms
   vec3 warm = mix(vec3(.30, .34, .50), vec3(1.10, .98, .80), smoothstep(.08, .9, mix(lit, t, .4))); float body = mix(.34, 1.12, smoothstep(0., 1., mix(lit, t, .35)));
   col = mix(paper * warm * body, inkCol * (1. + 2. * pool), ink * press);
-  col += through * vec3(1., .72, .38) * paper * .5 * (1. - ink * .8);
+  col += through * vec3(1., .72, .38) * paper * .5 * (1. - ink);
   col += s.emissive * (1. - vFlat) * (1. - edge);
   col += spec * .12 * (1. - vFlat);
   s.ink = 1. - ink; s.hatch = 0.;
 }`;
 
-const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
+/** The cut-out that keeps the walker in sight, but never through the ground they stand on. */
+const CUT = /* glsl */ `if (uCut.y > .5 && vW.y > uFocus.y - .75) { vec3 f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(vW - uEye, f); if (t < fl - 1.4) { float r = length(vW - uEye - f * t), R = uCut.x * mix(.35, 1., sat(t / fl)); if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard; } }`;
+const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
 /** Drawings on a page: full depth in the source, pressed flat along local z. */

@@ -8,8 +8,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 
 /** The walker as a drawing: black cloak, white hood, red sash, and a contour where the solid would have turned away. */
 export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
-  side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true, castShadow: false,
+  side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true,
   common: 'uniform vec3 uPgN, uPgY; uniform float uSq; VARY vec3 vO;', vertex: '{ vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }',
+  surface: '{ vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
   finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = step(vCol.g * 3., vCol.r) * step(.2, vCol.r); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
     float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028);
     if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face)); s.ink = luma(col) > .3 ? 1. : 0.; }`,
@@ -18,6 +19,8 @@ export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
 /** A plan of the table, taken from the table. It is baked twice, so the plan on the plan is there too. */
 export class TableMap {
   private rt: THREE.WebGLRenderTarget[] = []; private baked = false; private me: THREE.InstancedMesh; private steps: THREE.InstancedMesh; private trail: { p: THREE.Vector3; a: number }[] = []; private cur = 0; private last = V(1e9); private mesh: THREE.Mesh; private phase = 0;
+  /** Things that hang over the table and would cover the plan. */
+  hidden: THREE.Object3D[] = [];
   constructor(private scene: THREE.Scene, ws: WorldShader, private U: PrintUniforms, private o: { x: number; z: number; w: number; d: number; tx: number; tz: number }) {
     const g = new Ink(700); g.solid = false; g.paint({ color: CREAM, vary: 0 }); const w = o.w, d = o.d; g.style(ST.map, () => g.quad(V(-w / 2, .07, d / 2), V(w / 2, .07, d / 2), V(w / 2, .07, -d / 2), V(-w / 2, .07, -d / 2)));
     this.mesh = new THREE.Mesh(g.build(), solidPrint(ws, { castShadow: false })); this.mesh.position.set(o.x, 0, o.z); scene.add(this.mesh);
@@ -28,9 +31,9 @@ export class TableMap {
   }
   private at(p: THREE.Vector3, n = 1, o = V()) { let x = p.x, z = p.z; for (let i = 0; i < n; i++) { x = this.o.x + x / this.o.tx * (this.o.w / 2 - .5); z = this.o.z + z / this.o.tz * (this.o.d / 2 - .5); } return o.set(x, .09 + n * .004, z); }
   private bake(g: Game) {
-    const gl = g.pipe.gl, c = new THREE.OrthographicCamera(-this.o.tx, this.o.tx, this.o.tz, -this.o.tz, 1, 400), hide: THREE.Object3D[] = [g.avatar.root, this.me, this.steps]; c.position.set(0, 100, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); c.updateMatrixWorld(); c.near = 20; c.updateProjectionMatrix(); c.layers.set(0);
+    const gl = g.pipe.gl, c = new THREE.OrthographicCamera(-this.o.tx, this.o.tx, this.o.tz, -this.o.tz, 1, 400), hide: THREE.Object3D[] = [g.avatar.root, this.me, this.steps, ...this.hidden]; c.position.set(0, 100, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); c.updateMatrixWorld(); c.near = 20; c.updateProjectionMatrix(); c.layers.set(0);
     const vis = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); const ah = this.U.uAhead.value.clone(), px = this.U.uPx.value; this.U.uAhead.value.y = 0; this.U.uPx.value = 5.4; this.U.uBake.value = 1;
-    for (let i = 0; i < 2; i++) { const t = new THREE.WebGLRenderTarget(2048, Math.round(2048 * this.o.tz / this.o.tx), { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, samples: 4 }); this.rt.push(t); const old = gl.getRenderTarget(); gl.setRenderTarget(t); gl.setClearColor(0, 1); gl.clear(true, true, false); gl.render(this.scene, c); gl.setRenderTarget(old); this.U.uMap.value = t.texture; this.U.uMapOn.value = 1; }
+    for (let i = 0; i < 2; i++) { const t = new THREE.WebGLRenderTarget(4096, Math.round(4096 * this.o.tz / this.o.tx), { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, samples: 4 }); this.rt.push(t); const old = gl.getRenderTarget(); gl.setRenderTarget(t); gl.setClearColor(0, 1); gl.clear(true, true, false); gl.render(this.scene, c); gl.setRenderTarget(old); this.rt.length > 1 && this.rt.shift()!.dispose(); this.U.uMap.value = t.texture; this.U.uMapOn.value = 1; }
     hide.forEach((o, i) => { o.visible = vis[i]; }); this.U.uAhead.value.copy(ah); this.U.uPx.value = px; this.U.uBake.value = 0;
   }
   update(g: Game, k: Game['walker'], dt: number) {
