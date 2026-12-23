@@ -4,6 +4,7 @@ import { Ui } from './engine/ui';
 import { worlds } from './worlds';
 
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view') as HTMLCanvasElement;
+if (!document.createElement('canvas').getContext('webgl2')) { document.body.textContent = 'This place is drawn with WebGL 2, which this browser does not offer. A current Chrome, Edge, Firefox or Safari with hardware acceleration does.'; document.body.style.cssText = 'display:grid;place-content:center;padding:10vw;font:italic 20px Georgia,serif;background:#efe6d2;color:#1f1a17'; throw new Error('no WebGL 2'); }
 const game = new Game(canvas, worlds, { fresh: q.has('fresh') });
 const ui = new Ui(game, worlds), audio = new Audio(game);
 Object.assign(window, { game, ui, audio });

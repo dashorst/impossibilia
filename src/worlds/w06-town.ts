@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
 import { Echo } from '../engine/echo';
@@ -12,10 +13,13 @@ import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LAYER, LOOK } from '../engine/pipeline';
 import { Rescue } from '../engine/rescue';
+import { comeBack, survey, trailed, wait } from '../engine/route';
 import { U } from '../engine/uniforms';
 import { waterMaterial, waterPlane } from '../engine/water';
-import type { Lamp, World } from '../engine/world';
+import type { Lamp, Leg, World } from '../engine/world';
 import { caique, cat, church, climber, house, pots, sails, T, telescope, windmill } from './town/houses';
+import { Bells, bellRope, Cat, Cloche, clocheStand, Crabs, Gulls } from './town/life';
+import { COVE, cove, lines, pier, quays, type Pier } from './town/places';
 import { angleOf, at, B, Copies, frame, G, LEN, outward, Period, R0, RATIO, ROUND, sigma, STEP, TURN } from './town/spiral';
 
 /*
@@ -27,7 +31,7 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x: numb
 const RAMPS: [number, number, number, number][] = [[56, 61.5, 5, 6.7], [136, 142, 6.7, 8.6], [183, 189, 8.6, 6.7], [286, 291.5, 6.7, 5]];
 const street = (x: number) => { x = mod(x, LEN); let y = 5; for (const [a, b, p, q] of RAMPS) if (x >= b) y = q; else if (x > a) y = p + (q - p) * (x - a) / (b - a); return y; };
 const LANE_IN = [30, 118, 220, 316], LANE_OUT = [43, 126, 232, 330], TERRACE: [number, number][] = [[84, 112], [148, 174], [250, 280]], PIER = 200, QUAY = .7, IN = -13.5, OUT = 14.9, FOUNTAIN = { x: 104, z: 6.2 }, VIEW = 94, GLASS = { x: 262, z: 5.4, h: 1.8 };
-const onTerrace = (x: number, m = 0) => TERRACE.some(([a, b]) => x > a - m && x < b + m);
+const inCove = (x: number) => x > COVE.x0 - 2 && x < COVE.x1 + 2, CLOCHE = { x: 171.2, z: 4.7 }, onTerrace = (x: number, m = 0) => TERRACE.some(([a, b]) => x > a - m && x < b + m);
 
 export function townWorld(game: Game): World {
   const turnSky = 'vec2(d.x * uW.x - d.z * uW.y, d.x * uW.y + d.z * uW.x)', ws: WorldShader = { sky: SKY_DEFAULT.replace('vec2 q = d.xz /', `vec2 q = ${turnSky} /`) }, scene = new THREE.Scene(), R = rng(606), p = new Period();
@@ -53,7 +57,9 @@ export function townWorld(game: Game): World {
   for (const [a, b] of spans(LANE_IN, 1.25)) { p.sweep(a, b, (x) => [[-2.12, street(x) - .8], [-2.12, street(x) + .5], [-2.06, street(x) + .56], [-1.84, street(x) + .56], [-1.78, street(x) + .5], [-1.78, street(x) - .1]], T.white, { step: 1.5 }); guard(a, b, -1.8, street, 1.1); for (const x of [a + .1, b - .1]) if (x > 1 && x < LEN - 1) p.put(x, 0, (g) => g.with({ color: T.white }, () => g.box(.42, 1.05, .5, 0, street(x) - .1, -1.95, .1, false))); }
   for (const [a, b] of TERRACE) p.sweep(a, b, (x) => [[9.95, street(x) - .1], [9.95, street(x) + .55], [10.05, street(x) + .62], [10.3, street(x) + .62], [10.4, street(x) + .55], [10.4, street(x) - .3]], T.white, { step: 1.5 });
   for (let x = 2; x < LEN; x += 7.85) for (const z of [IN + .35, OUT - .35]) { if (Math.abs(x - PIER) < 2 && z < 0) continue; p.put(x, 0, (g) => g.with({ color: '#5a6068', rough: .5, collide: false }, () => g.at(0, QUAY, z, () => g.lathe([[.16, 0], [.13, .06], [.11, .3], [.19, .36], [.19, .44], [0, .48]], 10)))); }
-  for (let i = 0; i < 260; i++) { const x = R() * LEN, inner = R() < .5, z = inner ? IN - .5 - R() * 1.6 : OUT + .5 + R() * 1.8, r = .4 + R() * R() * 1.3; if (inner && Math.abs(x - PIER) < 3) continue; p.put(x, r > .8 ? 1 : 0, (g, l) => g.with({ color: R.pick(['#a89e8c', '#978f82', '#b7ab94']), collide: false, vary: .1 }, () => g.at(0, -.35, z, () => rock(g, r, i, .75, l ? 0 : 2)))); }
+  for (let i = 0; i < 260; i++) { const x = R() * LEN, inner = R() < .5, z = inner ? IN - .5 - R() * 1.6 : OUT + .5 + R() * 1.8, r = .4 + R() * R() * 1.3; if (!inner && inCove(x)) continue; if (inner && Math.abs(x - PIER) < 3) continue; p.put(x, r > .8 ? 1 : 0, (g, l) => g.with({ color: R.pick(['#a89e8c', '#978f82', '#b7ab94']), collide: false, vary: .1 }, () => g.at(0, -.35, z, () => rock(g, r, i, .75, l ? 0 : 2)))); }
+
+  cove(p); quays(p, QUAY, IN, OUT, [...LANE_IN, ...LANE_OUT, PIER]); lines(p, LANE_OUT, [66, 71.5, 77, 121, 131, 178.5, 192, 213, 225.5, 238, 284, 295, 301, 322, 337, 350, 356, 20, 26, 49], street);
 
   // ---- the houses ----------------------------------------------------------------------------
   const tint = () => { const k = R(); return k < .68 ? T.white : R.pick([T.cream, T.blush, T.sky, T.white]); }, trim = () => R.pick([T.blue, T.blue, T.azure, T.azure, T.teal, T.blue, T.ochre]);
@@ -80,16 +86,19 @@ export function townWorld(game: Game): World {
   for (const [x, z, r] of [[88, 8.6, .7], [97.5, 8.8, .6], [110, 8.7, .75], [150.5, 8.4, .7], [172, 8.6, .7], [265, 8.7, .8], [252, 8.4, .6], [278, 8.6, .7]]) { p.put(x, 1, (g, l) => g.at(0, street(x), z, () => { g.with({ color: T.white }, () => g.box(1.7, .5, 1.5, 0, 0, 0, l ? 0 : .08)); })); p.plant(x, 2, (g, l) => g.at(0, street(x) + .45, z, () => { if (l < 2) olive(g, rng(x), 2.6 + r, l); else g.with({ color: '#8ba07a', collide: false }, () => g.sphere(1.2, 0, 2.6, 0, 6, .7)); })); p.put(x, 1, (g, l) => g.with({ color: '#8a7662', collide: false }, () => g.at(0, street(x) + .45, z, () => g.lathe([[.2, 0], [.13, .5], [.1, 1.8], [.05, 2.4]], l ? 5 : 8)))); }
   for (const [x, z, a] of [[91, 9.1, Math.PI], [101, 9.1, Math.PI], [156, 9.2, Math.PI], [269, 9.1, Math.PI], [107.5, 3.2, 0]]) p.put(x, 0, (g) => g.at(0, street(x), z, () => g.with({ color: T.azure }, () => bench(g, 1.7)), a));
   for (let i = 0; i < 26; i++) { const x = 3 + R() * (LEN - 6), c = R.pick(['#e0913f', '#3a3632', '#f2ece0', '#8e8a86', '#c97b3a']), up = R() < .5; if (near(x, .3, LANE_IN, 1.4)) continue; p.put(x, 0, (g) => g.at(0, street(x) + .56, -1.95, () => cat(g, c, up), R() * 6.28)); }
-  for (let i = 0; i < 34; i++) { const x = 4 + R() * (LEN - 8), inner = R() < .5, z = inner ? IN - 1.6 - R() * 1.2 : OUT + 1.8 + R() * 1.6, c = R.pick([T.blue, T.red, T.teal, T.ochre, T.azure]), mast = R() < .35, a = (R() - .5) * .5 + (R() < .5 ? Math.PI : 0); if (inner && Math.abs(x - PIER) < 6) continue; p.put(x, 2, (g, l) => g.at(0, .02, z, () => caique(g, l, c, mast), a)); }
+  for (let i = 0; i < 34; i++) { const x = 4 + R() * (LEN - 8), inner = R() < .5, z = inner ? IN - 1.6 - R() * 1.2 : OUT + 1.8 + R() * 1.6, c = R.pick([T.blue, T.red, T.teal, T.ochre, T.azure]), mast = R() < .35, a = (R() - .5) * .5 + (R() < .5 ? Math.PI : 0); if (!inner && inCove(x)) continue; if (inner && Math.abs(x - PIER) < 6) continue; p.put(x, 2, (g, l) => g.at(0, .02, z, () => caique(g, l, c, mast), a)); }
   for (let i = 0; i < 40; i++) { const x = 4 + R() * (LEN - 8), z = R() < .5 ? IN + 2.2 : OUT - 2.4, k = R(); if (near(x, .4, [...LANE_IN, ...LANE_OUT], 1.6) || Math.abs(x - PIER) < 3) continue; p.put(x, 0, (g) => g.at(0, QUAY, z, () => { if (k < .5) for (let q = 0; q < 3; q++) g.with({ color: ['#c06a45', '#b85c3c', '#d98a5a'][q], collide: false }, () => g.at(q * .5, 0, (q % 2) * .3, () => g.lathe([[.1, 0], [.2, .25], [.22, .45], [.1, .66], [.09, .78], [.14, .82], [0, .8]], 12))); else g.with({ color: T.azure, collide: false }, () => { g.box(.8, .4, .5, 0, 0, 0, .03); g.box(.7, .35, .45, .1, .4, .05, .03); }); }, k * 6)); }
 
   // ---- the pier and the gate of the next town down -------------------------------------------
   const inv = new THREE.Matrix4(), localOf = (x: number, q: THREE.Vector3) => q.clone().applyMatrix4(inv.copy(frame(x)).invert());
   let gateX = PIER - 2 * Math.PI * R0, gateZ = IN; for (let z = IN; z > -40; z -= .02) { const q = at(PIER, z); for (let i = 0; i < 6; i++) gateX += localOf(gateX, q).x; if (localOf(gateX, q).z < OUT + .1) { gateZ = z; break; } }
-  const ratio = sigma(gateX) / sigma(PIER), pierLen = IN - gateZ; p.put(PIER, 2, (g, l) => { const n = l === 2 ? 1 : 9; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, z = IN - pierLen * (t0 + t1) / 2, y = QUAY * (1 + (ratio - 1) * (t0 + t1) / 2); g.with({ color: i % 2 ? '#cfcabd' : '#c4beb0', collide: false }, () => g.box(2.2, .22, pierLen / n * 1.0, 0, y - .22, z, l ? 0 : .02)); if (l < 2) for (const s of [-1, 1]) g.with({ color: '#8d8a80', collide: false }, () => g.box(.3, 2.2, .3, s * .8, y - 2.4, z, 0)); } if (!l) g.hullQuad([-1.1, QUAY, IN + .2], [1.1, QUAY, IN + .2], [1.1, QUAY * ratio, gateZ - .12], [-1.1, QUAY * ratio, gateZ - .12]); });
+  const ratio = sigma(gateX) / sigma(PIER), pierLen = IN - gateZ, P: Pier = { x: PIER, z0: IN, len: pierLen, y: QUAY, ratio }; pier((x, c, f) => p.put(x, c, f), P);
   p.put(gateX, 2, (g, l) => g.at(0, 0, OUT - .32, () => { const w = 7.6, o = .47, sp = 1.55; g.with({ color: T.white }, () => { const c = l ? 6 : 14; g.extrude([[-w / 2, 0], [-o, 0], ...Array.from({ length: c + 1 }, (_, i): [number, number] => { const a = Math.PI * (1 - i / c); return [Math.cos(a) * o, sp + QUAY + Math.sin(a) * o]; }), [o, 0], [w / 2, 0], [w / 2, 3.6], [1.6, 3.8], [1.1, 4.9], [0, 5.4], [-1.1, 4.9], [-1.6, 3.8], [-w / 2, 3.6]], .5, { collide: false }); if (!l) { for (const s of [-1, 1]) g.hull(w / 2 - o, 4.4, .5, s * (w / 2 + o) / 2, 0, 0); g.hull(w, 3.4, .5, 0, sp + o + QUAY, 0); } });
     if (l < 2) { g.with({ color: T.blue, rough: .5, collide: false }, () => { for (const s of [-1, 1]) g.at(s * .5, QUAY, .28, () => g.box(.05, 1.75, .48, 0, 0, .24, .01), s * .35); g.at(0, 4.35, .2, () => g.lathe([[.34, 0], [.3, .1], [0, .12]], 14), 0, 1, Math.PI / 2); }); g.with({ color: T.azure, collide: false }, () => { const c = (q: number) => [[-q, 0], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = Math.PI * (1 - i / 12); return [Math.cos(a) * q, sp + Math.sin(a) * q]; }), [q, 0]] as [number, number][]; g.at(0, QUAY, .02, () => g.extrude([...c(.62), ...c(.48).reverse()], .56)); }); } }));
   p.plant(gateX, 1, (g, l) => { for (const s of [-1, 1]) g.at(s * 2.5, 2.6, OUT + .05, () => climber(g, l, rng(5 + s), 1.6, 1.6)); });
+
+  const bells = new Bells(scene, ws, 161, 1.5, 6, street(161)); p.put(161, 1, (g, l) => bellRope(g, l, bells, street(161)));
+  p.put(CLOCHE.x, 1, (g, l) => g.at(0, street(CLOCHE.x), CLOCHE.z, () => clocheStand(g, l)));
 
   // ---- assemble: one period, drawn under every power of the symmetry -------------------------
   const copies = new Copies(scene, p, stone, leaf, -5, 3), base = [...p.collision(), ...solid], tris = new Float32Array(base.length * 3), q3 = V3(); [-1, 0, 1].forEach((n, k) => { const m = G(n); for (let i = 0; i < base.length; i += 3) { q3.set(base[i], base[i + 1], base[i + 2]).applyMatrix4(m); q3.toArray(tris, k * base.length + i); } }); const collider = new Collider(tris);
@@ -108,18 +117,38 @@ export function townWorld(game: Game): World {
   const flock = new Foldwings(ws, 26, { center: V3(0, 17, 0), radius: 38, height: 6, colors: ['#ffffff', '#eef3f8', '#ffffff'], size: 1.7 }), flocks = copies.powers.filter((c) => c.n > -2 && c.n < 2).map((c) => { const m = new THREE.InstancedMesh(flock.mesh.geometry, flock.mesh.material, 26); m.instanceMatrix = flock.mesh.instanceMatrix; m.instanceColor = flock.mesh.instanceColor; m.matrixAutoUpdate = false; m.matrix.copy(c.m); m.frustumCulled = false; m.userData.noShadow = true; scene.add(m); return m; }); void flocks;
   const wicks = [new Wickstilt(ws, at(88, 5, street(88)), sigma(88), '#1f5fb4', 7), new Wickstilt(ws, at(168, 3.2, street(168)), sigma(168) * .9, '#c8482f', 23)], homes = wicks.map((w) => w.pos.clone()), footing = castGround(game), wickEcho = wicks.map((w) => { scene.add(w.root); return new Echo(scene, w.root, [-2, -1, 1].map(G)); }); let echo: Echo | null = null;
 
+  const crabs = new Crabs(scene, ws), ginger = new Cat(scene, ws, 122, street, LANE_IN), gulls = new Gulls(scene, ws, P), cloche = new Cloche(scene, ws, mergeGeometries(p.stone.map((s) => s[2].build())), CLOCHE.x, CLOCHE.z, street(CLOCHE.x) + 1.03); lamps.push(cloche.lamp);
+
   // ---- the walker ----------------------------------------------------------------------------
   let glass = 0, still = 0, seen = 0; const barrel = new THREE.Mesh(new THREE.RingGeometry(.4, 4, 64, 1), inkMaterial(ws, { solid: true, side: THREE.DoubleSide, castShadow: false, grain: 0, hatch: 0, finish: 'col = vec3(.002, .002, .004);' })); barrel.frustumCulled = false; barrel.visible = false; scene.add(barrel);
-  let th = 0, acc = 0, hiT = 0, loT = 0, knocked = false, slipped = false, wet = 0, wasSmall = false, lift = 0; const rescue = new Rescue(), ROUNDS = 2 * Math.PI, FAR = 62;
+  let here = { x: VIEW, z: 0, y: 6.7 }; // where the walker is, in the metres of the street
+  let th = 0, acc = 0, hiT = 0, loT = 0, knocked = false, slipped = false, healing = false, wet = 0, wasSmall = false, lift = 0; const rescue = new Rescue(), ROUNDS = 2 * Math.PI, FAR = 62;
   const wonders = [{ id: 'in', line: 'One turn inward. Nothing has become smaller.' }, { id: 'out', line: 'One turn outward, and the same cat on the same wall.' }, { id: 'zoom', line: 'Step back far enough and you are back.' }, { id: 'giant', line: 'Somebody very large has found the same telescope.' }, { id: 'fountain', line: 'The water comes from a smaller fountain.' }, { id: 'gate', line: 'The long way round is the size you needed.' }];
-  const spot = (x: number, z: number, y = street(x)) => ({ p: at(x, z, y), s: sigma(x) }), tesserae = [spot(12, 0), spot(70, 0), spot(90, 7.4), spot(152, 3.4), spot(196, 0), spot(GLASS.x, GLASS.z - .2, gy), spot(344, 0), spot(100, -12, QUAY), spot(208, -12, QUAY), spot(58, 13, QUAY), spot(180, 13, QUAY), spot(330, 12.9, QUAY)];
+  const spot = (x: number, z: number, y = street(x)) => ({ p: at(x, z, y), s: sigma(x) }), tesserae = [spot(12, 0), spot(70, 0), spot(90, 7.4), spot(152, 3.4), spot(196, 0), spot(GLASS.x, GLASS.z - .2, gy), spot(344, 0), spot(100, -12, QUAY), spot(208, -12, QUAY), spot(COVE.x, COVE.z, .28), spot(180, 13, QUAY), spot(330, 12.9, QUAY)];
   const M = new THREE.Matrix4(), RZ = new THREE.Matrix4(), sun0 = V3(...LOOKS.sunDir).normalize(), sunAt = () => { U.uSunDir.value.copy(sun0).applyAxisAngle(V3(0, 1, 0), acc); U.uW.value.set(Math.cos(acc), Math.sin(acc), 0, 0); };
   /** Local place on the pier (x across, z from its shore end), or null. */
   const onPier = (q: THREE.Vector3) => { for (const n of [-1, 0, 1]) { const l = localOf(PIER, q.clone().applyMatrix4(G(-n))); if (Math.abs(l.x) < 1.6 && l.z < IN + .4 && l.z > gateZ - .5) return l; } return null; };
   const size = () => Math.exp(B * th), settle = (gm: Game) => { th = angleOf(gm.walker.pos); hiT = loT = th; gm.walker.scale = size(); };
 
+  // ---- a walk past everything, for tools/play.mjs ---------------------------------------------
+  /** The nearest of all the places called (x, z). */
+  const spotBy = (p: THREE.Vector3, x: number, z: number) => { const q = at(mod(x, LEN), z); return [-2, -1, 0, 1, 2].map((n) => q.clone().applyMatrix4(G(n))).reduce((a, b) => b.distanceTo(p) < a.distanceTo(p) ? b : a); };
+  const to = (x: number, z: number, r = .5): Leg => (gm) => { const k = gm.walker, d = spotBy(k.pos, x, z).sub(k.pos).setY(0); return d.length() < r * k.scale ? null : { wish: d.normalize() }; };
+  /** Along the street, or along a quay at z, outward or inward to x. */
+  const along = (x: number, z: number, dir: 1 | -1, until: (gm: Game) => boolean = () => false): Leg => (gm) => { const d = mod((x - here.x) * dir, LEN); return d < .8 || d > LEN - 6 || until(gm) ? null : { wish: spotBy(gm.walker.pos, here.x + dir * 2, z).sub(gm.walker.pos).setY(0).normalize() }; };
+  const lane = (x: number, down: boolean): Leg[] => { const s = LANE_IN.includes(x) ? -1 : 1, far = s < 0 ? -12 : 12.6; return down ? [to(x, 0), to(x, s * 2.4, .3), to(x, far)] : [to(x, far), to(x, s * 10.9, .3), to(x, 0)]; };
+  const got = (id: string) => (gm: Game) => gm.got(id), go = (...legs: Leg[]) => legs.map((l) => trailed(l));
+  const lookUp: Leg = (gm, dt) => { if (gm.got('fountain')) return null; const o = gm.orbit, k = gm.walker.pos, n = Math.round(Math.log(k.length() / at(FOUNTAIN.x, FOUNTAIN.z).length()) / Math.log(RATIO)), d = arcAt(.72).applyMatrix4(G(n - 1)).sub(o.cam.position).normalize(); return { yaw: clamp(Math.atan2(o.dir.z * d.x - o.dir.x * d.z, o.dir.x * d.x + o.dir.z * d.z), -1, 1) * dt * 3, pitch: (-Math.asin(d.y) * .6 - o.pitch) * dt * 2.5 }; };
+  const route: Leg[] = [
+    ...go(to(90, 7.4, .1), to(99, 3), to(101.2, 4, .4)), lookUp, survey('zoom'), comeBack, (gm, dt) => gm.orbit.dist < 9.5 ? null : { zoom: -dt * 1.2 },
+    ...go(to(107, 0), along(126, 0, 1), ...lane(126, true), along(180, 13, 1), to(180, 13, .1), along(232, 12.6, 1), ...lane(232, false), along(220, 0, -1), ...lane(220, true), along(208, -12, -1), to(208, -12, .1), to(200, -12.2), to(PIER, IN - 3), (gm) => knocked ? null : { wish: spotBy(gm.walker.pos, PIER, gateZ).sub(gm.walker.pos).setY(0).normalize() }, wait(1.5), to(PIER, -12), along(220, -12, 1), ...lane(220, false)),
+    ...go(along(262, 0, 1), to(262, 1), to(262, 5.2, .3)), wait(14, got('giant')), ...go(wait(1.2), to(262, 1), along(344, 0, 1), to(344, 0, .1), along(12, 0, 1), to(12, 0, .1), along(70, 0, 1), to(70, 0, .1)),
+    ...go(along(43, 0, -1), ...lane(43, true), to(54, 14.2), to(COVE.x, COVE.z, .1), wait(3), to(64, 18.4), wait(2), to(54, 14.2), along(330, 12.9, -1), to(330, 12.9, .1), along(gateX + LEN, 12.6, -1), to(gateX + LEN, 13.6, .2), (gm) => (onPier(gm.walker.pos)?.z ?? -99) > gateZ + .8 ? null : { wish: spotBy(gm.walker.pos, gateX, 22).sub(gm.walker.pos).setY(0).normalize() }, to(PIER, -11.8), wait(2.4)), // on land the right size comes back
+    ...go(along(220, -12, 1), ...lane(220, false), along(196, 0, -1), to(196, 0, .1), along(175, 0, -1), to(171.6, 2.6), to(170.6, 3.3), wait(4), to(166, 1.4), to(159.4, 2.3, .3), wait(5), to(152, 3.4, .1), along(118, 0, -1), ...lane(118, true), along(100, -12, -1), to(100, -12, .1), along(30, -12, -1), ...lane(30, false), along(280, 0, -1, got('in'))),
+  ];
+
   const world: World = {
-    key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, copies: [-2, -1, 0, 1].map(G), look: LOOKS,
+    key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, copies: [-2, -1, 0, 1].map(G), look: LOOKS,
     cam: { ...CAM, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45 },
     spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate() },
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
@@ -127,11 +156,17 @@ export function townWorld(game: Game): World {
       const k = gm.walker, before = Math.atan2(-k.pos.z, k.pos.x); k.scale = size(); if (!rescue.step(k, 0, dt)) k.step(collider, wish, run, jump, dt);
       const d = Math.atan2(-k.pos.z, k.pos.x) - before; th += Math.atan2(Math.sin(d), Math.cos(d));
       // back on open ground a wrong size wears off; on the pier it stays, and that is the point
-      const pier = onPier(k.pos), off = angleOf(k.pos) - th, wrong = Math.abs(off) > 3; if (wrong && !pier) { const step = Math.sign(off) * Math.min(Math.abs(off), dt * 4.2); th += step; hiT = loT = th; }
+      const pier = onPier(k.pos), off = angleOf(k.pos) - th, wrong = Math.abs(off) > 3; if (pier) healing = false; else if (wrong) healing = true; if (healing) { if (Math.abs(off) < .01) healing = false; const step = Math.sign(off) * Math.min(Math.abs(off), dt * 4.2); th += step; hiT = loT = th; }
       if (pier) { const small = size() / sigma(PIER) / RATIO ** Math.round(Math.log(size() / sigma(PIER)) / Math.log(RATIO)), isSmall = Math.abs(Math.log(size()) - Math.log(k.pos.length()) - Math.log(sigma(PIER) * ratio / at(PIER, gateZ).length())) < .5; void small; if (!isSmall && pier.z < gateZ + 1.7) knocked = true; if (isSmall && wasSmall && pier.z > gateZ + .5) slipped = true; wasSmall = isSmall; if (knocked && slipped) gm.wonder('gate'); }
       k.scale = size(); hiT = Math.max(hiT, th); loT = Math.min(loT, th); if (hiT - th >= ROUNDS) { gm.wonder('in'); hiT = th; } if (th - loT >= ROUNDS) { gm.wonder('out'); loT = th; }
     },
     wrap() { const n = th < -.03 ? 1 : th > TURN + .03 ? -1 : 0; if (!n) return null; const m = G(n); th += n * TURN; hiT += n * TURN; loT += n * TURN; acc += n * TURN; rescue.transform(m); sunAt(); return m; },
+    /** The quays have the harbour, the high streets the wind; the square has its fountain and the church its bells. */
+    sound(gm) {
+      const { x, z, y } = here, ss = THREE.MathUtils.smoothstep, high = ss(y, 4.6, 8.6), by = (q: number, w: number, a: number, b: number) => 1 - ss(Math.hypot(mod(x - q + LEN / 2, LEN) - LEN / 2, z - w), a, b), quay = Math.max(1 - ss(y, 1.2, 5), onPier(gm.walker.pos) ? 1 : 0);
+      return { surf: .16 + .84 * quay, harbour: .12 + .88 * quay * (1 - .6 * by(COVE.x, COVE.z, 8, 18)), wind: .22 + .78 * high, birds: .35 + .65 * (1 - quay), bells: Math.max(.15, by(161, 4, 5, 22)), water: by(FOUNTAIN.x, FOUNTAIN.z, 3, 15) };
+    },
+    step(gm) { return onPier(gm.walker.pos) ? 'wood' : here.z > OUT - .1 && inCove(here.x) ? 'sand' : 'stone'; },
     placed(gm) { settle(gm); rescue.reset(gm.walker); },
     camera(gm, dt) {
       const o = gm.orbit; if (o.overview > .2) { const min = .6 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); }
@@ -145,12 +180,13 @@ export function townWorld(game: Game): World {
       const u = U.uUnit.value = gm.walker.scale * Math.max(1, o.dist / FAR); o.cam.near = .07 * u * (o.dist > 30 ? 4 : 1); o.cam.far = 7000 * u; o.cam.updateProjectionMatrix();
     },
     update(gm: Game, dt) {
-      const k = gm.walker, cam = gm.orbit.cam, u = U.uUnit.value; sunAt(); U.uFog.value.set(LOOKS.fog[0] * (1 - .75 * glass) / u, LOOKS.fog[1] / u, 0, LOOKS.fog[3]); copies.cull(cam, [24, 130], 1.35, cam.fov / world.cam.fov); sea.scale.set(9000 * u, 1, 9000 * u); sea.position.set(cam.position.x, 0, cam.position.z); sea.updateMatrixWorld();
+      const k = gm.walker, cam = gm.orbit.cam, u = U.uUnit.value; sunAt(); U.uFog.value.set(LOOKS.fog[0] * (1 - .75 * glass) / u, LOOKS.fog[1] / u, 0, LOOKS.fog[3]); copies.cull(cam, [30, 190], cam.fov / world.cam.fov); sea.scale.set(9000 * u, 1, 9000 * u); sea.position.set(cam.position.x, 0, cam.position.z); sea.updateMatrixWorld();
       let i = 0; for (const c of copies.powers) hubs.forEach((h, j) => { wheel.setMatrixAt(i++, M.multiplyMatrices(c.m, h).multiply(RZ.makeRotationZ(gm.time * .35 + j))); }); wheel.instanceMatrix.needsUpdate = true;
       ships.forEach((m) => { let q = 0; SAIL.forEach((x, n) => { const X = x + gm.time * 1.5, turns = Math.floor(X / LEN), z = 33 + (n % 2) * 7 + Math.sin(X * .05 + n) * 3; M.copy(frame(X - turns * LEN)).multiply(RZ.makeRotationFromEuler(new THREE.Euler(Math.sin(gm.time * .9 + n) * .05, 0, Math.sin(gm.time * .7 + n * 2) * .035)).setPosition(0, .06, z)); for (const c of copies.powers) m.setMatrixAt(q++, RZ.multiplyMatrices(c.m, M)); }); m.instanceMatrix.needsUpdate = true; });
       flock.update(gm, dt); wicks.forEach((w, q) => { w.update(gm, footing, homes[q], 5 * w.size, dt); wickEcho[q].update(); const close = w.pos.distanceTo(cam.position) < 40 * k.scale; w.root.traverse((o) => { if (((o as THREE.Mesh).material as { shadowTwin?: unknown } | undefined)?.shadowTwin) { if (close) o.layers.enable(LAYER.shadow); else o.layers.disable(LAYER.shadow); } }); }); echo ??= new Echo(scene, gm.avatar.root, [1, -1, 2, -2, 3, -3].map(G)); echo.update();
       const fp = at(FOUNTAIN.x, FOUNTAIN.z, fy), fd = Math.min(...[-1, 0, 1].map((n) => fp.clone().applyMatrix4(G(n)).distanceTo(k.pos) / (sigma(FOUNTAIN.x) * RATIO ** n))), look = V3(0, 0, -1).applyQuaternion(cam.quaternion); let along = 0; for (const n of [-2, -1, 0]) for (const t of [.55, .7, .82]) along = Math.max(along, arcAt(t).applyMatrix4(G(n)).sub(cam.position).normalize().dot(look)); wet = fd < 5 && along > .9 ? wet + dt : 0; if (wet > 2) gm.wonder('fountain');
-      let sx = th * R0; for (let i = 0; i < 4; i++) sx += localOf(sx, k.pos).x; const sz = localOf(sx, k.pos).z; (world as any).debug = { th, x: th * R0, sx, sz, acc, scale: k.scale, lift, knocked, slipped, pier: onPier(k.pos), PIER, gateX, gateZ, ratio, FOUNTAIN, VIEW, LEN, at, street, sigma, outward, frame, G, LANE_IN, LANE_OUT, QUAY, GLASS, gy, glass, wet, jetIn: (q: THREE.Vector3) => { const n = Math.round(Math.log(q.length() / at(FOUNTAIN.x, FOUNTAIN.z).length()) / Math.log(RATIO)); return arcAt(.72).applyMatrix4(G(n - 1)); }, counts: copies.meshes.reduce((a, m) => a + m.count, 0) };
+      let sx = th * R0; for (let i = 0; i < 4; i++) sx += localOf(sx, k.pos).x; const sz = localOf(sx, k.pos).z; crabs.update(gm, dt); ginger.update(gm, dt, mod(sx, LEN), sz); gulls.update(gm, dt); bells.update(gm, dt); cloche.update(gm, dt, k.scale); here = { x: mod(sx, LEN), z: sz, y: k.pos.y / k.scale };
+      (world as any).debug = { crabs, cat: ginger, gulls, bells, cloche, P, CLOCHE, COVE, th, x: th * R0, sx, sz, acc, scale: k.scale, lift, knocked, slipped, pier: onPier(k.pos), PIER, gateX, gateZ, ratio, FOUNTAIN, VIEW, LEN, at, street, sigma, outward, frame, G, LANE_IN, LANE_OUT, QUAY, GLASS, gy, glass, wet, jetIn: (q: THREE.Vector3) => { const n = Math.round(Math.log(q.length() / at(FOUNTAIN.x, FOUNTAIN.z).length()) / Math.log(RATIO)); return arcAt(.72).applyMatrix4(G(n - 1)); }, counts: copies.meshes.reduce((a, m) => a + m.count, 0) };
     },
   };
   settle({ walker: { pos: world.spawn.p, scale: 1 } } as Game); game.walker.scale = size(); sunAt(); void STEP;
