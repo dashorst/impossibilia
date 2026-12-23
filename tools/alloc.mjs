@@ -1,0 +1,7 @@
+// node tools/alloc.mjs <world> [seconds] : which functions of the dev build allocate, per frame.
+import { open, BASE } from './harness.mjs';
+const [w = '1', secs = '10'] = process.argv.slice(2), { browser, page } = await open({ w }); await page.goto(`${BASE}?fresh&w=${w}`); await page.waitForFunction(() => window.game?.world); await page.waitForTimeout(5000);
+const cdp = await page.context().newCDPSession(page); await cdp.send('HeapProfiler.enable'); await page.keyboard.down('KeyW'); const f0 = await page.evaluate(() => new Promise((r) => { let n = 0; window.__n = () => n; const f = () => { n++; requestAnimationFrame(f); }; f(); r(0); }));
+await cdp.send('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }); await page.waitForTimeout(secs * 1000); const { profile } = await cdp.send('HeapProfiler.stopSampling'), n = await page.evaluate(() => window.__n());
+const by = new Map(), walk = (q) => { const c = q.callFrame, k = `${c.functionName || '(anonymous)'} ${c.url.split('/').pop().split('?')[0]}:${c.lineNumber + 1}`; by.set(k, (by.get(k) ?? 0) + q.selfSize); q.children.forEach(walk); }; walk(profile.head);
+const all = [...by].sort((a, b) => b[1] - a[1]); console.log(`${n} frames, ${(all.reduce((s, x) => s + x[1], 0) / n / 1024).toFixed(0)} kB per frame`); for (const [k, v] of all.slice(0, 14)) console.log(`${(v / n / 1024).toFixed(1).padStart(7)} kB  ${k}`); await browser.close();
