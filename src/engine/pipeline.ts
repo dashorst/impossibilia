@@ -286,7 +286,7 @@ export class Pipeline {
         if (uRing.w > 0.) { vec3 wp = (uInvView * vec4(viewPos(vUv, min(d, .99999)), 1.)).xyz; float r = min(distance(wp, uRing.xyz), 400.);
           k = max(k, smoothstep(uRing.w - uRingW, uRing.w - uRingW * .35, r) * (1. - smoothstep(uRing.w - .25, uRing.w, r))); }
         if (k > 0.) {
-          float ln = wet ? smoothstep(.05, .75, l) * .75 + .25 : g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
+          float ln = wet ? smoothstep(.02, .35, l) * .6 + .4 : g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
           vec3 pr = mix(uInkC, uPaper, ln) * (1. + (gr - .5) * .1);
           c = mix(c, pr, k);
         }

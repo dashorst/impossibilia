@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
 import { Echo } from '../engine/echo';
-import { drift, grass, leafMaterial, SWAY } from '../engine/flora';
+import { bush, drift, grass, leafMaterial, strand, SWAY } from '../engine/flora';
 import type { Game } from '../engine/game';
 import { Geo } from '../engine/geo';
 import { bench, flight, rock } from '../engine/kit';
@@ -12,7 +12,7 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { clear, waterMaterial, waterPlane } from '../engine/water';
 import type { Lamp, World } from '../engine/world';
-import { bush, C, carp, fret, karst, leafBoat, lilyPad, lotus, moonGate, post, roof, stoneLamp, strand, willow } from './canal/garden';
+import { C, carp, fret, karst, leafBoat, lilyPad, lotus, moonGate, post, roof, stoneLamp, willow } from './canal/garden';
 import { DROP, HALF, HALF_WATER, Ring, RingGeo, ringGlsl, WATER } from './canal/ring';
 
 /*

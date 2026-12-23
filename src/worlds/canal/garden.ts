@@ -1,19 +1,11 @@
 import * as THREE from 'three';
+import { strand } from '../../engine/flora';
 import { arc, type Geo } from '../../engine/geo';
 import { rng } from '../../engine/noise';
 
 export const C = { stone: '#bccac0', pale: '#e2e6dc', path: '#cfc9b2', moss: '#749a5c', tile: '#2c8a78', tile2: '#3fa58c', wood: '#5d3f38', coral: '#d8604a', gold: '#d9b36a', deep: '#8fa394', earth: '#6d6a4c' };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** One hanging shoot with paired narrow leaves. Sways more towards its end. */
-export function strand(g: Geo, R: () => number, top: THREE.Vector3, len: number, out: THREE.Vector3, colors: string[], leaf = .2, gap = .17) {
-  const n = Math.max(3, Math.round(len / gap)), P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], bow = .25 + R() * .35, tw = R() * 6.28;
-  for (let i = 0; i < n; i++) {
-    const t = i / n, y = top.y - len * t, o = bow * Math.sin(Math.min(1, t * 1.6) * Math.PI * .5), x = top.x + out.x * o + Math.sin(tw + t * 5) * .05, z = top.z + out.z * o + Math.cos(tw + t * 4) * .05, a0 = tw + i * 2.4, s = leaf * (.75 + R() * .5) * (1 - t * .35);
-    for (const k of [0, Math.PI]) { const a = a0 + k, ca = Math.cos(a), sa = Math.sin(a), b = P.length / 3, w = s * .2, nx = ca * .45 + out.x * .7, nz = sa * .45 + out.z * .7, l = Math.hypot(nx, .6, nz); P.push(x, y, z, x + ca * s * .42 - sa * w, y - s * .5, z + sa * s * .42 + ca * w, x + ca * s * .42 + sa * w, y - s * .5, z + sa * s * .42 - ca * w, x + ca * s * .55, y - s * 1.15, z + sa * s * .55); for (let q = 0; q < 4; q++) { N.push(nx / l, .6 / l, nz / l); F.push(.3 + t * 2.6); } I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
-  }
-  g.with({ color: colors[(R() * colors.length) | 0], rough: .75, vary: .16, collide: false }, () => g.mesh(P, N, I, { flex: F }));
-}
 /** Willow: a leaning trunk, a fan of arching limbs and curtains that stop just above the ground. */
 export function willow(wood: Geo, leaves: Geo, o: { h?: number; seed?: number; strands?: number; floor?: number; leaf?: string[]; spread?: number } = {}) {
   const R = rng(o.seed ?? 1), H = o.h ?? 8, pal = o.leaf ?? ['#8fae4c', '#a9c45c', '#7a9c45', '#c2d071'], tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [], lean = R() * 6.28, sp = o.spread ?? 1;
@@ -80,9 +72,4 @@ export function leafBoat(g: Geo) {
 }
 export function carp(g: Geo) { // nose at +x
   const pr: [number, number][] = [[0, -.42], [.035, -.34], [.075, -.15], [.1, .08], [.08, .26], [.035, .36], [0, .4]]; g.with({ rough: .35, vary: 0, collide: false }, () => { g.at(0, 0, 0, () => g.lathe(pr, 10), 0, 1, 0, -Math.PI / 2); g.mesh([-.36, .02, 0, -.66, .14, .02, -.56, 0, 0, -.66, -.13, .02], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2, 0, 2, 3]); for (const s of [-1, 1]) g.mesh([.12, 0, s * .07, -.02, -.03, s * .27, -.1, 0, s * .08], [0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 1, 2]); });
-}
-/** Clipped shrub: a dark heart under a skin of small leaves, some of them blossoms. Half axes a along x, h up, b along z. */
-export function bush(g: Geo, R: () => number, a: number, h: number, b: number, leaf: string[], bloom: string[] = [], k = 1) {
-  g.with({ color: '#3f5a34', rough: 1, flex: .1, vary: .05, collide: false }, () => g.mat4(new THREE.Matrix4().makeScale(a * .9, h * .92, b * .9), () => g.sphere(1, 0, 0, 0, 10)));
-  const n = Math.round(150 * k * Math.sqrt((a * h + b * h + a * b) / 1.2)); for (let i = 0; i < n; i++) { const u = R() * .98, t = R() * 6.283, q = Math.sqrt(1 - u * u), nx = Math.cos(t) * q, nz = Math.sin(t) * q, wob = 1 + .1 * Math.sin(t * 5 + u * 4), x = nx * a * wob, y = u * h * wob, z = nz * b * wob, fl = bloom.length > 0 && R() < .3, s = (fl ? .075 : .1) * (.8 + R() * .5), r = R() * 6.283, e1 = V(-Math.sin(t), 0, Math.cos(t)), N0 = V(nx / a, u / h, nz / b).normalize(), e2 = V(0, 0, 0).crossVectors(N0, e1), A = e1.clone().multiplyScalar(Math.cos(r)).addScaledVector(e2, Math.sin(r)), B = V(0, 0, 0).crossVectors(N0, A), P: number[] = [], N: number[] = []; for (const [p, w] of [[-1, 0], [0, .55], [0, -.55], [1, 0]]) { const l = s * (fl ? 1 : 1.25), v = V(x, y, z).addScaledVector(A, p * l).addScaledVector(B, w * l * (fl ? 1.7 : 1)).addScaledVector(N0, .03 + Math.abs(p) * -.03 + R() * .03); P.push(v.x, v.y, v.z); N.push(N0.x, N0.y, N0.z); } g.with({ color: fl ? bloom[(R() * bloom.length) | 0] : leaf[(R() * leaf.length) | 0], flex: .35, vary: .16, rough: .7, collide: false }, () => g.mesh(P, N, [0, 2, 1, 1, 2, 3])); }
 }
