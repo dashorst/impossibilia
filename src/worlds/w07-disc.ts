@@ -77,7 +77,7 @@ function lay(to: Geo, from: Geo, c: Chart) {
   const b = to.pos.length / 3, e = .01, u = new V3(), v = new V3(), w = new V3(), n = new V3(); let flip = 1;
   for (let i = 0; i < from.pos.length; i += 3) { const [x, y, z] = from.pos.slice(i, i + 3), p = c(x, y, z), d = (q: number[]) => [(q[0] - p[0]) / e, (q[1] - p[1]) / e, (q[2] - p[2]) / e] as [number, number, number]; u.set(...d(c(x + e, y, z))); v.set(...d(c(x, y + e, z))); w.set(...d(c(x, y, z + e)));
     const cx = v.clone().cross(w), cy = w.clone().cross(u), cz = u.clone().cross(v); flip = Math.sign(u.dot(cx)); n.set(0, 0, 0).addScaledVector(cx, from.nor[i]).addScaledVector(cy, from.nor[i + 1]).addScaledVector(cz, from.nor[i + 2]).multiplyScalar(flip).normalize(); to.pos.push(...p); to.nor.push(n.x, n.y, n.z); }
-  to.col.push(...from.col); to.mat.push(...from.mat); for (let i = 0; i < from.idx.length; i += 3) flip > 0 ? to.idx.push(b + from.idx[i], b + from.idx[i + 1], b + from.idx[i + 2]) : to.idx.push(b + from.idx[i], b + from.idx[i + 2], b + from.idx[i + 1]);
+  for (const q of from.pieces) to.pieces.push(b + q); to.col.push(...from.col); to.mat.push(...from.mat); for (let i = 0; i < from.idx.length; i += 3) flip > 0 ? to.idx.push(b + from.idx[i], b + from.idx[i + 1], b + from.idx[i + 2]) : to.idx.push(b + from.idx[i], b + from.idx[i + 2], b + from.idx[i + 1]);
 }
 
 // ---- shaders ------------------------------------------------------------------------------------------------------------------

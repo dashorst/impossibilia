@@ -77,7 +77,7 @@ export class Ink extends Geo {
     const P: number[] = [], N: number[] = [], I: number[] = [], E: number[] = [], a = V(), b = V(), c = V(), e = 1e-3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv; f(u, v, a); P.push(a.x, a.y, a.z); f(Math.min(1, u + e), v, b); f(Math.max(0, u - e), v, c); const du = b.clone().sub(c); f(u, Math.min(1, v + e), b); f(u, Math.max(0, v - e), c); const n = du.cross(b.sub(c)).normalize(); N.push(n.x, n.y, n.z); E.push(u * size[0], v * size[1], o.edge === false ? 0 : size[0], o.edge === false ? 0 : size[1]); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i, l = k + nu + 1; I.push(k, k + 1, l + 1, k, l + 1, l); }
-    this.mesh(P, N, I, { edge: E, collide: o.collide }); if (o.both) { for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } this.mesh(P, N.map((x) => -x), I, { edge: E }); } return this;
+    this.mesh(P, N, I, { edge: E, collide: o.collide }); if (o.both) { for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } this.mesh(P.map((x, i) => x - N[i] * .004), N.map((x) => -x), I, { edge: E }); } return this;
   }
   style(st: number, f: () => void, p: Paint = {}) { return this.with({ pattern: st, ...p }, f); }
   override build() { const g = super.build(); g.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(this.ed), 4)); return g; }
@@ -227,12 +227,12 @@ const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { 
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
 /** Drawings on a page: full depth in the source, pressed flat along local z. */
-export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; p.z = max(p.z, -7.4) * .004 + .034; nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
+export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; p.z = max(p.z, -7.4) * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
 /** The same press on the other face of a sheet, where it is night: midnight blue paper, white line, lamps behind the windows. */
 export const nightPrint = (ws: WorldShader, o: InkOptions = {}) => pagePrint(ws, { ...o, common: `#define NIGHT\n${o.common ?? ''}` });
 /** Fold-outs: instanced, hinged on the line y = 0, z = 0. `aUp` says how far each of them stands. */
 export const foldPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { ...o, common: `#ifdef attribute\nin float aUp;\n#endif\n${o.common ?? ''}`, vertex: `{
   float up = aUp * uAhead.y, over = sin(up * 3.1416) * .10;
   float th = (1. - up) * 1.5708 - over, k = mix(.004, 1., smoothstep(.15, .95, up)), c = cos(th), sn = sin(th); vFlat = 1. - smoothstep(.35, .9, up);
-  p.z *= k; p = vec3(p.x, p.y * c + p.z * sn + .05 * (1. - up), -p.y * sn + p.z * c);
+  p.z = p.z * k + (aMat.w == ${ST.ink}. ? .002 * (1. - up) : 0.); p = vec3(p.x, p.y * c + p.z * sn + .05 * (1. - up), -p.y * sn + p.z * c);
   nrm = up > .5 ? vec3(nrm.x, nrm.y * c + nrm.z * sn, -nrm.y * sn + nrm.z * c) : vec3(0., sn, c); }${o.vertex ?? ''}` });

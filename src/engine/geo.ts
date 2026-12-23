@@ -13,6 +13,8 @@ export interface Paint { color?: C; rough?: number; glow?: number; flex?: number
 export class Geo {
   pos: number[] = []; nor: number[] = []; col: number[] = []; mat: number[] = []; idx: number[] = [];
   cpos: number[] = [];
+  /** The first vertex of every piece, in the order in which they were made. */
+  readonly pieces: number[] = [];
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private p: Required<Paint> = { color: '#cbb89a', rough: 0.85, glow: 0, flex: 0, pattern: 0, vary: 0.06, collide: true };
   private c = new THREE.Color('#cbb89a');
@@ -38,7 +40,7 @@ export class Geo {
   /** Raw indexed mesh in local space. `flex` per vertex is optional. */
   mesh(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, o: { collide?: boolean; flex?: ArrayLike<number>; colors?: ArrayLike<number> } = {}) {
     const m = this.m, nm = new THREE.Matrix3().getNormalMatrix(m), c = this.shade(), b = this.pos.length / 3, v = new V3(), n = new V3();
-    const flip = m.determinant() < 0;
+    const flip = m.determinant() < 0; this.pieces.push(b);
     for (let i = 0; i < pos.length; i += 3) {
       v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(m); n.set(nor[i], nor[i + 1], nor[i + 2]).applyMatrix3(nm).normalize();
       this.vert(v, n, o.colors ? [o.colors[i], o.colors[i + 1], o.colors[i + 2]] : c, o.flex ? o.flex[i / 3] : this.p.flex);
@@ -169,7 +171,52 @@ export class Geo {
 
   get empty() { return this.pos.length === 0; }
   get triangles() { return this.idx.length / 3; }
+  /**
+   * Pieces that share a plane where they overlap would be drawn in the same place, and which one shows is then up to the graphics chip. Whatever was made later lies on top, by a few millimetres.
+   */
+  private apart() {
+    if (this.settled) return; this.settled = true;
+    const { pos, nor, idx, pieces } = this, TIE = 8e-4, STEP = .003, n = idx.length / 3, D = new Float64Array(n), of = new Int32Array(n), planes = new Map<number, number>(), next = new Int32Array(n).fill(-1), first: number[] = [], last: number[] = [], mixed: boolean[] = [], lift = new Uint8Array(pos.length / 3); let any = false;
+    if (pieces.length < 2) return;
+    for (let t = 0, piece = 0; t < n; t++) {
+      const i = idx[t * 3], a = i * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z); if (l < .004) continue; x /= l; y /= l; z /= l;
+      while (piece + 1 < pieces.length && pieces[piece + 1] <= i) piece++; while (pieces[piece] > i) piece--;
+      of[t] = piece; D[t] = pos[a] * x + pos[a + 1] * y + pos[a + 2] * z;
+      const key = ((Math.round(x * 300) + 300) * 601 + Math.round(y * 300) + 300) * 601 + Math.round(z * 300) + 300, k = planes.get(key);
+      if (k === undefined) { planes.set(key, first.length); first.push(t); last.push(t); mixed.push(false); } else { next[last[k]] = t; last[k] = t; if (piece !== of[first[k]]) mixed[k] = true; }
+    }
+    for (let k = 0; k < first.length; k++) if (mixed[k]) {
+      const l: number[] = []; for (let t = first[k]; t >= 0; t = next[t]) l.push(t); l.sort((p, q) => D[p] - D[q]);
+      for (let i = 0, j = 0; i < l.length; i = j) { let two = false; for (j = i + 1; j < l.length && D[l[j]] - D[l[j - 1]] < TIE; j++) two ||= of[l[j]] !== of[l[i]]; if (two) any = this.stackUp(l.slice(i, j), of, lift) || any; }
+    }
+    // what meets the raised face at a corner of the same piece goes along with it, or a crack would open there
+    if (any) for (let q = 0; q < pieces.length; q++) {
+      const from = pieces[q], to = pieces[q + 1] ?? lift.length, at = new Map<string, number[]>(), name = (v: number) => `${Math.round(pos[v * 3] * 2e3)},${Math.round(pos[v * 3 + 1] * 2e3)},${Math.round(pos[v * 3 + 2] * 2e3)}`;
+      for (let v = from; v < to; v++) if (lift[v]) { const i = v * 3, k = name(v), d = at.get(k) ?? [0, 0, 0], more = lift[v] * STEP - (d[0] * nor[i] + d[1] * nor[i + 1] + d[2] * nor[i + 2]); if (more > 0) for (let j = 0; j < 3; j++) d[j] += nor[i + j] * more; at.set(k, d); }
+      if (at.size) for (const [v, d] of Array.from({ length: to - from }, (_, i) => [from + i, at.get(name(from + i))] as const)) if (d) for (let j = 0; j < 3; j++) pos[v * 3 + j] += d[j];
+    }
+  }
+  private settled = false;
+  /** The same for several meshes that stand in one frame, such as a house and its finer parts: the later ones lie on top. */
+  static settle(...list: Geo[]) {
+    const all = new Geo(), at = list.map((g) => { const b = all.pos.length / 3; for (const k of ['pos', 'nor'] as const) for (const x of g[k]) all[k].push(x); for (const i of g.idx) all.idx.push(b + i); for (const v of g.pieces) all.pieces.push(b + v); return b * 3; });
+    all.apart(); list.forEach((g, i) => { for (let k = 0; k < g.pos.length; k++) g.pos[k] = all.pos[at[i] + k]; g.settled = true; });
+  }
+  private stackUp(tris: number[], of: Int32Array, lift: Uint8Array) {
+    const { pos, nor, idx } = this, o = idx[tris[0] * 3] * 3, big = [0, 1, 2].reduce((p, q) => Math.abs(nor[o + q]) > Math.abs(nor[o + p]) ? q : p), a = big === 0 ? 1 : 0, b = big === 2 ? 1 : 2, E = .004;
+    type Piece = { id: number; tris: number[]; q: number[][]; x0: number; y0: number; x1: number; y1: number; layer: number; under: Piece[] }; const parts = new Map<number, Piece>();
+    for (const t of tris) { let p = parts.get(of[t]); if (!p) parts.set(of[t], p = { id: of[t], tris: [], q: [], x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, layer: 0, under: [] }); const q: number[] = []; for (let k = 0; k < 3; k++) { const v = idx[t * 3 + k] * 3, x = pos[v + a], y = pos[v + b]; q.push(x, y); if (x < p.x0) p.x0 = x; if (y < p.y0) p.y0 = y; if (x > p.x1) p.x1 = x; if (y > p.y1) p.y1 = y; } p.tris.push(t); p.q.push(q); }
+    const list = [...parts.values()].sort((p, q) => p.x0 - q.x0); let some = false;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1, p = list[i]; j < list.length && list[j].x0 < p.x1 - E; j++) { const q = list[j]; if (p.y0 > q.y1 - E || q.y0 > p.y1 - E || !p.q.some((s) => q.q.some((t) => overlap(s, t, E)))) continue; some = true; if (p.id < q.id) q.under.push(p); else p.under.push(q); }
+    if (some) for (const p of list.sort((p, q) => p.id - q.id)) if (p.under.length) {
+      const L = p.under.map((q) => q.layer); p.layer = Math.max(...L) + 1; if (p.layer > 5) p.layer = [0, 1, 2, 3, 4, 5].find((k) => !L.includes(k)) ?? 5;
+      for (const t of p.tris) for (let k = 0; k < 3; k++) { const v = idx[t * 3 + k]; lift[v] = Math.max(lift[v], p.layer); }
+    }
+    return some;
+  }
   build(): THREE.BufferGeometry {
+    this.apart();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.nor), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(this.mat), 4));
@@ -180,6 +227,8 @@ export class Geo {
   collision(): Float32Array { return new Float32Array(this.cpos); }
 }
 const BOX = new THREE.BoxGeometry(1, 1, 1);
+/** Whether two triangles in a plane, [x, y] three times, share more than an edge. */
+const overlap = (p: number[], q: number[], e: number) => { for (const [s, o] of [[p, q], [q, p]]) for (let i = 0; i < 6; i += 2) { const j = (i + 2) % 6, k = (i + 4) % 6, l = Math.hypot(s[j] - s[i], s[j + 1] - s[i + 1]) || 1; let nx = (s[j + 1] - s[i + 1]) / l, ny = (s[i] - s[j]) / l; if ((s[k] - s[i]) * nx + (s[k + 1] - s[i + 1]) * ny > 0) { nx = -nx; ny = -ny; } if ([0, 2, 4].every((m) => (o[m] - s[i]) * nx + (o[m + 1] - s[i + 1]) * ny > -e)) return false; } return true; };
 
 export const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number, ry = r): [number, number][] =>
   Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * ry]; });

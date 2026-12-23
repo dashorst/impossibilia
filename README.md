@@ -56,6 +56,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
 | `tools/hitch.mjs`, `tools/alloc.mjs`, `tools/cpu.mjs` | Which frames are late, and why? |
 | `tools/fresh.mjs` | Is anything still compiled or sent to the graphics card while someone walks? |
+| `tools/ties.mjs [worlds] [views]` | Do two surfaces lie in the same place somewhere? Apple's chips draw blocks there and others may flicker. |
 | `tools/clock.mjs` | What does a view cost, and at which clock did the graphics card run? |
 | `tools/adapt.mjs` | How does the resolution settle on slow, fast and busy machines? |
 | `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |

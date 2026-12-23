@@ -64,7 +64,7 @@ export class Orbit {
     if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
     const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : this.room ? 9 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
-    this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? 4 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+    this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? this.dist / 7.5 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
   /** Which part of the way from the walker back to the eye is open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */

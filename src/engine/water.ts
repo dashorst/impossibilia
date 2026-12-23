@@ -25,14 +25,14 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthWrite: true,
     uniforms: { ...U, ...(ws.uniforms ?? {}), ...(o.uniforms ?? {}), tColor: pu.tColor, tDepth: pu.tDepth, uInvProj: pu.uInvProj, uProj: pu.uProj, uNearFar: pu.uNearFar, uDeep: { value: new THREE.Color(o.deep ?? '#0d4a4c') }, uShallow: { value: new THREE.Color(o.shallow ?? '#6fc4ae') }, uWp: { value: new THREE.Vector4(o.clarity ?? 1.4, o.ripple ?? .5, o.foam ?? .5, o.speed ?? 1) } },
     vertexShader: `${COMMON}${ws.common ?? ''}${o.common ?? ''}${ws.warp ?? 'vec3 warp(vec3 p){ return p; }'}
-      out vec3 vW; out vec3 vN; out vec2 vF; void main(){ mat4 M = modelMatrix; vec3 p = position, nrm = normal; vec2 flow = uv;
+      out vec3 vAt; out vec3 vN; out vec2 vF; void main(){ mat4 M = modelMatrix; vec3 p = position, nrm = normal; vec2 flow = uv;
       #ifdef USE_INSTANCING
         M = M * instanceMatrix;
       #endif
       ${o.vertex ?? ''}
-      vec3 w = warp((M * vec4(p, 1.)).xyz); vW = w; vN = normalize(mat3(M) * nrm); vF = flow; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+      vec3 w = warp((M * vec4(p, 1.)).xyz); vAt = w; vN = normalize(mat3(M) * nrm); vF = flow; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     fragmentShader: `${COMMON}${ws.common ?? ''}${o.common ?? ''}${ws.sky ?? SKY_DEFAULT}${SHADOW}${LIGHTING}
-      in vec3 vW; in vec3 vN; in vec2 vF; layout(location=0) out vec4 o; uniform sampler2D tColor, tDepth; uniform mat4 uInvProj, uProj; uniform vec2 uNearFar; uniform vec3 uDeep, uShallow; uniform vec4 uWp;
+      in vec3 vAt; in vec3 vN; in vec2 vF; vec3 vW; layout(location=0) out vec4 o; uniform sampler2D tColor, tDepth; uniform mat4 uInvProj, uProj; uniform vec2 uNearFar; uniform vec3 uDeep, uShallow; uniform vec4 uWp;
       float lz(float d){ float z = d * 2. - 1.; return 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
       float hgt(vec2 p){ float t = uTime * uWp.w; return texture(uNoise, vec3(p.x * .16, p.y * .09 - t * .11, t * .02)).r * .6 + texture(uNoise, vec3(p.x * .41 + .3, p.y * .23 - t * .2, t * .05)).r * .3 + texture(uNoise, vec3(p.x * 1.1, p.y * .7 - t * .42, t * .09)).b * .1; }
       // bright net where wave crests focus the sun: the ridges between two drifting cell patterns
@@ -44,6 +44,8 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
           g += vec2(ax - a, ay - a) / e * w; lace += texture(uNoise, vec3(q * 2.1 - d * 2., t * .04)).g * w; }
         lace /= 3.; return g / 3.; }
       void main(){
+        vW = vAt;${o.endless ? ` { // across a triangle that reaches the horizon a position is handed on too roughly, and the waves would tremble: the line of sight knows better
+          vec2 q = gl_FragCoord.xy / vec2(textureSize(tColor, 0)) * 2. - 1.; vec4 f = uInvProj * vec4(q, 1., 1.); vec3 d = f.xyz * mat3(viewMatrix); vW = uEye + d * ((vAt.y - uEye.y) / d.y); }` : ''}
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) G = -G; float fo = 0., lace;
         ${o.endless ? `
         vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pw(1. - max(dot(G, V), 0.), 3.)); mat2 wd = mat2(dFdx(vW.xz), dFdy(vW.xz)); mat2 un = abs(determinant(wd)) > 1e-5 * (dot(wd[0], wd[0]) + dot(wd[1], wd[1])) ? inverse(wd) : mat2(0.); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `
@@ -51,7 +53,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
         vec3 T = normalize(dFdx(vW) * dFdy(vF.y) - dFdy(vW) * dFdx(vF.y) + 1e-6), B = cross(G, T);
         vec3 N = normalize(G - (T * hx + B * hy) / e * uWp.y * .42 / (1. + dist * .012));`}
         ${o.surface ?? ''}
-        vec2 px = gl_FragCoord.xy / vec2(textureSize(tColor, 0)); float zW = lz(gl_FragCoord.z), z0 = lz(texture(tDepth, px).r); if (z0 < zW - .02 * uUnit) discard;
+        vec2 px = gl_FragCoord.xy / vec2(textureSize(tColor, 0)); float zW = ${o.endless ? '-(viewMatrix * vec4(vW, 1.)).z' : 'lz(gl_FragCoord.z)'}, z0 = lz(texture(tDepth, px).r); if (z0 < zW - .02 * uUnit) discard;
         vec3 nv = (viewMatrix * vec4(N - G, 0.)).xyz; vec2 rp = px + nv.xy * .09 * min(1., (z0 - zW) / uUnit) / max(1., dist / uUnit * .09); float z1 = lz(texture(tDepth, rp).r); if (z1 < zW) { rp = px; z1 = z0; }
         float thick = max(z1 - zW, 0.) / uUnit; vec3 bed = texture(tColor, rp).rgb; vec3 ab = exp(-thick * uWp.x * (1.1 - uShallow));
         ${o.mirror ? `o = vec4(mix(bed * .93, skyColor(reflect(-V, N)), .06) + uSunColor * pow(max(dot(N, normalize(V + uSunDir)), 0.), 500.) * 2., 1.); return;` : ''}
@@ -75,7 +77,8 @@ export function waterRibbon(pts: THREE.Vector3[], width: number | ((t: number) =
   for (let i = 0; i < n; i++) { const d = pts[Math.min(n - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize(), s = new THREE.Vector3().crossVectors(d, up).normalize(), nn = new THREE.Vector3().crossVectors(s, d), w = W(i / (n - 1)) / 2; if (i) l += pts[i].distanceTo(pts[i - 1]); for (const k of [-1, 1]) { P.push(pts[i].x + s.x * w * k, pts[i].y + s.y * w * k, pts[i].z + s.z * w * k); N.push(nn.x, nn.y, nn.z); T.push(w * k, l); } if (i < n - 1) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(T), 2)); g.setIndex(I); return clear(new THREE.Mesh(g, mat));
 }
-export function waterPlane(w: number, d: number, mat: THREE.Material) { const g = new THREE.PlaneGeometry(w, d, 1, 1).rotateX(-Math.PI / 2), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w, u.getY(i) * d); return clear(new THREE.Mesh(g, mat)); }
+/** A level sheet that covers at least w by d. It is a single triangle: along the seam between two that reach the horizon some chips leave gaps. */
+export function waterPlane(w: number, d: number, mat: THREE.Material) { const g = new THREE.BufferGeometry(), P = [[-w, -d], [-w, 3 * d], [3 * w, -d]]; g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(([x, z]) => [x, 0, z]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(P.flat(), 2)); g.setIndex([0, 1, 2]); return clear(new THREE.Mesh(g, mat)); }
 /** Round pool of radius r. */
 export function waterDisc(r: number, mat: THREE.Material) { const g = new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - .5) * r * 2, (u.getY(i) - .5) * r * 2); return clear(new THREE.Mesh(g, mat)); }
 /** Move a mesh to the clear stage, after ambient occlusion and mist. */
