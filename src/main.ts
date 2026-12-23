@@ -14,7 +14,7 @@ if (!q.has('manual')) {
   let last = performance.now();
   const frame = (t: number) => {
     const dt = Math.max(0, t - last); last = t;   // a frame can carry a time from before the world was loaded
-    for (const k of game.input.take()) { const i = KEYS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(i); } if (k === 'KeyM') audio.mute(); if (k === 'Tab') ui.toggle(); if (k === 'Escape') ui.toggle(false); }
+    for (const k of game.input.take()) { const i = KEYS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(i); } if (k === 'KeyM') audio.mute(); if (k === 'KeyP') ui.print(); if (k === 'Tab') ui.toggle(); if (k === 'Escape') ui.toggle(false); }
     ui.update(Math.min(dt, 100) / 1000); audio.update(Math.min(dt, 100) / 1000); if (!ui.open) { game.pipe.adapt(dt); game.update(dt / 1000); game.draw(); } requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
