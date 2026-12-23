@@ -73,12 +73,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     both: ['Step back until both show, then turn.'],
   },
   tower: {
-    year: ['Walk round the tower. Count to four.'],
-    back: ['Then turn, and walk the four years back.'],
-    prints: ['Snow remembers. Come back a year later.'],
-    seed: ['Stand in the empty bed in spring. Look again in autumn.'],
-    rooms: ['Go in by the same door in every season.'],
-    above: ['Step back until you can see all the weather there is.'],
+    year: ['Walk round the tower. Count to four.', 'Walk along the stone path round the tower, four times the same way. Stops and detours do not matter.'],
+    self: ['Somebody came along here before you. Go back and meet them.', 'Walk half way round the tower, turn, and go back the way you came. Stop for whoever comes towards you.'],
+    door: ['The year is shortest near the middle.', 'Go in at the door of the tower, walk once round the pillar and go out again.'],
+    prints: ['Snow remembers who walked in it.', 'Leave footprints in the snow, go round four times, and walk in them again. Round the pillar indoors counts too.'],
+    seed: ['Somebody left a seed lying on an empty bed.', 'Step on the seed in the round bed beside the path. Two times round the tower later, come back and look.'],
+    rooms: ['One door. Count the rooms behind it.', 'Go into the tower and walk round the pillar, through the arch, until you have seen all four rooms.'],
   },
   coda: {
     zero: ['Follow the tape until there is no more of it to measure.'],
