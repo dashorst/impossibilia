@@ -44,6 +44,8 @@ export interface World {
   draw?(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game): void;
   /** How loud each layer of the world's ambience is here and now, 0..1. A layer that is left out plays at full level. */
   sound?(g: Game): Partial<Record<keyof Ambience, number>>;
+  /** How many voices of the canon sing here, 1 to 5. Left out, three come in one after another. */
+  canon?(g: Game): number;
   /** What the walker treads on here, for the sound of the step. */
   step?(g: Game): Step;
   dispose?(): void;

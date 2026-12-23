@@ -61,11 +61,13 @@ export class Parade {
     const step = this.last === null ? 0 : along(here, this.last), speed = g.walker.speed; this.last = here; if (Math.abs(step) < 3) this.walked += Math.abs(step); this.back = step * this.face < 0 ? this.back - step * this.face : Math.max(0, this.back - Math.abs(step)); if (this.back > 3) { this.face = -this.face; this.back = 0; } this.still = speed > .4 ? 0 : this.still + dt;
     for (const b of this.all) if (!b.joined && Math.abs(along(here, b.s)) < 2.6) { b.joined = true; this.line.unshift(b); }
     if (speed > 1 && (this.wait -= dt) < 0) { const some = this.line.filter((b) => !b.fly && b.long < 2); this.pal = this.pal ? null : some[Math.floor(this.walked) % Math.max(1, some.length)] ?? null; this.wait = this.pal ? 9 : 16; }
+    // nobody walks where the lens is: the train is open there, and what goes before it keeps to the sides
+    const lens = locate(g.orbit.cam.position, here), low = lens.y < 4.5 && Math.abs(lens.v) < 5, gap = low ? -this.face * along(lens.s, here) : -9;
     let slot = 1.9, wing = 0; const top = Math.max(4.6, speed * 1.35);
     for (const b of this.line) {
       const by = b === this.pal, off = along(b.s, here); let want: number, v: number, y = 0;
       if (b.fly) { const n = wing++; want = -this.face * (.5 + (n >> 1) * 1.5); v = b.side * (3.2 + (n % 3) * .55 + .3 * Math.sin(g.time * .7 + n)); y = 1.7 + (n * .618 % 1) * 1.7 + .3 * Math.sin(g.time * 1.1 + n * 2); }
-      else { if (!by) { slot += b.long / 2; want = -this.face * slot; slot += b.long / 2 + .3; } else want = this.face * .5; const past = Math.abs(off) < 1.7 || off * want < 0; v = b.side * (by || past ? 1.75 : .5 + .25 * Math.sin(g.time * .3 + b.world)); }
+      else { if (!by) { if (slot + b.long > gap - 2.4 && slot < gap + 1.4) slot = gap + 1.4; slot += b.long / 2; want = -this.face * slot; slot += b.long / 2 + .3; } else want = this.face * .5; const past = Math.abs(off) < 1.7 || off * want < 0; v = b.side * (by || past ? 1.75 : -want * this.face < gap ? 1.5 : .5 + .25 * Math.sin(g.time * .3 + b.world)); }
       const d = want - off, lazy = Math.abs(d) < .3 && speed < .4 ? 0 : Math.max(-top, Math.min(top, d * 1.7 + (speed > .4 ? Math.sign(step) * speed * .85 : 0))), was = b.v; b.go += (lazy - b.go) * ease(5, dt); b.s += b.go * dt; b.v += Math.max(-2.2 * dt, Math.min(2.2 * dt, (v - b.v) * ease(2.2, dt))); b.y += (y - b.y) * ease(1.4, dt); b.step += Math.abs(b.go) * dt;
       const eye = Math.atan2(-b.v, -off) + Math.sin(g.time * .55 + b.world * 2.1 + b.side) * .8, aim = Math.abs(b.go) > .35 ? Math.atan2((b.v - was) / Math.max(dt, 1e-3), b.go) : eye; b.yaw += wrap(aim - b.yaw) * ease(Math.abs(b.go) > .35 ? 5 : 1.8, dt);
     }

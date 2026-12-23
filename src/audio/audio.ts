@@ -26,6 +26,15 @@ type Chan = 'place' | 'score' | 'self';
 const LEVEL: Record<string, [place: number, score: number]> = {
   stair: [15, 9], canal: [10, 14], house: [18, 13.5], city: [7.5, 9], meadow: [8, 13.5], town: [12, 9.5], disc: [16, 9.5], paper: [24, 13], gyroid: [19, 14], tower: [15, 15.5],
 };
+/** The finale passes through the other ten. It has every layer of theirs, each as loud as the loudest of them has it. */
+const TEN = Object.keys(PLAN), CODA = 15;
+/** At home a world's layers take turns. In the finale they sound together, so each is turned to -27 LUFS once more, without the layers that only blur it. */
+const PASSING: Record<string, [db: number, ...without: (keyof Ambience)[]]> = { stair: [-5], canal: [-3], house: [.5, 'water', 'crickets', 'leaves'], city: [-1, 'water', 'bells'], meadow: [0], town: [-7], disc: [3], paper: [4], gyroid: [-9.5, 'wind', 'crickets'], tower: [-4, 'crickets', 'water'] };
+const within = (key: string, k: keyof Ambience) => { const [db, ...without] = PASSING[key]; return without.includes(k) ? 0 : (PLAN[key].amb[k] ?? 0) * 10 ** ((LEVEL[key][0] + db - CODA) / 20); };
+const ALL: Ambience = {}; for (const w of TEN) for (const k of Object.keys(PLAN[w].amb) as (keyof Ambience)[]) ALL[k] = Math.max(ALL[k] ?? 0, within(w, k));
+PLAN.coda = { amb: ALL, score: { root: 48, scale: [0, 2, 4, 7, 9, 11], tempo: 56, tone: 'pluck' }, step: 'soft' }; LEVEL.coda = [CODA, 14.5];
+/** What one of the ten worlds asks of the finale's layers. */
+export const heardIn = (key: string): Partial<Record<keyof Ambience, number>> => Object.fromEntries((Object.keys(ALL) as (keyof Ambience)[]).map((k) => [k, within(key, k) / ALL[k]!]));
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -104,11 +113,12 @@ export class Audio {
     this.beat = 0; this.nextBeat = c.currentTime + 2.5; this.motif = this.phrase();
   }
   private phrase() { const n = 8, o: number[] = []; let d = (this.R() * 4) | 0; for (let i = 0; i < n; i++) { o.push(this.R() < .26 ? -1 : d); d += [1, 1, 2, -1, -2, 1][(this.R() * 6) | 0]; } return o; }
-  /** One beat of the canon: a phrase, its slower self below, its mirror above, over a bass that rises for ever by fading in underneath. */
+  /** One beat of the canon: a phrase, its slower self below, its mirror above, and where more join in, the phrase again an octave up and chords under it, over a bass that rises for ever by fading in underneath. */
   private play(t: number) {
     const s = (PLAN[this.key] ?? PLAN.stair).score, n = s.scale.length, b = this.beat, note = (d: number) => s.root + s.scale[((d % n) + n) % n] + 12 * Math.floor(d / n), L = 60 / s.tempo;
     const v = (d: number, vol: number, pan: number, len: number) => { const f = hz(note(d)); if (s.tone === 'glass') this.tone(f, t, len, vol, { fm: [3.01, .5], pan, wet: .8, dry: .3 }); else if (s.tone === 'pluck') { this.tone(f, t, len * .7, vol * .9, { type: 'triangle', pan, wet: .6, dry: .4 }); this.tone(f * 2.001, t, len * .3, vol * .3, { pan, wet: .5 }); } else { this.tone(f, t, len, vol * .5, { type: 'triangle', attack: .25, pan, wet: .8, dry: .3 }); this.tone(f * 1.003, t, len, vol * .4, { attack: .3, pan: -pan, wet: .8, dry: .3 }); } };
-    const m = this.motif, i = b % 8; if (m[i] >= 0 || m[i] < -1) v(m[i] + n, .05, -.35, L * 3); if (b >= 8 && b % 2 === 0) { const k = m[(b / 2 | 0) % 8]; if (k !== -1) v(k, .045, .3, L * 5); } if (b >= 16 && b % 2 === 1) { const k = m[7 - ((b >> 1) % 8)]; if (k !== -1) v(n * 2 - 1 - k + n, .022, .5, L * 3); }
+    const m = this.motif, i = b % 8, sing = this.g.world.canon?.(this.g) ?? (b >= 16 ? 3 : b >= 8 ? 2 : 1); if (m[i] >= 0 || m[i] < -1) v(m[i] + n, .05, -.35, L * 3); if (sing >= 2 && b % 2 === 0) { const k = m[(b / 2 | 0) % 8]; if (k !== -1) v(k, .045, .3, L * 5); } if (sing >= 3 && b % 2 === 1) { const k = m[7 - ((b >> 1) % 8)]; if (k !== -1) v(n * 2 - 1 - k + n, .022, .5, L * 3); }
+    if (sing >= 4) { const k = m[(b + 5) % 8]; if (k !== -1) v(k + n * 2, .018, -.6, L * 2); } if (sing >= 5 && i % 4 === 0) for (const d of [0, 2, 4]) v(Math.max(0, m[i]) + d, .024, (d - 2) * .3, L * 6);
     if (b % 8 === 0) for (let o = 0; o < 4; o++) { const step = ((b / 8) % n) + o * n, x = step / (n * 4); v(step - n * 2, .06 * Math.sin(Math.PI * Math.min(1, x + .06)) ** 2, 0, L * 10); }
     this.beat++; if (this.beat % 32 === 0) this.motif = this.phrase();
   }

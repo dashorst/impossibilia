@@ -3,7 +3,7 @@ import { open, BASE } from './harness.mjs';
 const { browser, page, errors } = await open({ w: 1, width: 640, height: 360 }); let bad = 0;
 const say = (ok, what, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${more ? `   ${more}` : ''}`); };
 
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < 11; i++) {
   const r = await page.evaluate((i) => {
     const g = window.game, V = g.walker.pos.constructor, step = (n) => { for (let k = 0; k < n; k++) g.update(1 / 60); }; g.load(i); step(40); const out = [];
     for (const [x, z] of [[300, 0], [-300, 40], [20, 260], [-30, -280]]) {
@@ -15,7 +15,7 @@ for (let i = 0; i < 10; i++) {
   say(r.out.every((o) => o.ground), `fall out of ${r.key}`, r.out.map((o) => `${o.t} s, ${o.back} m off`).join('; '));
 }
 
-const leak = await page.evaluate(() => { const g = window.game, m = g.pipe.gl.info.memory, round = () => { for (let i = 0; i < 10; i++) { g.load(i); g.update(1 / 60); g.draw(); } g.load(0); g.update(1 / 60); g.draw(); return { ...m, far: g.orbit.cam.far }; }; round(); return [round(), round(), round()]; });
+const leak = await page.evaluate(() => { const g = window.game, m = g.pipe.gl.info.memory, round = () => { for (let i = 0; i < 11; i++) { g.load(i); g.update(1 / 60); g.draw(); } g.load(0); g.update(1 / 60); g.draw(); return { ...m, far: g.orbit.cam.far }; }; round(); return [round(), round(), round()]; });
 say(leak[2].textures <= leak[0].textures && leak[2].geometries <= leak[0].geometries && leak[2].far === 2400, 'three rounds of all worlds leave nothing behind', JSON.stringify(leak));
 say(await page.evaluate(() => { const g = window.game; g.resize(900, 0); g.resize(640, 360); g.update(1 / 60); return Number.isFinite(g.orbit.cam.aspect); }), 'a window without height');
 
@@ -25,6 +25,11 @@ const real = async (save, setup = '') => { await page.evaluate((p) => sessionSto
 for (const [what, save] of Object.entries({ 'not JSON': '{oops', 'null fields': '{"found":null,"tiles":null,"plates":null,"last":null,"seconds":null,"prints":null}', 'wrong types': '{"found":{"stair":"up","canal":[1,"down"]},"tiles":[1],"plates":[1,["stair"],["stair","#e2703a"]],"last":"x","seconds":"long"}', 'a list': '[1,2]', 'a world that is not there': '{"last":77}' })) {
   await real(save); const r = await page.evaluate(() => ({ save: window.game.save, t: window.game.time })); say(!errors.length && r.t > .3, `a save with ${what}`, errors[0]?.slice(0, 200) ?? JSON.stringify(r.save).slice(0, 150));
 }
+const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'], ten = (n, more = {}) => JSON.stringify({ plates: KEYS.slice(0, n).map((k) => [k, '#e2703a']), ...more }), plate = () => page.evaluate(() => { window.ui.toggle(true); const on = document.querySelectorAll('#folio button.on').length; window.ui.toggle(false); return { key: window.game.world.key, on, plates: window.game.save.plates.length }; });
+await real(ten(10, { last: 10 })); let e = await plate(); say(e.key === 'coda' && e.on === 1 && e.plates === 10 && !errors.length, 'the finale is there again after a reload', errors[0]?.slice(0, 200) ?? JSON.stringify(e));
+await real(ten(9, { last: 10 })); e = await plate(); say(e.key !== 'coda' && e.on === 0, 'but not without the tenth plate', JSON.stringify(e));
+await real(JSON.stringify({ last: 10, plates: Array(12).fill(['stair', '#e2703a']) })); e = await plate(); say(e.key !== 'coda' && e.on === 0, 'nor with one plate twelve times over', JSON.stringify(e));
+await real(ten(9, { last: 9 })); await page.evaluate(() => { const g = window.game; g.save.tiles[g.world.key] = g.world.tesserae.map((_, i) => i); for (const w of g.world.wonders) g.wonder(w.id); }); await page.waitForTimeout(500); const last = await plate(); await page.waitForFunction(() => window.game.world.key === 'coda', null, { timeout: 30000 }).catch(() => {}); e = await plate(); say(last.plates === 10 && e.key === 'coda' && e.on === 1, 'the tenth plate leads into it by itself', JSON.stringify([last, e]));
 await real('{"found":{"stair":["up"]},"prints":{"stair":"data:image/jpeg;base64,AAAA"}}'); say(await page.evaluate(() => window.game.prints.get('stair')?.startsWith('data:') && window.game.got('up')), 'a save from before the pictures moved');
 await real('{}', `try { let s = 'x'.repeat(1e6); for (let i = 0; ; i++) localStorage.setItem('fill' + i, s); } catch {} try { for (let i = 0, s = 'x'.repeat(2e4); ; i++) localStorage.setItem('fil' + i, s); } catch {}`);
 await page.evaluate(() => { window.game.wonder('up'); }); await page.waitForTimeout(400); await page.evaluate(() => { window.game.wonder('down'); }); await page.waitForTimeout(400);

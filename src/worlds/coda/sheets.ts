@@ -35,7 +35,7 @@ const PAGE = /* glsl */ `{
   float ax = abs(vS.x), cut = uOpen * (.10 + .16 * (ragged(vS.y * 3.) + .5)) * step(.001, gap(vS.y)); if (ax < cut) discard; float fibre = smoothstep(cut + .10, cut + .02, ax) * step(.02, uOpen);
   vec2 uv = vec2(.5 - vS.x / ${W.toFixed(2)}, (vS.y + ${LOW.toFixed(2)}) / ${(LOW + HIGH).toFixed(2)}); bool front = vPN.z * (gl_FrontFacing ? 1. : -1.) < 0.; vec3 px = texture(tPlate, uv).rgb; float t = luma(px); bool pic = abs(vS.x) < ${(W / 2 - LIP).toFixed(2)} && uv.y > ${((LOW + HIGH - LIP - (W - 2 * LIP) * 9 / 16 + .16) / (LOW + HIGH)).toFixed(4)} && uv.y < ${(1 - LIP / (LOW + HIGH)).toFixed(4)};
   float line = t; if (pic) { float w = texture(uNoise, vec3(vS * .13, .5)).r - .5, k = sat((.80 - t) * 1.5); line = hatchLines(vS.y + vS.x * .22, k * .95, w * .8) * mix(1., hatchLines(vS.y * .6 - vS.x * .8, sat(k - .5) * 1.5, w), step(.5, k)); line = mix(line, smoothstep(.18, .78, t), .5); }
-  float g = texture(uNoise, vec3(vS * .7, .3)).b - .5; vec3 paper = vec3(.90, .84, .70) * (1. + g * .10); if (!front) line = mix(1., t, .13 + .62 * uWhole); line = mix(line, 1., fibre);
+  float g = texture(uNoise, vec3(vS * .7, .3)).b - .5; vec3 paper = vec3(.90, .84, .70) * (1. + g * .10); if (!front) line = mix(1., t, .3 + .45 * uWhole); line = mix(line, 1., fibre);
   s.albedo = mix(vec3(.018, .014, .022), paper, line) * mix(vec3(1.), vec3(1.15), fibre); s.rough = .9; s.hatch = 0.; s.ink = line; s.trans = .8 * mix(.3, 1., line); s.emissive = paper * line * uGlow;
   if (uEdge > 0.) s.emissive += paper * uEdge * exp(-max(ax - gap(vS.y), 0.) * 2.4) * line * step(.001, gap(vS.y));
 }`;

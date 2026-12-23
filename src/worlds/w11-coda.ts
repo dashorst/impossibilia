@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { heardIn } from '../audio/audio';
 import type { Game } from '../engine/game';
 import { Houseback } from '../creatures/houseback';
 import { leafMaterial } from '../engine/flora';
@@ -39,7 +40,10 @@ export function codaWorld(game: Game): World {
   const stride = (g: Game, m: number, dt: number) => { uGiant.value = m * (1 - smooth(g.orbit.overview, .02, .3)); const seen = uGiant.value > .01; if (seen && !giant.root.visible) { const f = frame(here + 18).t.applyQuaternion(q.clone().invert()); giant.put(Math.atan2(f.z, f.x) - .5); } if (!(giant.root.visible = seen)) return; giant.root.matrix.makeRotationFromQuaternion(q).setPosition(g.walker.pos); pace.time = g.time; giant.update(pace, dt); };
 
   let here = 0;
-  const moodAt = (s: number): Mood => { for (let k = SHEETS - 1; k >= 0; k--) { const d = s - sheetAt(k); if (d > -1) { const out = k === SHEETS - 1 ? smooth(s, L - 30, L - 12) : 0; return out ? blend(moods[k], EMPTY, out) : blend(k ? moods[k - 1] : EMPTY, moods[k], smooth(d, -1, 9)); } } return EMPTY; };
+  /** Between which two stretches s lies, and how far; the one after the last is the empty one round 0. */
+  const between = (s: number): [number, number, number] => { for (let k = SHEETS - 1; k >= 0; k--) { const d = s - sheetAt(k); if (d > -1) { const out = k === SHEETS - 1 ? smooth(s, L - 30, L - 12) : 0; return out ? [k, SHEETS, out] : [k ? k - 1 : SHEETS, k, smooth(d, -1, 9)]; } } return [SHEETS, SHEETS, 0]; };
+  const all = [...moods, EMPTY], moodAt = (s: number): Mood => { const [a, b, f] = between(s); return blend(all[a], all[b], f); };
+  const heard: Record<string, number>[] = [...order.map(heardIn), { wind: .7, choir: .7, deep: .45 }], hear = (g: Game) => { const [a, b, f] = between(here), w = g.orbit.overview, o: Record<string, number> = {}; for (const k in heard[0]) o[k] = ((heard[a][k] ?? 0) * (1 - f) + (heard[b][k] ?? 0) * f) * (1 - w) + (heard[SHEETS][k] ?? 0) * w; return o; };
 
   const light = (g: Game, m: Mood) => {
     const w = g.orbit.overview, look = mixLook(m.look, WHOLE, w); g.pipe.applyLook(look); bearing(here, q); M4.makeRotationFromQuaternion(q);
@@ -59,6 +63,7 @@ export function codaWorld(game: Game): World {
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => upAt(locate(p, here).s, n), climb: () => false },
     cam: { ...CAM, start: 8, pitch: .1, minPitch: -.55, max: 190, focus: V(0, -17, 0), focusFrom: 24, focusTo: 105, fov: 52, from: 120 },
     spawn: { p: f0.p, up: f0.n, fwd: f0.t }, wonders: [{ id: 'zero', line: 'All of it measured. It comes to nothing.' }], tile: [[-1, -.5], [1, -.5], [1, .5], [-1, .5]], tileColor: '#f3b21c', tesserae: [], lamps: [...emblems.lamps, ...parade.lamps],
+    sound: hear, canon: () => 1 + Math.round(parade.gathered * 4),
     placed(g) { here = last = locate(g.walker.pos).s; },
     camera(g, dt) {
       const o = g.orbit, k = g.walker, n = o.up; if (o.idle > .8 && k.speed > 1 && o.overview < .1) { const t = frame(here).t; t.addScaledVector(n, -t.dot(n)).normalize(); const c = t.dot(o.dir); if (Math.abs(c) > .3) turn(o.dir, t.multiplyScalar(Math.sign(c)), n, 1.1 * dt); }
