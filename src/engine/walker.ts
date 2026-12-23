@@ -5,7 +5,7 @@ const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), d = V(), e = V(); const q = new THREE.Quaternion();
 
 /** The highest thing that can be climbed: a jump and the step up at the top of it. */
-const DROP = 1.7;
+const DROP = 2.7;
 
 /** How the ground treats the walker. */
 export interface Footing {
@@ -27,7 +27,7 @@ export interface Footing {
 
 export class Walker {
   readonly pos = V(); readonly up = new THREE.Vector3(0, 1, 0); readonly fwd = new THREE.Vector3(0, 0, 1);
-  readonly vel = V(); vy = 0; grounded = true; airTime = 0; scale = 1; speed = 0; body: Body | null = null;
+  readonly vel = V(); /** Where the last step really went, in metres of its own size per second: along a wall, not into it. */ readonly went = V(); vy = 0; grounded = true; airTime = 0; scale = 1; speed = 0; body: Body | null = null;
   walkSpeed = 3.1; runSpeed = 6.4; gravity = 13; jumpSpeed = 5.4;
   /** Metres walked since the world was entered. */
   travelled = 0;
@@ -37,7 +37,7 @@ export class Walker {
 
   place(p: THREE.Vector3, fwd: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
     this.pos.copy(p); this.up.copy(up).normalize(); this.fwd.copy(fwd).addScaledVector(this.up, -fwd.dot(this.up)).normalize();
-    this.vel.set(0, 0, 0); this.vy = 0; this.grounded = true; this.airTime = 0; this.body = null; this.travelled = 0;
+    this.vel.set(0, 0, 0); this.went.set(0, 0, 0); this.vy = 0; this.grounded = true; this.airTime = 0; this.body = null; this.travelled = 0;
   }
   private setUp(n: THREE.Vector3) {
     if (n.dot(this.up) > .999999) return;
@@ -55,20 +55,20 @@ export class Walker {
     if (jump && this.grounded) { this.vy = this.jumpSpeed * s; this.grounded = false; this.airTime = 0; this.body = null; }
     const len = this.vel.length() * dt, n = Math.max(1, Math.ceil(len / (.12 * s))), before = b.copy(this.pos).clone();
     for (let i = 0; i < n; i++) this.slide(col, this.vel.clone().multiplyScalar(dt / n), dt / n);
-    if (!this.body && (this.footing.mode === 'fixed' || this.footing.round === false)) this.keepOff(col);   // who can walk up a wall may also stand right at it
-    this.speed = before.distanceTo(this.pos) / Math.max(dt, 1e-4) / s; if (this.speed < 40) this.travelled += this.speed * dt;
+    if (!this.body && (this.footing.mode === 'fixed' || this.footing.climb)) this.keepOff(col);
+    this.went.copy(this.pos).sub(before).divideScalar(Math.max(dt, 1e-4) * s); this.speed = this.went.length(); if (this.speed < 40) this.travelled += this.speed * dt;
   }
 
-  /** Whoever walks nearly along a wall meets it at so flat an angle that they could creep into it. This holds them a little way off on every side. */
+  /** Whoever walks nearly along a wall meets it at so flat an angle that they could creep into it. This holds them a little way off on every side, but not from a wall they can walk up. */
   keepOff(col: Collider) {
     const s = this.scale, R = .22 * s, side = c.crossVectors(this.up, this.fwd).normalize().clone();
     for (let it = 0; it < 2; it++) {
       let deep = .01 * s, off = null as THREE.Vector3 | null;
       for (const y of [.66, 1.15]) for (let i = 0; i < 8; i++) {
         const t = i * Math.PI / 4, dir = d.copy(this.fwd).multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t)), h = col.cast(a.copy(this.pos).addScaledVector(this.up, y * s), dir, R);
-        if (!h || h.body || Math.abs(h.n.dot(this.up)) > .55) continue; const n = h.n.addScaledVector(this.up, -h.n.dot(this.up)).normalize(), into = R - h.dist * Math.abs(dir.dot(n)); if (into > deep) { deep = into; off = n; }
+        if (!h || h.body || Math.abs(h.n.dot(this.up)) > .55 || this.footing.mode === 'cling' && this.footing.climb?.(h.n, h.p)) continue; const n = h.n.addScaledVector(this.up, -h.n.dot(this.up)).normalize(), into = R - h.dist * Math.abs(dir.dot(n)); if (into > deep) { deep = into; off = n; }
       }
-      if (!off) return; off.multiplyScalar(Math.min(deep, .05 * s)); if (this.grounded && !col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .62 * s), d.copy(this.up).negate(), 1.16 * s)) return; this.pos.add(off);
+      if (!off) return; off.multiplyScalar(Math.min(deep, .05 * s)); if (this.grounded && !col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .62 * s), d.copy(this.up).negate(), 1.16 * s)) return; if (this.footing.mode === 'cling' && col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .1 * s), this.up, s)) return; this.pos.add(off);
     }
   }
 
@@ -104,6 +104,8 @@ export class Walker {
   private ground(col: Collider, mv: THREE.Vector3): boolean {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
     if (!h || h.n.dot(this.up) < .5) return false;
+    // a step this high would have stopped them as a wall: this is something that hangs over the ground lower than the ray starts. Who came down under it already steps up onto it
+    if (this.footing.mode === 'cling' && h.dist < .18 * s && !col.cast(o.copy(this.pos).addScaledVector(this.up, .62 * s), b, .18 * s)) return true;
     // before a post, half a step up, one stays where one is
     if (this.footing.mode === 'cling' && h.dist < .32 * s && !this.broad(col, h.p, h.n, this.fwd) && !this.broad(col, h.p.clone().addScaledVector(this.fwd, .3 * s), h.n, this.fwd)) return true;
     this.pos.copy(h.p); this.body = h.body;
@@ -113,10 +115,16 @@ export class Walker {
   private snapNormal() { if (this.footing.normal) { const n = this.footing.normal(this.pos, d.copy(this.up)); if (!this.footing.sided && n.dot(this.up) < 0) n.negate(); this.setUp(n.clone().normalize()); } }
   /** Round an edge onto the next side. Null when this is something that moves and is not for climbing: one steps off it. */
   private wrapEdge(col: Collider, mv: THREE.Vector3): boolean | null {
-    const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L);
-    const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, b.copy(dir).negate(), .9 * s);
+    const L = mv.length(); if (L < 1e-6) return true; const s = this.scale, dir = c.copy(mv).divideScalar(L), back = b.copy(dir).negate();
+    const o = a.copy(this.pos).addScaledVector(dir, L + .3 * s).addScaledVector(this.up, -.3 * s), h = col.cast(o, back, .9 * s);
     if (this.body && !(this.footing.climb?.(h?.n ?? dir, h?.p ?? this.pos) ?? true)) return null; if (!h) return false;
-    this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(h.n.clone().normalize()); this.snapNormal(); return true;
+    // where two blocks meet in a corner the ground goes on, or what lies ahead is solid: then this was looked for from inside it
+    const on = col.cast(o.addScaledVector(this.up, .6 * s), d.copy(this.up).negate(), .6 * s); if (on) { if (on.n.dot(this.up) < .5) return false; this.pos.copy(on.p); return true; }
+    // the side of something that stands on this floor is not a floor itself: one steps off it
+    const n = h.n.clone().normalize(), to = this.footing.normal?.(h.p.clone(), n.clone()).dot(n) ?? 1; if ((this.footing.sided ? to : Math.abs(to)) < .5) return null;
+    // and there has to be room to stand upright
+    if ([.2, 0, -.2].some((w) => col.cast(o.copy(h.p).addScaledVector(this.up, w * s).addScaledVector(n, .1 * s), n, 1.1 * s))) return false;
+    this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(n); this.snapNormal(); return true;
   }
   private air(col: Collider, mv: THREE.Vector3, h: number) {
     const s = this.scale; this.airTime += h; this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
