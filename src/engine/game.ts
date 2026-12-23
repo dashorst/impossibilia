@@ -90,7 +90,7 @@ export class Game {
     const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
     w.tesserae.forEach((t, i) => {
       const st = this.tileState[i], up = t.up ?? Y, z = t.s ?? 1, c = t.p.clone().addScaledVector(up, (1.05 + Math.sin(this.time * 1.4 + i) * .08) * z);
-      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; if (l.length === w.tesserae.length) { this.prints.set(`${w.key}.frame`, frame(w.tile, new THREE.Color(w.tileColor))); this.emit('framed', { world: w }); } }
+      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; if (l.length === w.tesserae.length) { this.file(`${w.key}.frame`, frame(w.tile, new THREE.Color(w.tileColor)), 'image/png'); this.emit('framed', { world: w }); } }
       if (st.got && st.t < 1) st.t = Math.min(1, st.t + dt * 1.1);
       const e = st.t; const k = e >= 1 ? 0 : (1 - e) * (1 + Math.sin(e * Math.PI) * .9) * z; if (e > 0 && e < 1 && !w.copies) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
       q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k));
@@ -175,8 +175,10 @@ export class Game {
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
     const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; const neg = p.negative, who = p.who.w; p.negative = p.who.w = 0; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r; p.negative = neg; p.who.w = who;
-    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key, r2 = new FileReader(); r2.onload = () => this.prints.set(key, r2.result as string); c.toBlob((b) => { if (b) r2.readAsDataURL(b); }, 'image/jpeg', .72);   // encoded beside the game, not in the frame
+    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); this.file(this.world.key, c, 'image/jpeg');
   }
+  /** Puts a picture away for the folio. It is encoded beside the game, not in the frame. */
+  private file(key: string, c: HTMLCanvasElement, type: string) { const r = new FileReader(); r.onload = () => this.prints.set(key, r.result as string); c.toBlob((b) => { if (b) r.readAsDataURL(b); }, type, .72); }
   /** `own` is false for a picture without the world's own way of drawing. */
   draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
@@ -187,10 +189,10 @@ const QUIET = 70;
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
 /** The twelve tiles of a place, laid round where its picture goes. */
 function frame(tile: [number, number][], c: THREE.Color) {
-  const e = document.createElement('canvas'), W = e.width = 480, H = e.height = 270, x = e.getContext('2d')!, m = 34, s = 11; x.strokeStyle = '#1f1a17'; x.fillStyle = '#efe6d2'; x.fillRect(0, 0, W, m); x.fillRect(0, H - m, W, m); x.fillRect(0, 0, m, H); x.fillRect(W - m, 0, m, H); x.lineWidth = 2; x.strokeRect(m, m, W - 2 * m, H - 2 * m); x.fillStyle = `#${c.getHexString()}`; x.lineWidth = 1.6; x.lineJoin = 'round';
+  const e = document.createElement('canvas'), W = e.width = 480, H = e.height = 270, x = e.getContext('2d', { willReadFrequently: true })! /* so that encoding it does not wait for the graphics card */, m = 34, s = 11; x.strokeStyle = '#1f1a17'; x.fillStyle = '#efe6d2'; x.fillRect(0, 0, W, m); x.fillRect(0, H - m, W, m); x.fillRect(0, 0, m, H); x.fillRect(W - m, 0, m, H); x.lineWidth = 2; x.strokeRect(m, m, W - 2 * m, H - 2 * m); x.fillStyle = `#${c.getHexString()}`; x.lineWidth = 1.6; x.lineJoin = 'round';
   const at = [...[0, 1, 2, 3].flatMap((i) => [m / 2, H - m / 2].map((y) => [m / 2 + (W - m) * i / 3, y])), ...[1, 2].flatMap((i) => [m / 2, W - m / 2].map((X) => [X, m / 2 + (H - m) * i / 3]))];
   for (const [X, Yy] of at) { x.beginPath(); tile.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](X + a * s, Yy - b * s)); x.closePath(); x.fill(); x.stroke(); }
-  return e.toDataURL('image/png');
+  return e;
 }
 /** Frees what a world made for itself. Pictures it shares with the engine stay. */
 function disposeScene(s: THREE.Scene) {
