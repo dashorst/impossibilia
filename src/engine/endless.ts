@@ -172,3 +172,17 @@ export function blocks(g: THREE.BufferGeometry, L: number, n: number, over = 0):
     for (const name of Object.keys(g.attributes)) { const a = g.getAttribute(name) as THREE.BufferAttribute, w = a.itemSize, d = new Float32Array(src.length * w); src.forEach(({ v, s }, j) => { for (let k = 0; k < w; k++) d[j * w + k] = a.array[v * w + k] + (name === 'position' ? (Math.floor(s / 3 ** k) % 3 - 1) * L : 0); }); o.setAttribute(name, new THREE.BufferAttribute(d, w)); }
     o.setIndex(idx); o.computeBoundingBox(); o.computeBoundingSphere(); return o; });
 }
+
+/** One kind of small moving thing, any number of them, each drawn at every image of it near the eye. Call `begin`, `add` for each, `end`, every frame. */
+export class Swarm {
+  readonly mesh: THREE.InstancedMesh; private n = 0; private eye = new THREE.Vector3(); private far = 0; private keep: ((p: THREE.Vector3) => boolean) | null = null; private m = new THREE.Matrix4(); private p = new THREE.Vector3(); private q = new THREE.Vector3();
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private max: number, private L: number, scene: THREE.Object3D) { this.mesh = new THREE.InstancedMesh(geometry, material, max); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, WHITE); scene.add(this.mesh); }
+  /** `keep` says what a cut-away view still shows; with it, distance no longer counts. */
+  begin(eye: THREE.Vector3, far: number, keep: ((p: THREE.Vector3) => boolean) | null = null) { this.n = 0; this.eye.copy(eye); this.far = far; this.keep = keep; return this; }
+  add(M: THREE.Matrix4, color: THREE.Color = WHITE) {
+    fold(this.p.setFromMatrixPosition(M), this.eye, this.L, this.p); const L = this.L, r = this.keep ? 1 : this.far > L / 2 ? 1 : 0;
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { this.q.set(this.p.x + x * L, this.p.y + y * L, this.p.z + z * L); if (this.keep ? !this.keep(this.q) : this.q.distanceToSquared(this.eye) > this.far * this.far) continue; if (this.n >= this.max) return; this.mesh.setMatrixAt(this.n, this.m.copy(M).setPosition(this.q)); this.mesh.setColorAt(this.n++, color); }
+  }
+  end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
+}
+const WHITE = new THREE.Color(1, 1, 1);
