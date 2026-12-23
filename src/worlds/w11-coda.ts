@@ -70,6 +70,7 @@ export function codaWorld(game: Game): World {
       if (end < 0) return; const was = end; end += dt; if (Math.abs(o.want - mine) > .01) { end = -1; return; }
       // the eye steps back on its own until the whole knot hangs there, and comes home when the walker walks on
       const f = smooth(end, 1.2, 11.5); if (!back) { mine = o.want = Math.exp(Math.log(mine) + (Math.log(FAR) - Math.log(mine)) * (f >= 1 ? 1 : 1 - Math.exp(-dt * 1.1 * smooth(end, 1.2, 5)))); if (end > 1.2 && f < 1) { turn(o.dir, away.clone().addScaledVector(n, -away.dot(n)).normalize(), n, 1.3 * dt * smooth(end, 1.2, 6)); o.pitch += (.1 - o.pitch) * (1 - Math.exp(-dt * 1.2)); } }
+      if (!back && o.idle > 1) o.dir.applyAxisAngle(n, dt * .07 * smooth(end, 12.5, 18)).normalize(); // once kept as a print it turns, slowly, for as long as anyone looks
       if (was < 9.5 && end >= 9.5) g.emit('close', {}); if (was < 12 && end >= 12) g.keep(); if (end > 24 && k.speed > 1) back = true;
       if (back) { mine = o.want = Math.max(8, o.want * Math.exp(-dt * 1.2)); if (mine === 8) end = -1; }
     },
