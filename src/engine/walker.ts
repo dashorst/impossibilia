@@ -43,7 +43,7 @@ export class Walker {
   step(col: Collider, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number) {
     this.turn.identity();
     const s = this.scale;
-    if (this.body) { a.copy(this.pos).applyMatrix4(this.body.inverse); a.copy(this.pos).applyMatrix4(q2m(this.body)); this.pos.copy(a); }
+    if (this.body) col.carry(this.body, this.pos);
     const top = (run ? this.runSpeed : this.walkSpeed) * s, k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
     this.vel.lerp(a.copy(wish).multiplyScalar(top), k);
     if (wish.lengthSq() > .01) { const t = 1 - Math.exp(-dt * 12); b.copy(wish).normalize(); if (b.dot(this.fwd) < -.98) b.addScaledVector(c.crossVectors(this.up, this.fwd), .2); this.fwd.lerp(b, t); this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize(); }
@@ -102,5 +102,3 @@ export class Walker {
     const l = this.vel.length(); if (l > 1e-9) this.vel.transformDirection(M).multiplyScalar(l * sc); this.vy *= sc; this.scale *= sc;
   }
 }
-const mm = new THREE.Matrix4();
-function q2m(body: Body) { return mm.copy(body.prev).invert().premultiply(body.matrix); }

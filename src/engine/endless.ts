@@ -26,6 +26,8 @@ export class TorusCollider extends Collider {
     for (const b of this.bodies) { const box = BB.copy(b.bvh.getBoundingBox(TB)).applyMatrix4(b.matrix), h = this.images(b.bvh, b, box, o, d, best ? best.dist : far); if (h) best = h; }
     if (best && best.n.dot(d) > 0) best.n.negate(); return best;
   }
+  /** A body that turns, turns round the copy of itself that is being ridden. */
+  override carry(b: Body, p: THREE.Vector3) { const at = new THREE.Vector3().setFromMatrixPosition(b.prev), off = fold(p, at, this.L, new THREE.Vector3()).sub(p); return super.carry(b, p.add(off)).sub(off); }
   private images(bvh: MeshBVH, body: Body | null, box: THREE.Box3, o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
     const L = this.L; let best: Hit | null = null; end.copy(o).addScaledVector(d, far); lo.copy(o).min(end); hi.copy(o).max(end);
     lo0.set(Math.ceil((lo.x - box.max.x) / L - 1e-6), Math.ceil((lo.y - box.max.y) / L - 1e-6), Math.ceil((lo.z - box.max.z) / L - 1e-6)); hi0.set(Math.floor((hi.x - box.min.x) / L + 1e-6), Math.floor((hi.y - box.min.y) / L + 1e-6), Math.floor((hi.z - box.min.z) / L + 1e-6));
@@ -39,37 +41,42 @@ export class TorusCollider extends Collider {
 }
 const BB = new THREE.Box3(), TB = new THREE.Box3();
 
-export interface Emitter { p: THREE.Vector3; c: THREE.Color; r: number; n?: THREE.Vector3; ch?: number }
-export interface Glow { fluence: THREE.Data3DTexture; toward: THREE.Data3DTexture; source: THREE.Data3DTexture }
+export interface Emitter { p: THREE.Vector3; c: THREE.Color; r: number; n?: THREE.Vector3; /** A lamp that is lit during play: how much of it arrives goes to this channel (0..3) of a volume of its own. */ ch?: number }
+export interface Glow { fluence: THREE.Data3DTexture; toward: THREE.Data3DTexture; source: THREE.Data3DTexture; later: THREE.Data3DTexture | null }
 /**
  * Light of any number of lamps, baked once into a periodic volume: how much arrives, from where, and what shines.
  * `n` must be a power of two. `solid` answers whether a point is inside matter; light is stopped by matter on the same grid.
  */
 export function bakeGlow(L: number, n: number, solid: (x: number, y: number, z: number) => boolean, emitters: Emitter[], o: { bounce?: number; rounds?: number } = {}): Glow {
   const N3 = n * n * n, h = L / n, S = new Uint8Array(N3), F = new Float32Array(N3 * 3), D = new Float32Array(N3 * 3), E = new Float32Array(N3 * 3), m = n - 1, id = (x: number, y: number, z: number) => (x & m) + ((y & m) + (z & m) * n) * n;
+  const later = emitters.some((e) => e.ch !== undefined) ? new Float32Array(N3 * 4) : null, n2 = n * n, UP = n * 64 + .5; // UP: rounds, and keeps the sum positive so that | 0 is a floor
   for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) S[i] = solid((x + .5) * h, (y + .5) * h, (z + .5) * h) ? 1 : 0;
   for (const e of emitters) {
-    const gx = e.p.x / h - .5, gy = e.p.y / h - .5, gz = e.p.z / h - .5, R = e.r / h, r2 = e.r * e.r;
-    { const x0 = Math.floor(gx), y0 = Math.floor(gy), z0 = Math.floor(gz); for (let k = 0; k < 8; k++) { const a = k & 1, b = k >> 1 & 1, c = k >> 2, q = Math.abs(1 - a - (gx - x0)) * Math.abs(1 - b - (gy - y0)) * Math.abs(1 - c - (gz - z0)), i = id(x0 + a, y0 + b, z0 + c) * 3; E[i] += e.c.r * q; E[i + 1] += e.c.g * q; E[i + 2] += e.c.b * q; } }
+    const gx = e.p.x / h - .5, gy = e.p.y / h - .5, gz = e.p.z / h - .5, R = e.r / h, r2 = e.r * e.r, cr = e.c.r, cg = e.c.g, cb = e.c.b, lum0 = (cr + cg + cb) / 3, ch = e.ch ?? -1;
+    if (ch < 0) { const x0 = Math.floor(gx), y0 = Math.floor(gy), z0 = Math.floor(gz); for (let k = 0; k < 8; k++) { const a = k & 1, b = k >> 1 & 1, c = k >> 2, q = Math.abs(1 - a - (gx - x0)) * Math.abs(1 - b - (gy - y0)) * Math.abs(1 - c - (gz - z0)), i = id(x0 + a, y0 + b, z0 + c) * 3; E[i] += cr * q; E[i + 1] += cg * q; E[i + 2] += cb * q; } }
     for (let z = Math.ceil(gz - R); z <= gz + R; z++) for (let y = Math.ceil(gy - R); y <= gy + R; y++) for (let x = Math.ceil(gx - R); x <= gx + R; x++) {
-      const dx = (x - gx) * h, dy = (y - gy) * h, dz = (z - gz) * h, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue; const i = id(x, y, z); if (S[i]) continue;
+      const ux = x - gx, uy = y - gy, uz = z - gz, dx = ux * h, dy = uy * h, dz = uz * h, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue; const i = id(x, y, z); if (S[i]) continue;
       const d = Math.sqrt(d2) + 1e-4; let k = 1 - d2 / r2; k = k * k / (d2 * .35 + .6); if (e.n) k *= Math.max(0, .25 + .75 * (dx * e.n.x + dy * e.n.y + dz * e.n.z) / d); if (k < 1e-4) continue;
-      const steps = Math.ceil(d / h * 1.3); let open = true; for (let s = 1; s < steps; s++) { const t = s / steps; if (t * d < h * 1.1) continue; if (S[id(Math.round(gx + (x - gx) * t), Math.round(gy + (y - gy) * t), Math.round(gz + (z - gz) * t))]) { open = false; break; } } if (!open) continue;
-      const lum = (e.c.r + e.c.g + e.c.b) * k / 3; F[i * 3] += e.c.r * k; F[i * 3 + 1] += e.c.g * k; F[i * 3 + 2] += e.c.b * k; D[i * 3] -= dx / d * lum; D[i * 3 + 1] -= dy / d * lum; D[i * 3 + 2] -= dz / d * lum;
+      const steps = Math.ceil(d / h * 1.3); let open = true; for (let s = Math.max(1, Math.ceil(h * 1.1 * steps / d)); s < steps; s++) { const t = s / steps; if (S[(((gx + ux * t + UP) | 0) & m) + (((gy + uy * t + UP) | 0) & m) * n + (((gz + uz * t + UP) | 0) & m) * n2]) { open = false; break; } } if (!open) continue;
+      if (ch >= 0) { later![i * 4 + ch] += k; continue; }
+      const lum = lum0 * k, j = i * 3; F[j] += cr * k; F[j + 1] += cg * k; F[j + 2] += cb * k; D[j] -= dx / d * lum; D[j + 1] -= dy / d * lum; D[j + 2] -= dz / d * lum;
     }
   }
   // light handed on from air to air a few times: soft fill that carries the colour of its street
-  const bounce = o.bounce ?? .5; let A = new Float32Array(N3 * 3), B = new Float32Array(N3 * 3); const nb = (x: number, y: number, z: number) => [id(x + 1, y, z), id(x - 1, y, z), id(x, y + 1, z), id(x, y - 1, z), id(x, y, z + 1), id(x, y, z - 1)];
-  const near = new Int32Array(N3 * 6); for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) near.set(nb(x, y, z), i * 6);
-  for (let it = 0; it < (o.rounds ?? 10); it++) { for (let i = 0; i < N3; i++) { if (S[i]) continue; for (let c = 0; c < 3; c++) { let s = 0, k = 0; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (S[q]) { s += A[i * 3 + c] * .6; k++; continue; } s += A[q * 3 + c] + F[q * 3 + c] * .12; k++; } B[i * 3 + c] = s / k * .97; } } [A, B] = [B, A]; }
+  const bounce = o.bounce ?? .5; let A = new Float32Array(N3 * 3), B = new Float32Array(N3 * 3);
+  const near = new Int32Array(N3 * 6), air: number[] = []; for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { near[i * 6] = id(x + 1, y, z); near[i * 6 + 1] = id(x - 1, y, z); near[i * 6 + 2] = id(x, y + 1, z); near[i * 6 + 3] = id(x, y - 1, z); near[i * 6 + 4] = id(x, y, z + 1); near[i * 6 + 5] = id(x, y, z - 1); if (!S[i]) air.push(i); }
+  { // a wall hands back .6 of what its air had; air hands on what it had and a little of what the lamps gave it
+    const from = new Int32Array(air.length * 6), keep = new Float32Array(air.length); air.forEach((i, a) => { let walls = 0; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (S[q]) { walls++; from[a * 6 + j] = N3 * 3; } else from[a * 6 + j] = q * 3; } keep[a] = walls * .6; });
+    const G = new Float32Array(N3 * 3 + 3), k = .97 / 6; for (let it = 0; it < (o.rounds ?? 10); it++) { for (let i = 0; i < N3 * 3; i++) G[i] = A[i] + F[i] * .12; for (let a = 0, f = 0; a < air.length; a++, f += 6) { const i = air[a] * 3, w = keep[a], q0 = from[f], q1 = from[f + 1], q2 = from[f + 2], q3 = from[f + 3], q4 = from[f + 4], q5 = from[f + 5]; B[i] = (G[q0] + G[q1] + G[q2] + G[q3] + G[q4] + G[q5] + A[i] * w) * k; B[i + 1] = (G[q0 + 1] + G[q1 + 1] + G[q2 + 1] + G[q3 + 1] + G[q4 + 1] + G[q5 + 1] + A[i + 1] * w) * k; B[i + 2] = (G[q0 + 2] + G[q1 + 2] + G[q2 + 2] + G[q3 + 2] + G[q4 + 2] + G[q5 + 2] + A[i + 2] * w) * k; } [A, B] = [B, A]; } }
   for (let i = 0; i < N3 * 3; i++) F[i] += A[i] * bounce;
   // matter borrows the light of the air beside it, so that interpolation never pulls darkness out of a wall
-  const T = S.slice(); for (let it = 0; it < 3; it++) { const T2 = T.slice(); for (let i = 0; i < N3; i++) { if (!T[i]) continue; let k = 0; const f = [0, 0, 0, 0, 0, 0]; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (T[q]) continue; k++; for (let c = 0; c < 3; c++) { f[c] += F[q * 3 + c]; f[c + 3] += D[q * 3 + c]; } } if (k) { for (let c = 0; c < 3; c++) { F[i * 3 + c] = f[c] / k; D[i * 3 + c] = f[c + 3] / k; } T2[i] = 0; } } T.set(T2); }
-  const tex = (f: (i: number, o: Uint16Array) => void) => { const d = new Uint16Array(N3 * 4); for (let i = 0; i < N3; i++) f(i, d); const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+  const T = S.slice(); for (let it = 0; it < 3; it++) { const T2 = T.slice(); for (let i = 0; i < N3; i++) { if (!T[i]) continue; let k = 0, f0 = 0, f1 = 0, f2 = 0, d0 = 0, d1 = 0, d2 = 0; const l = [0, 0, 0, 0]; for (let j = 0; j < 6; j++) { const q = near[i * 6 + j]; if (T[q]) continue; k++; f0 += F[q * 3]; f1 += F[q * 3 + 1]; f2 += F[q * 3 + 2]; d0 += D[q * 3]; d1 += D[q * 3 + 1]; d2 += D[q * 3 + 2]; if (later) for (let c = 0; c < 4; c++) l[c] += later[q * 4 + c]; } if (k) { F[i * 3] = f0 / k; F[i * 3 + 1] = f1 / k; F[i * 3 + 2] = f2 / k; D[i * 3] = d0 / k; D[i * 3 + 1] = d1 / k; D[i * 3 + 2] = d2 / k; if (later) for (let c = 0; c < 4; c++) later[i * 4 + c] = l[c] / k; T2[i] = 0; } } T.set(T2); }
+  const tex = (f: (i: number, o: Uint16Array) => void) => { const d = new Uint16Array(N3 * 4); for (let i = 0; i < N3; i++) f(i, d); const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RGBAFormat; t.type = THREE.HalfFloatType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t; }, one = HF(1), hf = (v: number) => v === 0 ? 0 : HF(v);
   return {
-    fluence: tex((i, d) => { for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(F[i * 3 + c]); d[i * 4 + 3] = HF(S[i]); }),
-    toward: tex((i, d) => { const l = Math.max(1e-4, (F[i * 3] + F[i * 3 + 1] + F[i * 3 + 2]) / 3); for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(D[i * 3 + c] / l); d[i * 4 + 3] = HF(1); }),
-    source: tex((i, d) => { for (let c = 0; c < 3; c++) d[i * 4 + c] = HF(E[i * 3 + c]); d[i * 4 + 3] = HF(1); }),
+    fluence: tex((i, d) => { d[i * 4] = hf(F[i * 3]); d[i * 4 + 1] = hf(F[i * 3 + 1]); d[i * 4 + 2] = hf(F[i * 3 + 2]); d[i * 4 + 3] = S[i] ? one : 0; }),
+    toward: tex((i, d) => { const l = Math.max(1e-4, (F[i * 3] + F[i * 3 + 1] + F[i * 3 + 2]) / 3); d[i * 4] = hf(D[i * 3] / l); d[i * 4 + 1] = hf(D[i * 3 + 1] / l); d[i * 4 + 2] = hf(D[i * 3 + 2] / l); d[i * 4 + 3] = one; }),
+    source: tex((i, d) => { d[i * 4] = hf(E[i * 3]); d[i * 4 + 1] = hf(E[i * 3 + 1]); d[i * 4 + 2] = hf(E[i * 3 + 2]); d[i * 4 + 3] = one; }),
+    later: later ? tex((i, d) => { for (let c = 0; c < 4; c++) d[i * 4 + c] = hf(later[i * 4 + c]); }) : null,
   };
 }
 
@@ -165,10 +172,26 @@ export const onClear = <T extends THREE.Object3D>(m: T): T => { m.layers.set(LAY
  * With `over`, a block also takes the triangles that far past its border, so that no gap opens beside a block drawn in another detail.
  */
 export function blocks(g: THREE.BufferGeometry, L: number, n: number, over = 0): THREE.BufferGeometry[] {
-  const P = g.getAttribute('position').array, I = g.index!.array, B = L / n, lists: { v: number; s: number }[][] = Array.from({ length: n ** 3 }, () => []), moves = over ? [-1, 0, 1] : [0];
-  const range = (x: number) => { const o: [number, number][] = []; for (const m of moves) for (let b = 0; b < n; b++) { const y = x + m * L + L / 2 - b * B; if (over ? y > -over && y < B + over : (y >= 0 || b === 0) && (y < B || b === n - 1)) o.push([b, m]); } return o; };
-  for (let i = 0; i < I.length; i += 3) { const [X, Y, Z] = [0, 1, 2].map((k) => range((P[I[i] * 3 + k] + P[I[i + 1] * 3 + k] + P[I[i + 2] * 3 + k]) / 3)); for (const [x, a] of X) for (const [y, b] of Y) for (const [z, c] of Z) for (let k = 0; k < 3; k++) lists[x + (y + z * n) * n].push({ v: I[i + k], s: a + 1 + (b + 1) * 3 + (c + 1) * 9 }); }
-  return lists.map((list) => { const seen = new Map<number, number>(), src: { v: number; s: number }[] = [], idx = list.map((e) => { const key = e.v * 27 + e.s; let j = seen.get(key); if (j === undefined) { seen.set(key, j = src.length); src.push(e); } return j; }), o = new THREE.BufferGeometry();
-    for (const name of Object.keys(g.attributes)) { const a = g.getAttribute(name) as THREE.BufferAttribute, w = a.itemSize, d = new Float32Array(src.length * w); src.forEach(({ v, s }, j) => { for (let k = 0; k < w; k++) d[j * w + k] = a.array[v * w + k] + (name === 'position' ? (Math.floor(s / 3 ** k) % 3 - 1) * L : 0); }); o.setAttribute(name, new THREE.BufferAttribute(d, w)); }
-    o.setIndex(idx); o.computeBoundingBox(); o.computeBoundingSphere(); return o; });
+  const P = g.getAttribute('position').array, I = g.index!.array, B = L / n, lists: number[][] = Array.from({ length: n ** 3 }, () => []), moves = over ? [-1, 0, 1] : [0];
+  // a corner is its number times 27, plus the image it is taken from
+  const hits = [new Int32Array(8), new Int32Array(8), new Int32Array(8)], range = (x: number, o: Int32Array) => { let c = 0; for (const m of moves) for (let b = 0; b < n; b++) { const y = x + m * L + L / 2 - b * B; if (over ? y > -over && y < B + over : (y >= 0 || b === 0) && (y < B || b === n - 1)) { o[c++] = b; o[c++] = m + 1; } } return c; };
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, X = range((P[a] + P[b] + P[c]) / 3, hits[0]), Y = range((P[a + 1] + P[b + 1] + P[c + 1]) / 3, hits[1]), Z = range((P[a + 2] + P[b + 2] + P[c + 2]) / 3, hits[2]); for (let x = 0; x < X; x += 2) for (let y = 0; y < Y; y += 2) for (let z = 0; z < Z; z += 2) lists[hits[0][x] + (hits[1][y] + hits[2][z] * n) * n].push(I[i] * 27 + hits[0][x + 1] + hits[1][y + 1] * 3 + hits[2][z + 1] * 9, I[i + 1] * 27 + hits[0][x + 1] + hits[1][y + 1] * 3 + hits[2][z + 1] * 9, I[i + 2] * 27 + hits[0][x + 1] + hits[1][y + 1] * 3 + hits[2][z + 1] * 9); }
+  const at = new Int32Array(P.length / 3 * (over ? 27 : 1));
+  return lists.map((list) => { const src: number[] = [], idx = new Uint32Array(list.length), o = new THREE.BufferGeometry(); at.fill(-1); list.forEach((key, i) => { const q = over ? key : (key - 13) / 27; let j = at[q]; if (j < 0) { at[q] = j = src.length; src.push(key); } idx[i] = j; });
+    for (const name of Object.keys(g.attributes)) { const a = g.getAttribute(name) as THREE.BufferAttribute, w = a.itemSize, A = a.array, d = new Float32Array(src.length * w); for (let j = 0, e = 0; j < src.length; j++) { const v = Math.floor(src[j] / 27) * w; for (let k = 0; k < w; k++) d[e++] = A[v + k]; } if (name === 'position' && over) for (let j = 0; j < src.length; j++) { const s = src[j] % 27; d[j * 3] += (s % 3 - 1) * L; d[j * 3 + 1] += (Math.floor(s / 3) % 3 - 1) * L; d[j * 3 + 2] += (Math.floor(s / 9) - 1) * L; } o.setAttribute(name, new THREE.BufferAttribute(d, w)); }
+    o.setIndex(new THREE.BufferAttribute(src.length > 65535 ? idx : new Uint16Array(idx), 1)); o.computeBoundingBox(); o.computeBoundingSphere(); return o; });
 }
+
+/** One kind of small moving thing, any number of them, each drawn at every image of it near the eye. Call `begin`, `add` for each, `end`, every frame. */
+export class Swarm {
+  readonly mesh: THREE.InstancedMesh; private n = 0; private eye = new THREE.Vector3(); private far = 0; private keep: ((p: THREE.Vector3) => boolean) | null = null; private m = new THREE.Matrix4(); private p = new THREE.Vector3(); private q = new THREE.Vector3();
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private max: number, private L: number, scene: THREE.Object3D) { this.mesh = new THREE.InstancedMesh(geometry, material, max); this.mesh.frustumCulled = false; this.mesh.setColorAt(0, WHITE); scene.add(this.mesh); }
+  /** `keep` says what a cut-away view still shows; with it, distance no longer counts. */
+  begin(eye: THREE.Vector3, far: number, keep: ((p: THREE.Vector3) => boolean) | null = null) { this.n = 0; this.eye.copy(eye); this.far = far; this.keep = keep; return this; }
+  add(M: THREE.Matrix4, color: THREE.Color = WHITE) {
+    fold(this.p.setFromMatrixPosition(M), this.eye, this.L, this.p); const L = this.L, r = this.keep ? 1 : this.far > L / 2 ? 1 : 0;
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { this.q.set(this.p.x + x * L, this.p.y + y * L, this.p.z + z * L); if (this.keep ? !this.keep(this.q) : this.q.distanceToSquared(this.eye) > this.far * this.far) continue; if (this.n >= this.max) return; this.mesh.setMatrixAt(this.n, this.m.copy(M).setPosition(this.q)); this.mesh.setColorAt(this.n++, color); }
+  }
+  end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
+}
+const WHITE = new THREE.Color(1, 1, 1);
