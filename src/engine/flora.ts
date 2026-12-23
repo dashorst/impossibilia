@@ -25,7 +25,7 @@ export function drift(ws: WorldShader, n: number, o: { path: string; colors: THR
     vertex: `{ vec4 rnd = vec4(hash11(float(gl_InstanceID) + .5), hash11(float(gl_InstanceID) * 1.7 + 9.), hash11(float(gl_InstanceID) * 2.3 + 31.), hash11(float(gl_InstanceID) * 3.1 + 77.)); float T = uTime / ${o.period.toFixed(2)} * (.7 + rnd.w * .6) + rnd.x; float t = fract(T); float cyc = floor(T); vec4 r2 = fract(rnd + cyc * vec4(.618, .383, .271, .147)); rnd = r2; vec3 pos = vec3(0.);
       ${o.path}
       float a1 = uTime * (1. + rnd.x * 2.) + rnd.y * 6.28, a2 = uTime * (.7 + rnd.z) + rnd.w * 6.28; mat3 R = mat3(cos(a1), 0., -sin(a1), 0., 1., 0., sin(a1), 0., cos(a1)) * mat3(1., 0., 0., 0., cos(a2), sin(a2), 0., -sin(a2), cos(a2));
-      float k = smoothstep(0., .06, t) * smoothstep(1., .92, t); p = R * p * k + pos; nrm = R * nrm; }`,
+      float k = smoothstep(0., .06, t) * smoothstep(1., .92, t) * smoothstep(1.2, 4., distance(pos, uEye)); p = R * p * k + pos; nrm = R * nrm; }`,
     ...(o.glow ? { finish: `col = s.albedo * ${o.glow.toFixed(2)};` } : {}) }), n);
   const id = new THREE.Matrix4(), c = o.colors.map((x) => new THREE.Color(x)); for (let i = 0; i < n; i++) { m.setMatrixAt(i, id); m.setColorAt(i, c[i % c.length]); } m.frustumCulled = false; return m;
 }

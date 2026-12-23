@@ -19,7 +19,7 @@ import type { Lamp, World } from '../engine/world';
  * the seam could be seen, the treads of the four flights are re-proportioned every frame so that both loose ends lie on the
  * same line of sight, the nearer one smaller by exactly the ratio perspective asks for. The picture closes from any angle.
  */
-const N = 11, RISE = .16, TREAD = 1.25, W = 3.2, SIDE = N * TREAD + W, H = 4 * N * RISE, HALF = SIDE / 2, GARDEN = -10.5;
+const N = 11, RISE = .2, TREAD = 1.2, W = 3.2, SIDE = N * TREAD + W, H = 4 * N * RISE, HALF = SIDE / 2, GARDEN = -10.5;
 const DIR = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1)];
 const OUT = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)];
 const CORNER = [[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]].map(([x, z]) => new THREE.Vector3(x, 0, z));
@@ -116,7 +116,7 @@ export function stairWorld(game: Game): World {
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 4.6 + R() * 2.6; g.at(Math.cos(a) * r, GARDEN, Math.sin(a) * r, () => g.with({ color: '#9b8f80' }, () => rock(g, .16 + R() * .3, i, .7, 1))); }
   add(g); col.cpos.push(...g.cpos);
   const wood = new Geo(41), leaves = new Geo(42);
-  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.5, leafSize: .5, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 2.3, leafSize: .36, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
   add(wood, inkMaterial(ws, { grain: 1.6 })); add(leaves, leaf); col.at(0, GARDEN, 0, () => col.hullCyl(2.6, 1.6, 0, 12));
   const spots = []; for (let i = 0; i < 15000; i++) { const x = (R() - .5) * well * 2, z = (R() - .5) * well * 2, r = Math.hypot(x, z); if (r < 2.9 || (r > 3.05 && r < 4.1)) continue; spots.push({ p: new THREE.Vector3(x, GARDEN, z), h: .16 + .2 * R() * (r > 6 ? 1.7 : 1) }); }
   scene.add(grass(ws, spots, { color: '#4d6a2c', tip: '#d3c45c' }));
@@ -139,7 +139,7 @@ export function stairWorld(game: Game): World {
   for (let e = 0; e < 4; e++) { const A = tc[e], B = tc[(e + 1) % 4], d = B.clone().sub(A), L = d.length() - pad * 2 + .6, m = A.clone().add(B).multiplyScalar(.5); o.at(m.x, 0, m.z, () => {
       const n = Math.round(L / 4), bwL = L / n; o.box(L, .5, 3, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.3, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.4, () => railing(o, L - .4, { posts: false })); });
       for (let i = 0; i < n; i++) o.at((i + .5) * bwL - L / 2, -5.8, 0, () => { archBay(o, { w: bwL, h: 5.3, d: 1.5, pier: .5, spring: 2.6, pointed: .25, trim: PALE, collide: false }); });
-      for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => o.lathe([[1.5, -48], [1.1, -22], [.95, -8], [.8, -1], [.95, -.5], [.95, 0]], 12)));
+      for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => { o.box(1.0, 46, 1.5, 0, -46, 0, .05); o.with({ color: PALE }, () => { o.box(1.25, .22, 1.75, 0, -.22, 0, .04); o.box(1.2, .2, 1.7, 0, -9, 0, .04); }); }));
       for (let i = 0; i < n; i += 1) for (const z of [-1, 1]) o.with({ color: STONE }, () => o.at((i + .5) * bwL - L / 2, 0, z * 1.4, () => { if (i % 2) lantern(o, { post: 1.9, s: 1.15 }); else o.with({}, () => o.at(0, 1, 0, () => pot(o, .24, TERRA))); }));
     }, Math.atan2(-d.z, d.x)); }
   // terrace 0: domed pavilion where the walk begins
@@ -246,6 +246,8 @@ export function stairWorld(game: Game): World {
       if (place.on === 'flight' && k.speed > .5) climbedSince = true;
       k.speed = Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
+
+    placed(gm: Game) { place = { on: 'ground' }; rising = false; runDir = 0; anchor = climbedFrom = ring.nearest(gm.walker.pos); },
 
     update(gm: Game, dt) {
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }

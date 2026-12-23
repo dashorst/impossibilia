@@ -113,10 +113,12 @@ export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
 /** Pointed oval leaf made of 4 triangles; its normal leans away from the crown centre so the crown shades as a volume. */
 export function leafCard(g: Geo, R: () => number, p: THREE.Vector3, centre: THREE.Vector3, s: number, color: THREE.ColorRepresentation, flex = 1) {
   const out = p.clone().sub(centre).normalize(), a = new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize(), b = new THREE.Vector3().crossVectors(a, new THREE.Vector3(R() - .5, R() - .5, R() - .5)).normalize(), n = new THREE.Vector3().crossVectors(a, b).multiplyScalar(.35).add(out).normalize();
-  const w = s * .36, P: number[] = [], N: number[] = [];
-  const put = (u: number, v: number, k: number) => { P.push(p.x + a.x * u + b.x * v + n.x * k, p.y + a.y * u + b.y * v + n.y * k, p.z + a.z * u + b.z * v + n.z * k); N.push(n.x, n.y, n.z); };
-  put(-s / 2, 0, 0); put(-s * .05, w, s * .06); put(-s * .05, -w, s * .06); put(s / 2, 0, -s * .05); put(0, 0, -s * .04);
-  g.with({ color, rough: .7, flex, vary: .16, collide: false }, () => g.mesh(P, N, [0, 4, 1, 0, 2, 4, 1, 4, 3, 4, 2, 3]));
+  // a midrib of five points with a curved blade either side: reads as a leaf at arm's length, costs 12 triangles
+  const P: number[] = [], N: number[] = [], I: number[] = [], prof = [0, .26, .34, .22, 0], curl = .1 + R() * .16;
+  const put = (u: number, v: number, k: number, tilt: number) => { P.push(p.x + a.x * u + b.x * v + n.x * k, p.y + a.y * u + b.y * v + n.y * k, p.z + a.z * u + b.z * v + n.z * k); const m = n.clone().addScaledVector(b, tilt).normalize(); N.push(m.x, m.y, m.z); };
+  prof.forEach((h, i) => { const t = i / 4, u = (t - .5) * s, k = -s * curl * (2 * t - 1) ** 2; put(u, 0, k, 0); put(u, h * s, k + h * s * .28, -.45); put(u, -h * s, k + h * s * .28, .45); });
+  for (let i = 0; i < 4; i++) { const q = i * 3, r = q + 3; I.push(q, r, q + 1, q + 1, r, r + 1, q, q + 2, r, q + 2, r + 2, r); }
+  g.with({ color, rough: .7, flex, vary: .16, collide: false }, () => g.mesh(P, N, I));
 }
 
 export function cypress(g: Geo, h = 5, color: THREE.ColorRepresentation = '#3f5a3a', seed = 1) {

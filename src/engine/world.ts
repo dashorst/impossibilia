@@ -26,6 +26,8 @@ export interface World {
   wrap?(g: Game): THREE.Matrix4 | null;
   /** Replaces the default walking step completely. */
   move?(g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number): void;
+  /** The walker was put somewhere from outside (spawn, tests). Drop any private idea of where they are. */
+  placed?(g: Game): void;
   /** Last word on the camera, after the orbit. */
   camera?(g: Game, dt: number): void;
   /** Replaces the single opaque draw (portals). */

@@ -49,6 +49,8 @@ export class Game {
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.makeTiles(w);
     this.pipe.collect(w.scene); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
   }
+  /** Put the walker somewhere, camera and cloth included. */
+  put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
   /** Compile every shader of the world up front, so the first look around does not hitch. */
   warm() { this.world.update?.(this, 0); this.draw(); }
 
