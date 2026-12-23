@@ -13,6 +13,7 @@ import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
 import { tessera, toward, wait } from '../engine/route';
 import type { Lamp, Leg, World } from '../engine/world';
+import { BORE, Well, type Mouth } from './meadow/well';
 
 /*
  * The One-Sided Meadow.
@@ -159,9 +160,9 @@ export function dandle(g: Geo) {
 export function meadowWorld(game: Game): World {
   const pi = Math.PI, r = rng(55);
   // ---- where things stand, in laps of pi; 0 is noon, 2 pi is midnight ------------------------------------
-  const WELL = { u: 0, v: 3.1 }, TWIN = { u: .13 * pi, v: -5.4 }, MILL = { u: .72 * pi, v: -6.1 };
-  const homes = [{ u: .27 * pi, v: -6.6, yaw: 1.2, glow: 0, door: '#a8492f' }, { u: 1.3 * pi, v: -7, yaw: 1.72, glow: 2.6, door: '#38577f' }, { u: 1.5 * pi, v: -7.1, yaw: 1.4, glow: 2.6, door: '#6b3a52' }, { u: 1.71 * pi, v: -7, yaw: 1.66, glow: 2.6, door: '#3f6b62' }, { u: 3.27 * pi, v: -7, yaw: 1.5, glow: .5, door: '#3f6b62' }];
-  const clearings = [...homes.map((h) => ({ ...h, r: 3.7 })), { ...WELL, r: 1.5 }, { u: LAP, v: -WELL.v, r: 1.5 }, { ...TWIN, r: .9 }, { u: TWIN.u + LAP, v: -TWIN.v, r: .9 }, { ...MILL, r: 3 }];
+  const WELL = { u: 0, v: 3.1 }, TWIN = { u: .13 * pi, v: -5.4 }, MILL = { u: .72 * pi, v: -5.4 };   // room to walk behind everything that stands near the fence
+  const homes = [{ u: .27 * pi, v: -5.6, yaw: 1.38, glow: 0, door: '#a8492f' }, { u: 1.3 * pi, v: -5.7, yaw: 1.66, glow: 2.6, door: '#38577f' }, { u: 1.5 * pi, v: -5.6, yaw: 1.46, glow: 2.6, door: '#6b3a52' }, { u: 1.71 * pi, v: -5.7, yaw: 1.64, glow: 2.6, door: '#3f6b62' }, { u: 3.27 * pi, v: -5.7, yaw: 1.52, glow: .5, door: '#3f6b62' }];
+  const clearings = [...homes.map((h) => ({ ...h, r: 3.7 })), { ...WELL, r: 2.7 }, { u: LAP, v: -WELL.v, r: 2.7 }, { ...TWIN, r: .9 }, { u: TWIN.u + LAP, v: -TWIN.v, r: .9 }, { ...MILL, r: 3 }];
   const clear = (u: number, v: number, pad = 0) => clearings.every((c) => Math.hypot(wrapU(u - c.u) * R, v - c.v) > c.r + pad) && Math.abs(v - brook(u)) > 1.7 + pad * .5 && Math.abs(v - lane(u)) > 1.1 + pad;
 
   // the map every shader reads: height, grass, lane, brook
@@ -182,12 +183,12 @@ export function meadowWorld(game: Game): World {
     const c = grown([{ geometry: w.build(), material: barkNear, maxDist: swap }, { geometry: l.build(), material: leafNear, maxDist: swap }, { geometry: bare, material: barkNear, minDist: swap }, { geometry: lite, material: leafNear, minDist: swap }, { geometry: bare, material: solid, maxDist: 105 }, { geometry: lite, material: leaf, maxDist: 105 }], at, radius, centre); for (const m of c.meshes.slice(4)) m.layers.set(1); return { w, l };
   };
   // ---- the ground: one sheet of 4 pi, one rim of 4 pi --------------------------------------------------------
-  const wellC = frame(0).er.multiplyScalar(R).addScaledVector(frame(0).a, WELL.v), wellA = SUN.clone();
+  const wellC = frame(0).er.multiplyScalar(R).addScaledVector(frame(0).a, WELL.v);
   const NU = 860, NV = 40, gp: number[] = [], gn: number[] = [], gi: number[] = [], gm: number[] = [], gc: number[] = [];
   const nrm = (u: number, v: number) => { const e = .06, a = point(u - e / R, v), b = point(u + e / R, v), c = point(u, v - e), d = point(u, v + e); return d.sub(c).cross(b.sub(a)).negate().normalize(); };
   for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const u = i / NU * ALL, v = (j / NV * 2 - 1) * W, p = point(u, v), n = nrm(u, v); if (n.dot(normalAt(u, v)) < 0) n.negate(); gp.push(p.x, p.y, p.z); gn.push(n.x, n.y, n.z); gm.push(1, 0, 0, 0); gc.push(1, 1, 1); if (i < NU && j < NV) { const a = i * (NV + 1) + j, b = a + NV + 1; gi.push(a, b, a + 1, a + 1, b, b + 1); } }
   const geoOf = (p: number[], n: number[], c: number[], m: number[], i: number[]) => { const g = new THREE.BufferGeometry(); for (const [k, d, s] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['aMat', m, 4]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(d), s)); g.setIndex(i); return g; };
-  const HOLE = `{ vec3 q = vW - vec3(${wellC.toArray().map((x) => x.toFixed(4))}); vec3 ax = q - uSunD * dot(q, uSunD); if (dot(ax, ax) < .74 && abs(dot(q, uSunD)) < 6.) discard; }`;
+  const HOLE = `{ vec3 q = vW - vec3(${wellC.toArray().map((x) => x.toFixed(4))}); vec3 ax = q - uSunD * dot(q, uSunD); if (dot(ax, ax) < ${(BORE * BORE).toFixed(2)} && abs(dot(q, uSunD)) < 6.) discard; }`;
   const ground = new THREE.Mesh(geoOf(gp, gn, gc, gm, gi), inkMaterial(ws, {
     solid: true, castShadow: false, side: THREE.DoubleSide, grain: 0, hatch: .5, common: 'VARY vec2 vUV;',
     // engraving and stains are glued to the lane, not to the room, so they run on through the turn
@@ -227,7 +228,7 @@ export function meadowWorld(game: Game): World {
         float el = dot(n, uSunD); vec3 lo = mix(vec3(.04, .115, .105), vec3(.125, .215, .036), smoothstep(-.3, .25, el)), hi = mix(vec3(.12, .3, .27), mix(vec3(.36, .4, .07), vec3(.62, .52, .19), smoothstep(.45, .75, tall + r4 * .2)), smoothstep(-.3, .25, el)); vCol = mix(lo, hi, tt * tt * .85 + .08) * (.8 + r2 * .4); vP = vec3(v, tt * H, s); }`, surface: 's.N = normalize(vN);' }));
     mesh.frustumCulled = false; scene.add(mesh); return mesh;
   };
-  const lawn = blades(3, .022, 370, 200, true).geometry as THREE.InstancedBufferGeometry; blades(2, .036, 860, 38, false);
+  const lawn = blades(3, .022, 370, 200, true).geometry as THREE.InstancedBufferGeometry; blades(2, .038, 860, 33, false);
 
   // ---- landmarks ------------------------------------------------------------------------------------------------
   const g = new Geo(31); g.paint({ color: '#cbb89a' });
@@ -235,22 +236,13 @@ export function meadowWorld(game: Game): World {
   const stamp = (q: Geo, at: THREE.Matrix4[], radius: number, centre = new V3(0, radius * .6, 0)) => { grown([{ geometry: q.build(), material: solid }], at, radius, centre); const v = new V3(); for (const m of at) for (let i = 0; i < q.cpos.length; i += 3) { v.fromArray(q.cpos, i).applyMatrix4(m); col.cpos.push(v.x, v.y, v.z); } };
   for (const h of homes) { const q = new Geo(30); cottage(q, h.glow, { door: h.door }); stamp(q, [stand(h.u, h.v, { yaw: h.yaw })], 5); if (h.glow > 1) { const f = stand(h.u, h.v, { yaw: h.yaw }), p = new V3(0, 1.8, 3.4).applyMatrix4(f), q = new V3(0, 1.8, -3.2).applyMatrix4(f); for (const x of [p, q]) lamps.push({ p: x, r: 8, c: new THREE.Color('#ff9440').multiplyScalar(2.6), flicker: .1 }); } }
   g.mat4(stand(MILL.u, MILL.v, { yaw: 2.2 }), () => windmill(g)); const sg = new Geo(32); sails(sg); const sail = add(sg), hub = stand(MILL.u, MILL.v, { yaw: 2.2 }).multiply(new THREE.Matrix4().makeTranslation(0, 9.05, 2.75));
-  for (const [u, v] of [[WELL.u, WELL.v], [LAP, -WELL.v]]) g.mat4(stand(u, v), () => {
-    const f = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().extractRotation(g.m)).transpose(), ax = SUN.clone().applyMatrix3(f).multiplyScalar(u ? -1 : 1), off = ax.multiplyScalar(.45 / ax.y);
-    g.at(off.x, 0, off.z, () => { for (let k = 0; k < 2; k++) for (let i = 0; i < 14; i++) g.with({ color: g.rnd.pick(['#b8ab9a', '#a4978a', '#c9bda6', '#94897f']), vary: .08, collide: false }, () => g.at(0, -.12 + k * .43, 0, () => g.box(.36, .42, .5, 1.22, 0, 0, .06), (i + k * .5) / 14 * TAU)); g.with({ color: '#b5a88f', collide: false }, () => g.lathe([[.98, .72], [1.44, .72], [1.48, .78], [1.44, .86], [.98, .86], [.98, .72]], 30)); g.hullCyl(1.45, .9, 0, 12);
-      g.with({ color: '#6d4d34', collide: false }, () => { for (const s of [-1, 1]) g.box(.14, 2.5, .14, s * 1.32, 0, 0, .02); g.at(0, 2.05, 0, () => g.lathe([[.09, -1.35], [.09, 1.35]], 10), 0, 1, 0, pi / 2); g.box(3.1, .12, .14, 0, 2.5, 0, .02); }); g.with({ color: '#a8492f', collide: false }, () => { g.box(3.3, .1, .34, 0, 2.62, 0, .03); for (const s of [-1, 1]) g.at(s * 1.32, 2.7, 0, () => g.lathe([[.16, 0], [0, .34]], 4), pi / 4); g.at(1.55, 2.05, 0, () => { g.box(.05, .05, .34, 0, 0, .12, .01); g.box(.22, .05, .05, .1, 0, .28, .01); }); }); });
-  });
-  { // the shaft of the well leans at the sun, so one mouth holds the moon and the other the sun
-    const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), wellA), w = new Geo(33); w.paint({ color: '#7f756c', vary: .1, collide: false }); w.mat4(new THREE.Matrix4().compose(wellC, q, new V3(1, 1, 1)), () => { for (let i = 0; i < 6; i++) w.with({ color: ['#8b8177', '#776d66', '#968b7e'][i % 3] }, () => w.lathe([[.86, -1.3 + i * .433], [.88, -1.3 + (i + 1) * .433 - .02], [.94, -1.3 + (i + 1) * .433]], 30)); });
-    add(w, inkMaterial(ws, { side: THREE.DoubleSide, solid: true, surface: 'float wh; bup(vW, wh); if (abs(wh) > 1.34) discard; s.emissive += s.albedo * mix(vec3(.02,.03,.08), vec3(.5,.36,.2), smoothstep(-1.2, 1.2, dot(vW - vec3(36.,0.,0.), uSunD)));' }));
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.25, .84, 26, 40, 1, true).translate(0, -13.6, 0), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, tDepth: game.pipe.passUniforms.tDepth }, vertexShader: 'out vec3 vW; out vec3 vN; out float t; void main(){ t = -(position.y + .6) / 26.; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = mat3(modelMatrix) * vec3(position.x, 0., position.z); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'precision highp float; precision highp sampler3D; in vec3 vW; in vec3 vN; in float t; uniform vec3 uEye; uniform float uTime; uniform sampler3D uNoise; uniform sampler2D tDepth; layout(location=0) out vec4 o; void main(){ if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r < gl_FragCoord.z) discard; vec3 V = normalize(uEye - vW); float f = pow(abs(dot(normalize(vN), V)), 1.6); float n = texture(uNoise, vW * .11 + vec3(0., uTime * .012, 0.)).r; o = vec4(vec3(1., .76, .42) * f * (.35 + n) * pow(1. - clamp(t, 0., 1.), 2.) * .62, 1.); }' }));
-    beam.quaternion.copy(q); beam.position.copy(wellC); beam.layers.set(2); beam.frustumCulled = false; scene.add(beam);
-  }
+  // the shaft of the well leans at the sun, so one mouth holds the moon and the other the sun. The stairs at noon face the lane; at midnight the lane runs right up to them
+  const mouth = (u: number, v: number, yaw: number, steps: number): Mouth => { const m = stand(u, v), e = m.elements, up = new V3(e[4], e[5], e[6]), out = SUN.clone().multiplyScalar(u ? -1 : 1); return { base: new THREE.Matrix4().makeTranslation(out.addScaledVector(up, -out.dot(up)).multiplyScalar(.45 / Math.abs(SUN.dot(up)))).multiply(m).multiply(new THREE.Matrix4().makeRotationY(yaw)), steps }; };
+  const well = new Well(scene, ws, wellC, SUN, [mouth(WELL.u, WELL.v, 0, -pi / 2), mouth(LAP, -WELL.v, pi, 0)], solid, leaf, game.pipe.passUniforms.tDepth); well.collide(col);
   // twin tree: the roots of the day tree are the branches of the night tree
-  const nightP: THREE.Vector3[] = [];
-  for (const [u, v, leafs] of [[TWIN.u, TWIN.v, ['#6f8f35', '#93a83f', '#c2b84a', '#557a30']], [TWIN.u + LAP, -TWIN.v, ['#3f6f7d', '#5b93a0', '#2f5568', '#8fc0c4']]] as const) { const m = stand(u, v, { h: -.3 }), { l } = crowns3({ h: 12.5, r: .62, seed: 23, depth: 4, spread: .72, gnarl: .36, bark: '#6a5140', leaf: [...leafs] }, [m], 9, new V3(0, 7, 0), 10, [3, .2], [2.4, .4]); col.mat4(m, () => col.hullCyl(.75, 4, 0, 8)); if (u > LAP) for (let i = 0; i < 90; i++) nightP.push(new V3().fromArray(l.pos, (r() * l.pos.length / 3 | 0) * 3).applyMatrix4(m)); }
-  const fruit = new Geo(44); fruit.paint({ color: '#ffffff', vary: 0, collide: false }); for (const p of nightP) fruit.sphere(.085 + r() * .05, p.x, p.y, p.z, 8, 1.25); const fr = add(fruit, glowMaterial(ws, '#ffd68a', 4)); void fr; lamps.push({ p: point(TWIN.u + LAP, -TWIN.v, 5), r: 10, c: new THREE.Color('#ffcf80').multiplyScalar(3) });
+  const nightP: THREE.Vector3[] = [], dayP: THREE.Vector3[] = [];
+  for (const [u, v, leafs] of [[TWIN.u, TWIN.v, ['#6f8f35', '#93a83f', '#c2b84a', '#557a30']], [TWIN.u + LAP, -TWIN.v, ['#3f6f7d', '#5b93a0', '#2f5568', '#8fc0c4']]] as const) { const m = stand(u, v, { h: -.3 }), { l } = crowns3({ h: 12.5, r: .62, seed: 23, depth: 4, spread: .72, gnarl: .36, bark: '#6a5140', leaf: [...leafs] }, [m], 9, new V3(0, 7, 0), 10, [3, .2], [2.4, .4]); col.mat4(m, () => col.hullCyl(.75, 4, 0, 8)); for (let i = 0; i < 90; i++) (u > LAP ? nightP : dayP).push(new V3().fromArray(l.pos, (r() * l.pos.length / 3 | 0) * 3).applyMatrix4(m)); }
+  const fruit = (at: THREE.Vector3[]) => { const f = new Geo(44); f.paint({ color: '#ffffff', vary: 0, collide: false }); for (const p of at) f.sphere(.085 + r() * .05, p.x, p.y, p.z, 8, 1.25); const m = glowMaterial(ws, '#ffd68a', 4); add(f, m); return m.uniforms.uTint.value as THREE.Color; }; fruit(nightP); const unripe = fruit(dayP);   // by day they hang there dark, until the place is finished lamps.push({ p: point(TWIN.u + LAP, -TWIN.v, 5), r: 10, c: new THREE.Color('#ffcf80').multiplyScalar(3) });
   // two footbridges, wherever lane and brook cross
   const crossings: number[] = []; for (let i = 0; i < 4000; i++) { const a = i / 4000 * ALL, b = (i + 1) / 4000 * ALL; if ((lane(a) - brook(a)) * (lane(b) - brook(b)) < 0) crossings.push(a); }
   for (const u of crossings) { const e = .01, yaw = Math.atan2(lane(u + e) - lane(u - e), 2 * e * R); g.mat4(stand(u, lane(u), { yaw, h: SLAB - height(u, lane(u)) }), () => { const L = 7, n = 20; for (let i = 0; i < n; i++) { const t = (i + .5) / n * 2 - 1; g.with({ color: '#a37a52', vary: .14, collide: false }, () => g.at(0, .42 * (1 - t * t) + .02, t * L / 2, () => g.box(1.9, .08, L / n - .04, 0, 0, 0, .015), 0, 1, t * .24)); } const top = (x: number, z: number) => [x, .5 * (1 - (2 * z / L) ** 2) + .09, z]; for (let i = 0; i < 8; i++) { const a = i / 8 * L - L / 2, b = (i + 1) / 8 * L - L / 2; g.hullQuad(top(-.95, a), top(-.95, b), top(.95, b), top(.95, a)); } g.with({ color: '#7b5638', collide: false }, () => { for (const s of [-1, 1]) { g.tube(Array.from({ length: 9 }, (_, i) => { const z = i / 8 * L - L / 2; return new V3(s * .95, .5 * (1 - (2 * z / L) ** 2) + .85, z); }), .045, 6); for (let i = 0; i < 5; i++) { const z = (i / 4 - .5) * L * .94; g.box(.09, .95, .09, s * .95, .42 * (1 - (2 * z / L) ** 2) - .05, z, .015); } } }); }); }
@@ -281,10 +273,10 @@ export function meadowWorld(game: Game): World {
     [['#a9d8ff', '#e8f6ff'], ['#c9b4ff', '#fff0ff']].forEach(([a, b], i) => put(mk(a, b, 6, true), spread(330, 400 + i, (u) => step(-sunAt(u), 0, .3)))); }
 
   // ---- the fence: it stands on the rim and reaches up on both faces, so one fence serves the left and the right --------------------------------------------------------------
-  const uPulse = { value: new THREE.Vector4(0, -1, 0, 0) }, POSTS = 232, fv = W - .06;
+  const uPulse = { value: new THREE.Vector4(0, -1, 0, 0) }, /** Three lights that walk the edge for good once the place is finished: where the first one is, how bright. */ uRound = { value: new THREE.Vector2(0, 0) }, POSTS = 232, fv = W - .06;
   { const f = new Geo(51); f.paint({ color: '#efe6d3', vary: .06, collide: false }); const L = ALL * R / POSTS; const top = SLAB + 1.12; f.box(.11, top * 2, .11, 0, -top, 0, 0); f.with({ color: '#d8ccb4' }, () => { for (const y of [top, -top - .06]) f.box(.15, .06, .15, 0, y, 0, 0); }); for (const y of [.52, .88]) for (const s of [1, -1]) f.box(.05, .1, L + .05, .02, s * (SLAB + y) - .05, L / 2, 0);
-    const fm = new THREE.InstancedMesh(f.build(), solid, POSTS); const top2 = SLAB + 1.2, lg = new Geo(52); lg.paint({ color: '#ffffff', vary: 0, collide: false }); for (const s of [0, pi]) lg.at(0, 0, 0, () => lg.at(0, top2, 0, () => lg.lathe([[0, 0], [.045, .015], [.07, .06], [.075, .11], [.06, .165], [.03, .205], [0, .22]], 14)), 0, 1, 0, s); const lm = new THREE.InstancedMesh(lg.build(), inkMaterial(ws, { hatch: 0, grain: 0, castShadow: false, common: 'VARY float vE; uniform vec4 uPulse;', uniforms: { uPulse }, vertex: `vE = float(gl_InstanceID) / ${POSTS}. * TWO_LAPS;`,
-      finish: `float h; vec3 up = bup(vW, h) * sign(h); float nightK = smoothstep(.12, -.2, dot(up, uSunD)); float g = nightK * 2.2 + .25; if (uPulse.y >= 0.) { float d = abs(mod(vE - uPulse.x + TWO_LAPS * .5, TWO_LAPS) - TWO_LAPS * .5), lag = uPulse.y - d; g += (lag > 0. ? exp(-lag * 1.1) : exp(lag * 26.)) * 13. * uPulse.z; } col = col * .8 * (1. - nightK) + mix(vec3(1., .66, .3), vec3(1., .86, .62), sat(g * .1)) * (g - .25);` }), POSTS);
+    const fm = new THREE.InstancedMesh(f.build(), solid, POSTS); const top2 = SLAB + 1.2, lg = new Geo(52); lg.paint({ color: '#ffffff', vary: 0, collide: false }); for (const s of [0, pi]) lg.at(0, 0, 0, () => lg.at(0, top2, 0, () => lg.lathe([[0, 0], [.045, .015], [.07, .06], [.075, .11], [.06, .165], [.03, .205], [0, .22]], 14)), 0, 1, 0, s); const lm = new THREE.InstancedMesh(lg.build(), inkMaterial(ws, { hatch: 0, grain: 0, castShadow: false, common: 'VARY float vE; uniform vec4 uPulse; uniform vec2 uRound;', uniforms: { uPulse, uRound }, vertex: `vE = float(gl_InstanceID) / ${POSTS}. * TWO_LAPS; { float lag = mod(uRound.x - vE, TWO_LAPS / 3.), g = (exp(-lag * 2.6) + exp(-(TWO_LAPS / 3. - lag) * 30.)) * uRound.y, c = sign(p.y) * ${(SLAB + 1.31).toFixed(2)}; p = vec3(0., c, 0.) + (p - vec3(0., c, 0.)) * (1. + g * 2.4); }`,
+      finish: `float h; vec3 up = bup(vW, h) * sign(h); float nightK = smoothstep(.12, -.2, dot(up, uSunD)); float g = nightK * 2.2 + .25; if (uPulse.y >= 0.) { float d = abs(mod(vE - uPulse.x + TWO_LAPS * .5, TWO_LAPS) - TWO_LAPS * .5), lag = uPulse.y - d; g += (lag > 0. ? exp(-lag * 1.1) : exp(lag * 26.)) * 13. * uPulse.z; } if (uRound.y > 0.) { float lag = mod(uRound.x - vE, TWO_LAPS / 3.); g += (exp(-lag * 2.6) + exp(-(TWO_LAPS / 3. - lag) * 30.)) * 9. * uRound.y; } col = col * .8 * (1. - nightK) + mix(vec3(1., .66, .3), vec3(1., .86, .62), sat(g * .1)) * (g - .25);` }), POSTS);
     for (let i = 0; i < POSTS; i++) { const u = i / POSTS * ALL, rim = (u: number) => frame(u).er.multiplyScalar(R).addScaledVector(frame(u).a, fv), a = rim(u), b = rim(u + ALL / POSTS), y = normalAt(u, fv), z = b.sub(a).normalize(); const x = new V3().crossVectors(y, z).normalize(); y.crossVectors(z, x); const m = new THREE.Matrix4().makeBasis(x, y, z).setPosition(a); fm.setMatrixAt(i, m); lm.setMatrixAt(i, m); } fm.frustumCulled = lm.frustumCulled = false; scene.add(fm, lm); }
   /** Place along the single edge, 0..4 pi, of whichever side of the lane you are near. */
   const edgeAt = (u: number, v: number) => mod(v > 0 ? u : u + LAP, ALL);
@@ -299,7 +291,7 @@ export function meadowWorld(game: Game): World {
       finish: 'vec3 flatN = normalize(vN); flatN *= sign(dot(flatN, N)); float nightK = smoothstep(.15, -.2, dot(flatN, uSunD)); vec3 calmN = normalize(mix(N, flatN, .35 + .35 * nightK)), Rf = reflect(-V, calmN); float ff = .05 + .7 * pow(1. - sat(dot(calmN, V)), 3.5) * (1. - .5 * nightK); col = mix(col, min(skyBase(normalize(Rf)), vec3(1.2)) * mix(vec3(.8), vec3(.34, .36, .6), nightK), ff); ' })); w.frustumCulled = false; scene.add(w); }
 
   // ---- things in the air ------------------------------------------------------------------------------------------------------
-  const cloud = new Geo(101); cloud.paint({ color: '#ffffff', rough: 1, vary: 0, collide: false }); { const q = rng(12), ico = new THREE.SphereGeometry(1, 20, 14); for (let i = 0; i < 17; i++) { const x = (q() + q() - 1) * 7.5, k = 1.5 + q() * 2.4 * (1 - Math.abs(x) / 9), b = ico.clone(), a = b.attributes.position; const z = (q() - .5) * 4.2, y = (q() - .3) * 2.2 * (1 - Math.abs(x) / 9); for (let j = 0; j < a.count; j++) { const px = a.getX(j), py = a.getY(j), pz = a.getZ(j), w = 1 + .1 * sin(px * 5 + i) * sin(py * 6 + i * 2) * sin(pz * 5.5) + .045 * sin(px * 13 + i) * sin(pz * 12 + py * 11); a.setXYZ(j, px * w * k + x, Math.max(py, -.55 - .1 * sin(px * 4)) * w * k * .8 + y, pz * w * k + z); } b.computeVertexNormals(); cloud.buffer(b, false); } }
+  const cloud = new Geo(101); cloud.paint({ color: '#ffffff', rough: 1, vary: 0, collide: false }); { const q = rng(12), ico = new THREE.SphereGeometry(1, 16, 10); for (let i = 0; i < 17; i++) { const x = (q() + q() - 1) * 7.5, k = 1.5 + q() * 2.4 * (1 - Math.abs(x) / 9), b = ico.clone(), a = b.attributes.position; const z = (q() - .5) * 4.2, y = (q() - .3) * 2.2 * (1 - Math.abs(x) / 9); for (let j = 0; j < a.count; j++) { const px = a.getX(j), py = a.getY(j), pz = a.getZ(j), w = 1 + .1 * sin(px * 5 + i) * sin(py * 6 + i * 2) * sin(pz * 5.5) + .045 * sin(px * 13 + i) * sin(pz * 12 + py * 11); a.setXYZ(j, px * w * k + x, Math.max(py, -.55 - .1 * sin(px * 4)) * w * k * .8 + y, pz * w * k + z); } b.computeVertexNormals(); cloud.buffer(b, false); } }
   const cloudAt: THREE.Matrix4[] = []; { const q = rng(77); for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + q() * .3, d = 82 + q() * 120, y = (q() - .5) * 74, s = 1.4 + q() * 2.2; cloudAt.push(new THREE.Matrix4().compose(new V3(cos(a) * d, y, sin(a) * d), new THREE.Quaternion().setFromEuler(new THREE.Euler((q() - .5) * .5, q() * 6, (q() - .5) * .5)), new V3(s, s * .85, s))); } }
   const cm = new THREE.InstancedMesh(cloud.build(), inkMaterial(ws, { grain: 0, hatch: .15, solid: true, castShadow: false,
     // light goes a long way into a cloud before it comes out again: no hard terminator, the thin rim brightest, and a ragged edge that the noise eats into
@@ -318,16 +310,24 @@ export function meadowWorld(game: Game): World {
   const collider = new Collider(new Float32Array([...tri, ...col.cpos])); 
   const T0 = .43 * pi, spawn = { p: point(T0, lane(T0)), up: normalAt(T0, lane(T0)), fwd: frame(T0).t };
   // ---- state ------------------------------------------------------------------------------------------------------------------------
-  let here = locate(spawn.p, spawn.up), cover = T0, start = T0, hugged = 0, hugSide = 0, away = 0, touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1; const crowns = [0, 0];
-  const M = new THREE.Matrix4();
+  let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0];
+  /** How far they have walked along the lane, and the furthest ends of it. After a fall through the well the lap before it is kept for the way back. */
+  let cover = T0, lap = { lo: T0, hi: T0 }, kept: { at: number; lap: typeof lap } | null = null;
+  /** Every stretch of the edge that somebody walked along, in whatever order. `hug` is the side they keep to and where they last were at the fence. */
+  const BINS = 240, trod = new Uint8Array(BINS); let trodden = 0, hug: { side: number; x: number } | null = null;
+  const tread = (a: number, b: number) => { const n = Math.ceil(Math.abs(b - a) / ALL * BINS * 2) + 1; for (let i = 0; i <= n; i++) { const k = Math.floor(mod(a + (b - a) * i / n, ALL) / ALL * BINS) % BINS; if (!trod[k]) { trod[k] = 1; trodden++; } } };
+  const wellAt = (side: number) => ({ u: side > 0 ? WELL.u : LAP, v: side * WELL.v }), REACH = 3.4, STRAY = 9.5, GAP = 45 / R; const round: Lamp = { p: point(0, 0), r: 7, c: new THREE.Color(0, 0, 0) }; lamps.push(round);
+  const M = new THREE.Matrix4(); let passed = 0;
+  well.through = (gm, mouth) => { gm.wonder('through', mouth); const old = kept; kept = { at: cover, lap }; lap = old && Math.abs(old.at - cover) < .6 ? old.lap : { lo: cover, hi: cover }; hug = null; };
 
   // ---- a walk past everything, for tools/play.mjs: two laps down the lane, then the edge from one end of itself to the other --------
   const follow = (v: (u: number) => number, stop: (gm: Game) => boolean): Leg => toward((gm) => stop(gm) ? null : point(here.u + .07, v(here.u)), 0);
   const upTo = (u: number) => follow(lane, () => cover >= u), side = (v: number) => () => v;
   const lookDown: Leg = (() => { let t = 0; return (gm: Game, dt: number) => { t += dt; if (gm.got('well') || t > 20) return null; const o = gm.orbit, want = SUN.clone().multiplyScalar(here.u > pi && here.u < 3 * pi ? 1 : -1), level = want.clone().addScaledVector(o.up, -want.dot(o.up)), turn = level.lengthSq() < 1e-3 ? 0 : Math.atan2(o.up.dot(new V3().crossVectors(o.dir, level)), o.dir.dot(level)); return { yaw: Math.max(-dt * 2, Math.min(dt * 2, turn)), pitch: Math.max(-dt, Math.min(dt, Math.asin(-want.dot(o.up)) - o.pitch)), zoom: Math.max(-dt, Math.min(dt, Math.log(8 / o.dist))) }; }; })();
   const lean: Leg = (gm) => uPulse.value.y >= 0 ? null : { wish: point(.6 * pi, -13).sub(gm.walker.pos).normalize() };
+  const plunge = (side: number): Leg[] => { const m = new V3().setFromMatrixPosition(well.mouths[side > 0 ? 0 : 1].base), { base, steps } = well.mouths[side > 0 ? 0 : 1], foot = (d: number) => new V3(sin(steps) * d, 0, cos(steps) * d).applyMatrix4(base); return [toward(() => foot(4.2), .5), (gm) => well.falling ? null : { wish: m.clone().sub(gm.walker.pos).normalize() }, (gm) => gm.walker.grounded ? null : {}]; };
   const near = (u: number, legs: Leg[]): [number, Leg[]] => [T0 + mod(u - T0, ALL), legs], at = (u: number, v: number) => toward(() => point(u, v), .5);
-  const STOPS: [number, Leg[]][] = [...Array.from({ length: 12 }, (_, i): [number, Leg[]] => [T0 + (i + .55) / 12 * ALL - .1, [tessera(i)]]), near(TWIN.u, [at(TWIN.u, TWIN.v + 2.4)]), near(TWIN.u + LAP, [at(TWIN.u + LAP, -TWIN.v - 2.4)]), near(-.04 * pi, [at(-.012 * pi, 1.4), lookDown]), near(.6 * pi, [at(.6 * pi, -8), lean, wait(12, (gm) => gm.got('fence'))])];
+  const STOPS: [number, Leg[]][] = [...Array.from({ length: 12 }, (_, i): [number, Leg[]] => [T0 + (i + .55) / 12 * ALL - .1, [tessera(i)]]), near(TWIN.u, [at(TWIN.u, TWIN.v + 2.4)]), near(TWIN.u + LAP, [at(TWIN.u + LAP, -TWIN.v - 2.4)]), near(-.04 * pi, [at(-.03 * pi, .6), at(-.012 * pi, 1.1), lookDown, ...plunge(1), wait(1), ...plunge(-1), at(.05 * pi, .2)]), near(1.92 * pi, [at(1.93 * pi, .4), at(2.05 * pi, .4)]), near(.6 * pi, [at(.6 * pi, -8), lean, wait(12, (gm) => gm.got('fence'))])];
   const route: Leg[] = [...STOPS.sort((a, b) => a[0] - b[0]).flatMap(([u, legs]) => [upTo(u), ...legs]), upTo(T0 + ALL + .02), follow(side(W - 1.6), (gm) => gm.got('edge'))];
 
   const world: World = {
@@ -335,8 +335,8 @@ export function meadowWorld(game: Game): World {
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false, round: false },
     wonders: [
       { id: 'under', line: 'One lap, and you stand under the place you left.' },
-      { id: 'home', line: 'Two laps, and it is the same afternoon.' },
       { id: 'well', line: 'At the bottom of the well there is another sky.' },
+      { id: 'through', line: 'The well has two tops and no bottom.' },
       { id: 'fence', line: 'The fence on your left is the fence on your right.' },
       { id: 'twin', line: 'Its roots are branches. They bear fruit at midnight.' },
       { id: 'edge', line: 'You followed the only edge there is.' },
@@ -344,51 +344,59 @@ export function meadowWorld(game: Game): World {
     tesserae: Array.from({ length: 12 }, (_, i) => { const u = T0 + (i + .55) / 12 * ALL, v = i % 3 === 1 ? Math.max(-7.6, Math.min(7.6, -lane(u) * .8 - 2)) : lane(u); return { p: point(u, v), up: normalAt(u, v) }; }),
     look: { ...LOOK, sunDir: SUN.toArray(), sunColor: '#ffd9a0', sunPower: 2.6, skyAmb: '#6f8fc0', midAmb: '#8a8a90', lowAmb: '#30406a', ambPower: .5, fogColor: '#c9b6c4', fog: [.0011, 0, 0, .1], mist: [0, 0, .1, .02], shafts: .28, exposure: .86, contrast: 1.07, saturation: 1.12, shadowTint: '#dfe3fb', highTint: '#fff6e6', bloom: .34, hatch: .5, outline: .42, vignette: .36, aoTint: '#1b1f33', aoRadius: 1.5 },
     cam: { ...CAM, start: 12, max: 105, pitch: .06, focus: new V3(0, 0, 0), focusFrom: 16, focusTo: 62 },
-    spawn, tile: [[-1, -.35], [-.5, -.62], [0, -.35], [.5, -.08], [1, -.35], [1, .35], [.5, .62], [0, .35], [-.5, .08], [-1, .35]], tileColor: '#e2703a',
+    fall: 5, spawn, tile: [[-1, -.35], [-.5, -.62], [0, -.35], [.5, -.08], [1, -.35], [1, .35], [.5, .62], [0, .35], [-.5, .08], [-1, .35]], tileColor: '#e2703a',
 
     move(gm: Game, wish, run, jump, dt) {
-      const k = gm.walker, from = k.pos.clone(); k.step(collider, wish, run, jump, dt); let q = locate(k.pos, k.up); const lim = W - 1.02;
+      const k = gm.walker, from = k.pos.clone(); if (well.step(gm, wish, dt)) { here = locate(k.pos.clone().addScaledVector(k.up, .8), k.up); gm.measure('through', well.part); touch = 0; return; }
+      k.step(collider, wish, run, jump, dt); let q = locate(k.pos, k.up); const lim = W - 1.02;
       if (Math.abs(q.v) > lim) { const f = frame(q.u); k.pos.addScaledVector(f.a, Math.sign(q.v) * lim - q.v); const vo = k.vel.dot(f.a); if (vo * q.v > 0) k.vel.addScaledVector(f.a, -vo); k.keepOff(collider); q = locate(k.pos, k.up); if (Math.abs(q.v) > lim + .04) { k.pos.copy(from); q = locate(k.pos, k.up); } }   // the gap between a house and the fence ends somewhere
       if (k.grounded || q.h < 0) { const g0 = collider.cast(k.pos.clone().addScaledVector(k.up, .7), k.up.clone().negate(), 1.3); if (g0 && (k.grounded || k.vy <= 0)) { k.pos.copy(g0.p); if (!k.grounded) { k.grounded = true; k.vy = 0; } } }
-      const du = wrapU(q.u - here.u); cover += du; here = q;
-      gm.measure('under', Math.abs(cover - start) / LAP); gm.measure('home', Math.abs(cover - start) / ALL); if (Math.abs(cover - start) >= LAP) gm.wonder('under'); if (Math.abs(cover - start) >= ALL) gm.wonder('home');
-      const sd = Math.abs(q.v) > W - 3.4 ? Math.sign(q.v) : 0; away = sd ? 0 : away + dt;   // a few steps aside for a tile or a goat are forgiven
-      if (sd === -hugSide || away > 8) { hugSide = sd; hugged = 0; } else { hugSide ||= sd; hugged += du; if (sd) gm.measure('edge', Math.abs(hugged) / ALL); if (sd && Math.abs(hugged) >= ALL) gm.wonder('edge'); }
+      // a lap counts from wherever they turned round, not only from where they came in
+      const du = wrapU(q.u - here.u); if (Math.abs(du) < 1) cover += du; here = q; lap.lo = Math.min(lap.lo, cover); lap.hi = Math.max(lap.hi, cover);
+      const span = (lap.hi - lap.lo) / LAP; if (Math.min(cover - lap.lo, lap.hi - cover) < .4) gm.measure('under', span); if (span >= .985) gm.wonder('under');
+      // the edge: along either fence, in either direction, in as many pieces as they like. Whoever leaves the fence for a tile or a house and comes back to it has followed it all the same
+      const sd = Math.sign(q.v) || 1, x = edgeAt(q.u, q.v);
+      if (W - Math.abs(q.v) < REACH) { const gap = hug?.side === sd ? wrapU(x - hug.x) : 9; tread(Math.abs(gap) < GAP ? x - gap : x, x); hug = { side: sd, x }; } else if (hug && W - q.v * hug.side > STRAY) hug = null;
+      if (hug && Math.abs(wrapU((hug.side > 0 ? q.u : q.u + LAP) - hug.x)) < GAP) gm.measure('edge', trodden / BINS); if (trodden >= BINS * .97) gm.wonder('edge');
       // a hand on the rail sends a light both ways round; the two halves meet across the lane from you
-      if (Math.abs(q.v) > W - 1.5 && wish.dot(frame(q.u).a) * q.v > 0) touch += dt; else if (Math.abs(q.v) < W - 1.9) touch = 0;
-      if (touch > .25 && uPulse.value.y < 0) { uPulse.value.set(edgeAt(q.u, q.v), 0, 1, 0); pulseU = q.u; touch = -1e9; }
+      const lean = wish.dot(frame(q.u).a) * sd; if (Math.abs(q.v) > W - 1.95 && lean > .2) touch += dt; else if (Math.abs(q.v) > W - 1.45 && lean > -.2 && k.speed < .5) touch += dt * .4; else touch = 0;
+      if (touch > .25 && uPulse.value.y < 0) { uPulse.value.set(x, 0, 1, 0); pulseU = q.u; touch = 0; }
     },
-    placed(gm: Game) { here = locate(gm.walker.pos, gm.walker.up); cover = start = here.u; hugged = hugSide = 0; touch = 0; uPulse.value.y = -1; },
+    /** Whoever is set down a few steps further on goes on with what they were doing. */
+    placed(gm: Game) { well.forget(gm); const was = here.u; here = locate(gm.walker.pos, gm.walker.up); hour = sunAt(here.u); const du = wrapU(here.u - was); if (Math.abs(du) < .3) cover += du; else { cover = here.u; lap = { lo: cover, hi: cover }; kept = null; hug = null; } touch = 0; },
 
-    sound() { const day = step(sunAt(here.u), -.25, .3), b = 1 - step(Math.abs(here.v - brook(here.u)), 1.2, 8); return { birds: day, crickets: 1 - day, leaves: .4 + .6 * day, wind: .5 + .5 * step(Math.abs(here.v), 4, 9), water: .06 + .94 * b * b }; },
+    sound() { const day = step(hour, -.25, .3), fall = well.falling ? 1 : 0, b = 1 - step(Math.abs(here.v - brook(here.u)), 1.2, 8); return { birds: day, crickets: 1 - day, leaves: .4 + .6 * day, wind: Math.max(fall, .5 + .5 * step(Math.abs(here.v), 4, 9)), water: .06 + .94 * b * b }; },
     step: () => Math.abs(here.v - lane(here.u)) < 1.1 ? 'stone' : 'grass',
     /** Seen from far off the band is neither edge-on nor a flat ring, and the eye does not stare up into the sun. */
     camera(gm: Game, dt) {
-      const o = gm.orbit, a = o.overview; if (a < .05) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
+      well.camera(gm, dt); const o = gm.orbit, a = o.overview; if (a < .05) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
       const h = Math.sqrt((1 - lim * lim) / Math.max(1e-6, 1 - y * y)), want = new V3(v.x * h, lim, v.z * h); if (want.lengthSq() < .5) want.set(Math.sqrt(1 - lim * lim), lim, 0); v.lerp(want.normalize(), 1 - Math.exp(-dt * 3 * a)).normalize();
       const s = v.dot(o.up); o.pitch = Math.asin(Math.max(-1, Math.min(1, -s))); const d = v.addScaledVector(o.up, -s); if (d.lengthSq() > 1e-4) o.dir.copy(d.normalize());
     },
     update(gm: Game, dt) {
-      const k = gm.walker, cam = gm.orbit.cam, t = gm.time, e = sunAt(here.u);
+      const k = gm.walker, cam = gm.orbit.cam, t = gm.time, e = hour += Math.max(-dt * 2, Math.min(dt * 2, sunAt(here.u) - hour));   // through the well noon follows midnight within a second
       // the shadow map can serve one light only: it changes hands at dusk, while both lights are too low to throw any
       const lead = e > 0; shade += ((lead === sunLeads ? step(Math.abs(e), .02, .14) : 0) - shade) * Math.min(1, dt * 4); if (lead !== sunLeads && (shade < .06 || Math.abs(e) > .2)) sunLeads = lead;
       const day = step(e, -.25, .3); uDay.value.set(sunLeads ? 1 : 0, dt ? shade : step(Math.abs(e), .02, .14), day, 0); U.uSunDir.value.copy(SUN).multiplyScalar(sunLeads ? 1 : -1); U.uSunColor.value.setRGB(...(sunLeads ? [2.6, 1.9, 1.2] : [.3, .42, .8]) as [number, number, number]);
       const o = gm.orbit.overview, ex = (.86 + (1 - day) * .34) * (1 - o) + (.92 + (1 - day) * .4) * o; gm.pipe.passUniforms.uGrade.value.x += (ex - gm.pipe.passUniforms.uGrade.value.x) * (dt ? Math.min(1, dt * 2) : 1); U.uFogColor.value.setRGB(.5 * day + .07, .42 * day + .08, .44 * day + .2);
       gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8);
       uPatch.value.x = mod(here.u * R + gm.orbit.dir.dot(frame(here.u).t) * 5, ALL * R);
-      if (uPulse.value.y >= 0) { uPulse.value.y += dt * .72; if (uPulse.value.y > LAP && uPulse.value.y < LAP + .4 && Math.abs(wrapU(here.u - pulseU)) < .4) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
+      if (uPulse.value.y >= 0) { const by = Math.abs(wrapU(here.u - pulseU)) < .85; uPulse.value.y += dt * .72; if (by && uPulse.value.y < LAP + .4) gm.measure('fence', uPulse.value.y / LAP); if (uPulse.value.y > LAP && uPulse.value.y < LAP + 1.2 && by) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
       sail.matrixAutoUpdate = false; sail.matrix.copy(hub).multiply(M.makeRotationZ(-t * .55)); sail.matrixWorldNeedsUpdate = true;
       for (const c of cells) c.cull(cam); lawn.instanceCount = gm.orbit.dist > 44 ? 0 : 70000;
+      // what stays when everything here has been found: three lights walk the edge, and the day tree bears too
+      const done = gm.finished('meadow') ? 1 : 0; woke += (done - woke) * (dt ? 1 - Math.exp(-dt * .5) : 1); uRound.value.set(mod(t * .16, ALL), woke); unripe.setRGB(.05 + .95 * woke, .02 + .65 * woke, .015 + .24 * woke);
+      { const x = edgeAt(here.u, here.v), n = uRound.value.x, best = [0, 1, 2].map((i) => wrapU(n + i * ALL / 3 - x)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a), u = mod(x + best - (here.v > 0 ? 0 : LAP), ALL); round.p.copy(point(u, Math.sign(here.v || 1) * (fv - .3), 1.2)); round.c.set('#ffb765').multiplyScalar(3.2 * woke); if (woke > .5 && passed * best < 0 && Math.abs(best) < .1) gm.emit('chime', { note: 4, far: true, level: .4 }); passed = best; }
       // the well: the eye has to look right through it
-      const mouth = wellC.clone().addScaledVector(SUN, here.u > pi && here.u < 3 * pi ? -1.4 : 1.4), dir = mouth.clone().sub(cam.position), dd = dir.length(), ang = Math.acos(Math.min(1, Math.abs(dir.normalize().dot(SUN)))); lookIn = k.pos.distanceTo(mouth) < 3.4 && dd < 16 && ang < .38 ? lookIn + dt : 0; gm.measure('well', lookIn / .8); if (lookIn > .8) gm.wonder('well', mouth);
-      for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 4.2) crowns[i] = 1; } if (crowns[0] && crowns[1]) gm.wonder('twin');
+      const s0 = cos(here.u / 2) > 0 ? 1 : -1, brim = wellC.clone().addScaledVector(SUN, s0 * 1.5), sees = !well.falling && k.pos.distanceTo(brim) < 6 && cam.position.distanceTo(brim) < 34 && well.open(cam.position, s0) && Math.max(...brim.clone().project(cam).toArray().slice(0, 2).map(Math.abs)) < .7; lookIn = sees ? lookIn + dt : Math.max(0, lookIn - dt * .5); if (sees) gm.measure('well', lookIn / .4); if (lookIn > .4) gm.wonder('well', brim); well.update(dt);
+      for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 7.5) crowns[i] = 1; } if (crowns[0] && crowns[1]) gm.wonder('twin');
       herd.forEach((d, i) => { d.t -= dt; const du = wrapU(d.u - here.u) * R, dv = d.v - here.v, near = Math.hypot(du, dv); if (d.t < 0) { d.t = 2 + r() * 6; d.go = r() < .55 ? .35 : 0; d.w = d.yaw + (r() - .5) * 2.6; if (Math.abs(wrapU(d.u - d.u0)) > .22) d.w = wrapU(d.u - d.u0) > 0 ? pi : 0; } if (near < 2.2) { d.w = Math.atan2(dv, du); d.go = 1.1; d.t = 1.2; }
         const w = Math.atan2(sin(d.w - d.yaw), cos(d.w - d.yaw)); d.yaw += w * Math.min(1, dt * 2.4); const nu = d.u + cos(d.yaw) * d.go * dt / R, nv = d.v + sin(d.yaw) * d.go * dt; if (Math.abs(nv) < W - 1.6 && clear(nu, nv, -.4)) { d.u = nu; d.v = nv; } else { d.w = d.yaw + 2; d.t = 1.5; }
         const hop = d.go ? Math.abs(sin(t * (5 + d.go * 4) + i)) * .07 * Math.min(1, d.go * 1.6) : 0; herdM.setMatrixAt(i, stand(d.u, d.v, { yaw: d.yaw, h: hop, s: d.s })); }); herdM.instanceMatrix.needsUpdate = true;
       wicks.forEach((w, i) => w.update(gm, foot, nests[i], 6, dt)); flock.update(gm, dt);
-      (world as any).debug = { here, cover, start, hugged, e, day, touch, pulse: uPulse.value.y, lookIn, ang, dd };
+      (world as any).debug = { here, cover, lap, trodden, hug, e, day, touch, pulse: uPulse.value.y, lookIn, woke, well };
     },
   };
-  Object.assign(world, { at: { wellSun: SUN, twin: TWIN, point, normalAt, lane, brook, stand, frame, locate, W, R, pi } });
+  Object.assign(world, { at: { well, wellAt, wellSun: SUN, twin: TWIN, point, normalAt, lane, brook, stand, frame, locate, W, R, pi } });
   return world;
 }

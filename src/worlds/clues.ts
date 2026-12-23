@@ -33,12 +33,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     lamp: ['One lamp shines on nothing. Find its light.'],
   },
   meadow: {
-    under: ['Follow the path once round.'],
-    home: ['Follow the path twice round.'],
-    well: ['Look into the well, along the light.'],
-    fence: ['Lean on the fence, and wait for the light to come back.'],
-    twin: ['There is a tree with a tree beneath it. Meet both.'],
-    edge: ['Walk where the grass ends, until you know the place again.'],
+    under: ['Follow the path once round.', 'Walk along the path in one direction for a whole round. You end up under the place where you began.'],
+    well: ['Look into the well, along the light.', 'Stand at a well and turn the view until you look steeply down into it, and see the sky at the other end.'],
+    through: ['Something comes up out of the well that does not belong on this side.', 'Walk up the steps of the well, by day or by night, and jump in.'],
+    fence: ['Lean on the fence, and wait for the light to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
+    twin: ['There is a tree with a tree beneath it. Meet both.', 'Walk up to the giant tree near the day well, and to the giant tree near the night well.'],
+    edge: ['Walk where the grass ends, until you know the place again.', 'Walk along the fence, twice round. You may leave it and come back: every stretch counts once.'],
   },
   town: {
     in: ['Follow the street towards the middle.'],
