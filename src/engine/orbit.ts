@@ -10,7 +10,7 @@ export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch:
 export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, 2400);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
-  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; 
+  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false;
   reset(w: Walker, spec: CamSpec) {
     this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.updateProjectionMatrix();
@@ -20,7 +20,7 @@ export class Orbit {
   /** 0 beside the walker, 1 looking at the whole structure. */
   get overview() { const t = Math.min(1, Math.max(0, (this.dist - this.spec.focusFrom) / (this.spec.focusTo - this.spec.focusFrom))); return t * t * (3 - 2 * t); }
   update(w: Walker, inp: Input, col: Collider | null, dt: number) {
-    const s = this.spec, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
+    const s = this.spec, tilt = inp.pitch, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
     this.idle = yaw || inp.pitch ? 0 : this.idle + dt;
     if (this.intro > 0) { this.intro -= dt; if (yaw || inp.pitch || inp.zoom || zk || this.intro <= 0) this.intro = 0; else { this.pitch += (s.pitch - this.pitch) * (1 - Math.exp(-dt * .55)); this.dir.applyAxisAngle(this.up, dt * .1 * Math.min(1, this.intro / 3)); } }
@@ -30,6 +30,8 @@ export class Orbit {
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
     this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); inp.yaw = inp.pitch = inp.zoom = 0;
     this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * (this.intro > 0 ? .75 : 7)));
+    // a far view may look from below; coming back in from it, the eye returns above the walker's floor
+    if (this.overview > .8) this.wasFar = true; if (this.wasFar && this.overview < .7) { if (this.pitch > .15 || tilt) this.wasFar = false; else this.pitch += (.18 - this.pitch) * (1 - Math.exp(-dt * 5)); }
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     const v = this.dir.clone().multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, -Math.sin(this.pitch)), D = this.dist * w.scale;

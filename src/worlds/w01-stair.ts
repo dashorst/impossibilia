@@ -1,3 +1,4 @@
+import { U as uniforms } from '../engine/uniforms';
 import * as THREE from 'three';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
@@ -139,7 +140,7 @@ export function stairWorld(game: Game): World {
   }));
   // galleries: level arcaded bridges between terraces
   for (let e = 0; e < 4; e++) { const A = tc[e], B = tc[(e + 1) % 4], d = B.clone().sub(A), L = d.length() - pad * 2 + .6, m = A.clone().add(B).multiplyScalar(.5); o.at(m.x, 0, m.z, () => {
-      const n = Math.round(L / 4), bwL = L / n; o.box(L, .5, 3, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.3, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.4, () => railing(o, L - .4, { posts: false })); });
+      const n = Math.round(L / 4), bwL = L / n; o.box(L, .5, 3, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.3, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.4, () => railing(o, L - .4, { posts: false, step: .42 })); });
       for (let i = 0; i < n; i++) o.at((i + .5) * bwL - L / 2, -5.8, 0, () => { archBay(o, { w: bwL, h: 5.3, d: 1.5, pier: .5, spring: 2.6, pointed: .25, trim: PALE, collide: false }); });
       for (let i = 1; i < n; i++) o.at(i * bwL - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => { o.box(1.0, 46, 1.5, 0, -46, 0, .05); o.with({ color: PALE }, () => { o.box(1.25, .22, 1.75, 0, -.22, 0, .04); o.box(1.2, .2, 1.7, 0, -9, 0, .04); }); }));
       for (let i = 0; i < n; i += 1) for (const z of [-1, 1]) o.with({ color: STONE }, () => o.at((i + .5) * bwL - L / 2, 0, z * 1.4, () => { if (i % 2) lantern(o, { post: 1.9, s: 1.15 }); else o.with({}, () => o.at(0, 1, 0, () => pot(o, .24, TERRA))); }));
@@ -148,7 +149,7 @@ export function stairWorld(game: Game): World {
   const ISLE = 46, ir = 8.4, ic = tc.map((c) => c.clone().addScaledVector(c.clone().normalize(), ISLE)), iWood = new Geo(53), iLeaf = new Geo(54);
   ic.forEach((c, e) => {
     const n = c.clone().normalize(), back = Math.atan2(-n.z, -n.x), L = ISLE - pad - ir + .7, m = c.clone().addScaledVector(n, -(ir + L / 2 - .35));
-    o.at(m.x, 0, m.z, () => { const k = Math.round(L / 4.2), w = L / k; o.box(L, .5, 2.8, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.1, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.3, () => railing(o, L - .5, { posts: false })); });
+    o.at(m.x, 0, m.z, () => { const k = Math.round(L / 4.2), w = L / k; o.box(L, .5, 2.8, 0, -.5, 0, .02); o.with({ color: PALE }, () => { o.box(L, .14, 3.1, 0, -.42, 0, .04, false); for (const z of [-1, 1]) o.at(0, 0, z * 1.3, () => railing(o, L - .5, { posts: false, step: .42 })); });
       for (let i = 0; i < k; i++) o.at((i + .5) * w - L / 2, -5.8, 0, () => archBay(o, { w, h: 5.3, d: 1.4, pier: .5, spring: 2.5, pointed: .25, trim: PALE, collide: false }));
       for (let i = 1; i < k; i++) { o.at(i * w - L / 2, -5.8, 0, () => o.with({ color: DEEP, collide: false }, () => o.box(.95, 46, 1.35, 0, -46, 0, .05))); if (i % 2) o.at(i * w - L / 2, 0, i % 4 === 1 ? 1.3 : -1.3, () => lantern(o, { post: 1.9, s: 1.15 })); }
     }, Math.atan2(-n.z, n.x));
@@ -174,7 +175,7 @@ export function stairWorld(game: Game): World {
   add(cy, foliage); col.cpos.push(...cy.cpos); add(o); col.cpos.push(...o.cpos); tc.forEach((c, e) => { if (e !== 2) warm(c.x, e === 0 ? 3.3 : 2.6, c.z, 9, 2.6); }); spC.forEach((c) => warm(c.x * .8, GARDEN + 3, c.z * .8, 8, 1.8));
 
   // ---- far away: other houses adrift on the cloud -------------------------------------------
-  const f = new Geo(61); f.paint({ color: '#d8bf9a', collide: false }); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.2832 + R() * .3, r = 120 + R() * 190, y = -30 + R() * 34, s = 1.2 + R() * 2.4; f.at(Math.cos(a) * r, y, Math.sin(a) * r, () => { f.with({ color: '#a58a6d' }, () => f.lathe([[0, -20], [1.5, -14], [3.6, -5], [5.4, -1], [5.4, 0], [0, 0]], 14)); const k = 3 + (R() * 4 | 0); for (let j = 0; j < k; j++) { const x = (R() - .5) * 6, z = (R() - .5) * 6, h = 3 + R() * 9, w = 1.2 + R() * 1.6; f.box(w, h, w, x, 0, z, .05); if (R() < .5) f.at(x, h, z, () => f.with({ color: TERRA }, () => f.lathe([[w * .8, 0], [0, w * 1.5]], 4)), Math.PI / 4); else f.at(x, h, z, () => dome(f, w * .52, { ribs: 6, color: VERD })); f.with({ color: '#ffb35a', glow: 1.6 }, () => { for (let q = 0; q < 3; q++) f.box(.2, .42, w + .06, x + (R() - .5) * w * .6, R() * h * .8, z, .01); }); } }, R() * 6, s); } add(f);
+  const f = new Geo(61); f.paint({ color: '#d8bf9a', collide: false }); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.2832 + R() * .3, r = 168 + R() * 180, y = -30 + R() * 34, s = 1.2 + R() * 2.4; f.at(Math.cos(a) * r, y, Math.sin(a) * r, () => { f.with({ color: '#a58a6d' }, () => f.lathe([[0, -20], [1.5, -14], [3.6, -5], [5.4, -1], [5.4, 0], [0, 0]], 14)); const k = 3 + (R() * 4 | 0); for (let j = 0; j < k; j++) { const x = (R() - .5) * 6, z = (R() - .5) * 6, h = 3 + R() * 9, w = 1.2 + R() * 1.6; f.box(w, h, w, x, 0, z, .05); if (R() < .5) f.at(x, h, z, () => f.with({ color: TERRA }, () => f.lathe([[w * .8, 0], [0, w * 1.5]], 4)), Math.PI / 4); else f.at(x, h, z, () => dome(f, w * .52, { ribs: 6, color: VERD })); f.with({ color: '#ffb35a', glow: 1.6 }, () => { for (let q = 0; q < 3; q++) f.box(.2, .42, w + .06, x + (R() - .5) * w * .6, R() * h * .8, z, .01); }); } }, R() * 6, s); } add(f);
 
   // ---- the ball that has been falling for ever -----------------------------------------------
   const bg = new Geo(71); bg.paint({ color: '#e0a94e', rough: .22, vary: 0 }); bg.sphere(.26, 0, 0, 0, 28); bg.with({ color: '#8c4a2a' }, () => { bg.lathe([[.262, -.03], [.266, 0], [.262, .03]], 28); }); const ball = add(bg, inkMaterial(ws, { grain: .2, surface: 's.metal = .75;' })); let ballS = 1.6, ballSpin = 0, ballBeside = 0;
@@ -297,6 +298,7 @@ export function stairWorld(game: Game): World {
     placed(gm: Game) { place = { on: 'ground' }; rising = false; runDir = 0; anchor = climbedFrom = ring.nearest(gm.walker.pos); },
 
     update(gm: Game, dt) {
+      uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
       ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt);
       // overview: a full orbit while the picture stays closed

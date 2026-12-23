@@ -47,7 +47,7 @@ export function flight(g: Geo, n: number, w: number, rise: number, run: number, 
 }
 
 export function baluster(g: Geo, h = .72) {
-  g.with({ collide: false }, () => g.lathe([[.06, 0], [.06, .06], [.035, .1], [.075, .26], [.06, .38], [.03, .5], [.05, .58], [.03, .62], [.06, h - .05], [.06, h]], 8));
+  g.with({ collide: false }, () => g.lathe([[.055, 0], [.04, .1], [.075, .26], [.03, .5], [.052, .58], [.055, h]], 7));
 }
 /** Balustrade along +x, centred. */
 export function railing(g: Geo, len: number, o: { h?: number; step?: number; posts?: boolean } = {}) {

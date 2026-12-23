@@ -353,7 +353,7 @@ export function houseWorld(game: Game): World {
       look(gl, cam, gm); gl.render(scene, cam);
     },
     camera(gm, dt) { // from afar the open side of the house turns to the viewer
-      const o = gm.orbit, a = o.overview; if (a < .05) return; const eye = o.cam.position.clone().sub(V(10, 10, 10)).normalize(), want = eye.clone(); for (const c of ['x', 'y', 'z'] as const) want[c] = Math.max(want[c], .36); want.normalize(); if (want.distanceTo(eye) < .01) return;
+      const o = gm.orbit, a = o.overview; if (a < .05) return; const eye = o.cam.position.clone().sub(o.target).normalize(), want = eye.clone(); for (const c of ['x', 'y', 'z'] as const) want[c] = Math.max(want[c], .36); want.normalize(); if (want.distanceTo(eye) < .01) return;
       const k = 1 - Math.exp(-dt * 5 * a), d = eye.lerp(want, k).normalize().negate(), v = d.dot(o.up); o.pitch = Math.min(o.spec.maxPitch, Math.max(-1.2, Math.asin(Math.max(-1, Math.min(1, -v))))); o.dir.copy(d).addScaledVector(o.up, -v).normalize(); },
     update(gm, dt) {
       const k = gm.walker, f = k.grounded ? floorAt(k.pos) : -1, t = gm.time;
