@@ -253,7 +253,7 @@ export function discWorld(game: Game): World {
   const onRing = (deg: number): [number, C] => [BEACON[0], flat(round, CIRC * cos(deg / 180 * PI), CIRC * sin(deg / 180 * PI))];
   const onThread = (sd: number, t: number): [number, C] => { const h = cosh(t) * cosh(START); return [GATE, apply(gateIso, [sinh(t) / (1 + h), sd * cosh(t) * sinh(START) / (1 + h)])]; };
   /** Where the two threads and the nearest circle lie, for the lamp. */
-  const lead = { part: new V3(), ring: new V3() };
+  const lead: Record<'part' | 'ring', THREE.Vector3 | null> = { part: null, ring: null }, spot = (f: Iso | undefined, w: C) => { if (!f) return null; const q = apply(f, w); return new V3(q[0] * DISC, 0, q[1] * DISC); };
   const TILES: [number, C][] = [[0, flat(along(0), 2.5, 0)], ...[12, 84, 156, 228, 300].map(onRing), onThread(1, 2.4), onThread(-1, 2.4), onThread(1, -2.4), [31, flat(round, 5.4, 0)], [4, flat(about(2), 0, 0)], [24, flat(about(4), 0, 0)]];
   /** One in four of those tiles, by address, really holds it: near enough to be found, far enough to be a walk. */
   const chosen = (w: readonly number[]) => [...spell(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0) * 7) % 1009, 0) % 4 === 0;
@@ -278,7 +278,7 @@ export function discWorld(game: Game): World {
 
   const collider = new Collider();
   const world: World = {
-    key: 'disc', slides: () => true, name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, footing: { mode: 'fixed', edge: 'hold' },
+    key: 'disc', slides: () => true, name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, leads: () => lead, footing: { mode: 'fixed', edge: 'hold' },
     wonders: [
       { id: 'four', line: 'Four equal sides, four right angles, and not back.' },
       { id: 'five', line: 'Five right angles, and home.' },
@@ -317,7 +317,7 @@ export function discWorld(game: Game): World {
       for (const q of parts) sent(q.m, q.n);
       const pack = (m: THREE.InstancedMesh, i: number, f: Iso) => { e[0] = f.a[0]; e[1] = f.a[1]; e[2] = f.b[0]; e[3] = f.b[1]; e[4] = f.odd ? -1 : 1; e[5] = 0; m.setMatrixAt(i, M); };
       const list = (want: (k: number) => boolean) => tiles.filter((t) => t.d < 5 && want(kk ^ t.k)).map((t) => ({ t, f: then(view, t.iso) })).map((x) => ({ ...x, d: far(apply(x.f, [0, 0])) })).sort((a, b) => a.d - b.d);
-      const gates = list((k) => k === GATE).slice(0, COPIES), near = list((k) => BEACON.includes(k)).map((x) => ({ ...x, key: spell(times(word, x.t.w)) })), spires = near.sort((a, b) => +(b.key === ring.key) - +(a.key === ring.key) || a.d - b.d).slice(0, COPIES); gates.forEach((x, i) => pack(threadM, i, then(x.f, gateIso))); threadM.count = gates.length; spires.forEach((x, i) => pack(ringM, i, x.f)); ringM.count = spires.length; { const at = (v: THREE.Vector3, f: Iso | undefined, w: C) => { if (!f) return v.set(0, 0, 0); const q = apply(f, w); return v.set(q[0] * DISC, 0, q[1] * DISC); }; at(lead.part, gates[0]?.f, apply(gateIso, [0, 0])); at(lead.ring, near[0]?.f, [0, 0]); } threadM.instanceMatrix.needsUpdate = ringM.instanceMatrix.needsUpdate = true;
+      const gates = list((k) => k === GATE).slice(0, COPIES), near = list((k) => BEACON.includes(k)).map((x) => ({ ...x, key: spell(times(word, x.t.w)) })), spires = near.sort((a, b) => +(b.key === ring.key) - +(a.key === ring.key) || a.d - b.d).slice(0, COPIES); gates.forEach((x, i) => pack(threadM, i, then(x.f, gateIso))); threadM.count = gates.length; spires.forEach((x, i) => pack(ringM, i, x.f)); ringM.count = spires.length; lead.part = spot(gates[0]?.f, apply(gateIso, [0, 0])); lead.ring = spot(near[0]?.f, [0, 0]); threadM.instanceMatrix.needsUpdate = ringM.instanceMatrix.needsUpdate = true;
       if (shelfAt !== word) { shelfAt = word; shelf = TILES.map(([k]) => tiles.filter((t) => (kk ^ t.k) === k && chosen(times(word, t.w)))); }
       TILES.forEach(([, at], i) => { let best = 99, bp: C = [0, 0]; for (const t of shelf[i]) { const p = apply(then(view, t.iso), at), d = far(p); if (d < best) { best = d; bp = p; } } const s = 1 - bp[0] ** 2 - bp[1] ** 2; tesserae[i].p.set(bp[0] * DISC, best > 90 ? -50 : 0, bp[1] * DISC); tesserae[i].s = s; });
       let li = 0; for (const t of tiles) { if (t.d > 1.9 || li >= lamps.length) break; const f = then(view, t.iso); for (const l of lampSpots) { if (li >= lamps.length) break; const p = apply(f, [l.p[0] / DISC, l.p[2] / DISC]), s = 1 - p[0] ** 2 - p[1] ** 2, s0 = 1 - (l.p[0] ** 2 + l.p[2] ** 2) / DISC ** 2, q = lamps[li++]; q.p.set(p[0] * DISC, l.p[1] / s0 * s, p[1] * DISC); q.r = l.r * s; q.c.set('#ffb457').multiplyScalar(l.k * s); } } for (; li < lamps.length; li++) lamps[li].p.y = -1e3;
