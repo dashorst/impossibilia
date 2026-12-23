@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Collider, makeBvh, type Body, type Hit } from './collider';
+import { sent } from './cells';
 import { COMMON } from './glsl';
 import type { WorldShader } from './material';
 import { LAYER, type Pipeline } from './pipeline';
@@ -122,7 +123,7 @@ export class Echo {
   update(cam: THREE.PerspectiveCamera, at: THREE.Vector3, far = 160, keep?: (m: THREE.Matrix4) => boolean) {
     this.root.updateMatrixWorld(true); this.f.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let n = 0;
     for (const M of this.images) { this.c.copy(at).applyMatrix4(M); if (this.flip) this.c.applyMatrix4(this.flip); this.sp.set(this.c, this.radius); if (this.c.distanceTo(cam.position) > far || !this.f.intersectsSphere(this.sp) || (keep && !keep(M))) continue; for (const p of this.parts) p.to.setMatrixAt(n, this.m.multiplyMatrices(M, p.src.matrixWorld)); n++; }
-    for (const p of this.parts) { p.to.count = n; p.to.instanceMatrix.needsUpdate = true; }
+    for (const p of this.parts) sent(p.to, n);
   }
 }
 
@@ -159,7 +160,7 @@ export class Others {
     this.f.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const ax = c.x - cam.position.x, ay = c.y - cam.position.y, az = c.z - cam.position.z, a2 = ax * ax + ay * ay + az * az; this.seen.length = 0;
     for (const o of this.at) { this.s.center.set(c.x + o.x, c.y + o.y, c.z + o.z); this.s.radius = w * 1.74; const along = 1 + (o.x * ax + o.y * ay + o.z * az) / a2; if (along > 1.12 && this.s.center.distanceTo(cam.position) < far && this.f.intersectsSphere(this.s)) this.seen.push(o); }
     this.cut.min.set(c.x - w, c.y - w, c.z - w); this.cut.max.set(c.x + w, c.y + w, c.z + w); this.s.center.set(c.x, c.y, c.z); this.s.radius = w; const x0 = Math.round(c.x / L), y0 = Math.round(c.y / L), z0 = Math.round(c.z / L);
-    for (const p of this.parts) { let n = 0; for (let x = x0 - 2; x <= x0 + 2; x++) for (let y = y0 - 2; y <= y0 + 2; y++) for (let z = z0 - 2; z <= z0 + 2; z++) { t.set(x * L, y * L, z * L); this.b.copy(p.box).translate(t); if (this.round ? !this.b.intersectsSphere(this.s) : !this.cut.intersectsBox(this.b)) continue; for (const o of this.seen) if (n < 640) p.m.setMatrixAt(n++, this.M.makeTranslation(t.x + o.x, t.y + o.y, t.z + o.z)); } p.m.count = n; p.m.instanceMatrix.needsUpdate = true; }
+    for (const p of this.parts) { let n = 0; for (let x = x0 - 2; x <= x0 + 2; x++) for (let y = y0 - 2; y <= y0 + 2; y++) for (let z = z0 - 2; z <= z0 + 2; z++) { t.set(x * L, y * L, z * L); this.b.copy(p.box).translate(t); if (this.round ? !this.b.intersectsSphere(this.s) : !this.cut.intersectsBox(this.b)) continue; for (const o of this.seen) if (n < 640) p.m.setMatrixAt(n++, this.M.makeTranslation(t.x + o.x, t.y + o.y, t.z + o.z)); } sent(p.m, n); }
   }
 }
 
@@ -215,6 +216,6 @@ export class Swarm {
     fold(this.p.setFromMatrixPosition(M), this.eye, this.L, this.p); const L = this.L, r = this.keep ? 1 : this.far > L / 2 ? 1 : 0;
     for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) { this.q.set(this.p.x + x * L, this.p.y + y * L, this.p.z + z * L); if (this.keep ? !this.keep(this.q) : this.q.distanceToSquared(this.eye) > this.far * this.far) continue; if (this.n >= this.max) return; this.mesh.setMatrixAt(this.n, this.m.copy(M).setPosition(this.q)); this.mesh.setColorAt(this.n++, color); }
   }
-  end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
+  end() { sent(this.mesh, this.n); }
 }
 const WHITE = new THREE.Color(1, 1, 1);

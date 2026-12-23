@@ -6,6 +6,7 @@ import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
+import { sent } from '../engine/cells';
 import type { Game } from '../engine/game';
 import { comeBack, survey, toward } from '../engine/route';
 import type { Lamp, Leg, World } from '../engine/world';
@@ -306,7 +307,7 @@ export function discWorld(_game: Game): World {
       // every tile, near to far: which parts it needs, and its isometry packed into the instance slot
       const e = M.elements; e.fill(0); e[15] = 1; const eye = o.cam.position, look = new V3(); o.cam.getWorldDirection(look); const wide = o.dist > 26, trim = 1 + .22 * o.overview;
       for (const t of tiles) { const f = then(view, t.iso), k = kk ^ t.k, c = apply(f, [0, 0]), d = far(c), s = 1 - c[0] ** 2 - c[1] ** 2; if (!wide && d > D0) { const x = c[0] * DISC - eye.x, z = c[1] * DISC - eye.z; if (x * look.x - eye.y * look.y + z * look.z < -26 * s) continue; } e[0] = f.a[0]; e[1] = f.a[1]; e[2] = f.b[0]; e[3] = f.b[1]; e[4] = f.odd ? -1 : 1; e[5] = ((k * 37) % 101) / 101; for (const q of parts) if (d * trim >= q.from && (d * trim < q.to || q.to === D2) && (!q.pick || q.pick(k)) && q.n < q.m.instanceMatrix.count) q.m.setMatrixAt(q.n++, M); }
-      for (const q of parts) { q.m.count = q.n; q.m.instanceMatrix.needsUpdate = true; }
+      for (const q of parts) sent(q.m, q.n);
       const pack = (m: THREE.InstancedMesh, i: number, f: Iso) => { e[0] = f.a[0]; e[1] = f.a[1]; e[2] = f.b[0]; e[3] = f.b[1]; e[4] = f.odd ? -1 : 1; e[5] = 0; m.setMatrixAt(i, M); };
       const list = (want: (k: number) => boolean) => tiles.filter((t) => t.d < 5 && want(kk ^ t.k)).map((t) => ({ t, f: then(view, t.iso) })).map((x) => ({ ...x, d: far(apply(x.f, [0, 0])) })).sort((a, b) => a.d - b.d).slice(0, COPIES);
       const gates = list((k) => k === GATE), spires = list((k) => BEACON.includes(k)); gates.forEach((x, i) => pack(threadM, i, then(x.f, gateIso))); threadM.count = gates.length; spires.forEach((x, i) => pack(ringM, i, x.f)); ringM.count = spires.length; threadM.instanceMatrix.needsUpdate = ringM.instanceMatrix.needsUpdate = true;

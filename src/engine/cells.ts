@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+/** Draw the first n copies, and send only those to the graphics card: the tables are made for the worst case and mostly empty. */
+export function sent(m: THREE.InstancedMesh, n: number) {
+  m.count = n; if (!n) return; for (const [a, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3]] as const) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * size); a.needsUpdate = true; }
+}
 /** Draws one mesh once per group element, nearest first, skipping copies outside the view. */
 export class Cells {
   readonly meshes: THREE.InstancedMesh[]; private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private sp = new THREE.Sphere(); private box = new THREE.Box3(); private at = new THREE.Box3(); private pool: { m: THREE.Matrix4; d: number }[]; private vis: { m: THREE.Matrix4; d: number }[] = [];
@@ -13,7 +17,7 @@ export class Cells {
   cull(cam: THREE.PerspectiveCamera, margin = 1.25, within: { intersectsBox(b: THREE.Box3): boolean } | null = null) {
     this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const eye = cam.position, vis = this.vis; vis.length = 0;
     for (const c of this.pool) { const m = c.m, s = m.getMaxScaleOnAxis(); this.sp.center.copy(this.center).applyMatrix4(m); this.sp.radius = this.radius * s * margin; if (this.fr.intersectsSphere(this.sp) && (!within || within.intersectsBox(this.at.copy(this.box).applyMatrix4(m)))) { c.d = this.sp.center.distanceTo(eye) - this.sp.radius; vis.push(c); } }
-    vis.sort((a, b) => a.d - b.d); for (const mesh of this.meshes) { let n = 0; for (const v of vis) { if (v.d > mesh.userData.maxDist) break; if (v.d < mesh.userData.minDist) continue; mesh.setMatrixAt(n++, v.m); } mesh.count = n; mesh.instanceMatrix.needsUpdate = true; }
+    vis.sort((a, b) => a.d - b.d); for (const mesh of this.meshes) { let n = 0; for (const v of vis) { if (v.d > mesh.userData.maxDist) break; if (v.d < mesh.userData.minDist) continue; mesh.setMatrixAt(n++, v.m); } sent(mesh, n); }
   }
 }
 /** Translations of a cubic lattice, (2n+1)^3 of them. */
