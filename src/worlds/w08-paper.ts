@@ -292,7 +292,7 @@ export function paperWorld(game: Game): World {
     if (edge || edge0) { // the paper stays where it is and everything else goes round: the eye, the cloak and the tape turn with the walker
       const T = carry(f0, f), q = new THREE.Quaternion().setFromRotationMatrix(T); gm.orbit.dir.applyQuaternion(q); gm.avatar.transform(T); k.fwd.applyQuaternion(q); if (edge) d.round = 0;
     } else if (d.round >= 0 && (d.round += r.moved) > .8) { d.round = -1; gm.wonder('leaf'); }
-    inked += r.moved; gm.measure('flat', inked / 6); if (inked > 6) gm.wonder('flat'); if (sinceDoor >= 0 && (sinceDoor += r.moved) > 2) { sinceDoor = -1; gm.wonder('door'); } if (d.strip === climb && f.p.y - d.from > .5) gm.measure('climb', (f.p.y - d.from) / 12);
+    inked += r.moved; gm.measure('flat', inked / 6); if (inked > 6) gm.wonder('flat'); if (sinceDoor >= 0 && (sinceDoor += r.moved) > .5) { sinceDoor = -1; gm.wonder('door'); } if (d.strip === climb && f.p.y - d.from > .5) gm.measure('climb', (f.p.y - d.from) / 12);
     if (r.dir) k.fwd.lerp(f.t.clone().multiplyScalar(d.dir).addScaledVector(f.Y, -f.t.dot(f.Y) * d.dir), 1 - Math.exp(-dt * 14)); k.fwd.addScaledVector(f.Y, -k.fwd.dot(f.Y)).normalize(); k.up.copy(f.Y); k.vel.copy(f.t).multiplyScalar(d.dir * k.speed); k.grounded = true;
     slide.multiplyScalar(Math.exp(-dt * 9)); k.pos.copy(f.p).add(slide); lastPage = f;
     const e = d.strip.closed ? -1 : d.s >= d.strip.length - 1e-4 ? 1 : d.s <= 1e-4 ? 0 : -1, gate = e < 0 ? null : d.strip.ends[e as 0 | 1]; if (!gate || !go || coolT >= 0 && !gate.join) return;
@@ -301,7 +301,7 @@ export function paperWorld(game: Game): World {
     else if (gate.join) { d.strip = gate.join.strip; d.s = gate.join.s; d.dir = Math.sign(w.dot(d.strip.at(d.s, 1).t)) || 1; }
     else if (gate.link) { // the same door on another sheet: carry the camera across so that only the surroundings change
       const t = gate.link.strip, s = gate.link.end ? t.length : 0, b = t.at(s, gate.link.end ? -1 : 1), T = carry(f, b);
-      k.transform(T); gm.orbit.transform(T); gm.avatar.transform(T); drawn = { ...d, strip: t, s, dir: gate.link.end ? -1 : 1, round: -1 }; k.pos.copy(b.p); lastPage = b; slide.set(0, 0, 0); if (sinceDoor < 0) sinceDoor = 0; coolT = .25; gm.ripple(b.p);
+      k.transform(T); gm.orbit.transform(T); gm.avatar.transform(T); drawn = { ...d, strip: t, s, dir: gate.link.end ? -1 : 1, round: -1 }; k.pos.copy(b.p); lastPage = b; slide.set(0, 0, 0); if (sinceDoor < 0) sinceDoor = 0; coolT = .25; if (gm.got('door')) gm.ripple(b.p);
     } else if (gate.out) leave(gm, gate.out.clone(), gate.face!);
   };
   /** Into a drawing: against a face, round its edge, or in at the end of a line. */

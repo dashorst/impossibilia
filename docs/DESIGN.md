@@ -38,9 +38,11 @@ you have experienced them) and twelve *tesserae* (floating pieces of that world'
 ring and one line of small type that fades. `Tab` opens the folio, the only screen in the game.
 
 What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when
-the count breaks. Six wonders finish a plate. Its band is stitched on the cloak, its picture in the folio gets its colours,
-and a sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it. The
-twelve tiles are a second layer for who wants to stay: they frame the picture and turn the print white on black.
+the count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or
+has found nothing for three minutes. At the fifth wonder a sheet of paper with a picture of the next unfinished plate unrolls
+in the air nearby, which is the door to it: nobody has to find the last one to go on. Six wonders finish a plate. Its band is
+stitched on the cloak and its picture in the folio gets its colours. The twelve tiles are a second layer for who wants to
+stay: they frame the picture and turn the print white on black.
 
 ## The ending
 

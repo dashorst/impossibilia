@@ -25,7 +25,7 @@ export class Game {
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
-  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
+  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; /** Wonders of this place that somebody came near to. */ readonly nearly = new Set<string>(); private gauge = 0; private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
   private ringSpeed = 34; private ringEnd = 520; private ringWide = 1; private fallen = 0; private returning = false; private homing = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
@@ -72,7 +72,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.nearly.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
     this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
@@ -108,7 +108,9 @@ export class Game {
     this.ripple(at ?? this.walker.pos); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
   }
   /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. Safe to call every frame. */
-  measure(id: string, part: number) { if (part > this.gauge && !this.got(id)) this.gauge = part; }
+  measure(id: string, part: number) { if (this.got(id)) return; if (part > this.gauge) this.gauge = part; if (part > .4) this.close(id); }
+  /** Worlds tell here that somebody has come near a wonder without getting it. The folio says outright what is still to be done. */
+  close(id: string) { this.nearly.add(id); }
   /** Keep the next picture as the print of this world. */
   keep() { this.proof = true; }
   ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 34; this.ringEnd = 520; this.ringWide = 1; }
@@ -124,7 +126,8 @@ export class Game {
   /** Whether P shows this place as a print. */
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
-    const w = this.world; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key) || w.wonders.some((x) => !this.got(x.id))) return;
+    const w = this.world, left = w.wonders.filter((x) => !this.got(x.id)).length; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key)) return;
+    if (left) { if (left === 1) this.sheet.call(9); return; }   // nobody has to find the last one to go on
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */

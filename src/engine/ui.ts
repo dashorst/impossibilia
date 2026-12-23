@@ -8,7 +8,7 @@ export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'Th
 export const LAST = 'What It Comes To';
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
 /** Seconds without a find after which the folio speaks plainly. */
-const PLAIN = 240;
+const PLAIN = 180;
 const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
 const CSS = `
 #cap,#ttl,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
@@ -64,7 +64,7 @@ export class Ui {
       b.append(picture(i, KEYS[i], f / 6), name, pip); b.onclick = () => { this.toggle(false); g.go(i); }; p.append(b);
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
-    const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? ['']; l.append(mk('li', got ? '' : 'no', got ? x.line : g.stuck > PLAIN && plain ? plain : hint)); }
+    const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? ['']; l.append(mk('li', got ? '' : 'no', got ? x.line : (g.stuck > PLAIN || g.nearly.has(x.id)) && plain ? plain : hint)); }
     const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. The number keys go straight to a plate. Shift runs, Space jumps, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come.`);
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${this.spent()}. None of it can be built.`;
     const on = mk('button', `on${g.index >= PLATES ? ' here' : ''}`); on.append(picture(PLATES, 'coda', g.save.found.coda ? 1 : 0), mk('span', '', LAST)); on.onclick = () => { this.toggle(false); g.go(PLATES); };

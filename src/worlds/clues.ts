@@ -11,7 +11,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   canal: {
     down: ['Follow the water all the way.', 'Walk along the canal in one direction, over 140 m, until you are back where you began.'],
     sluice: ['This canal has no other source than its own end.', 'Stand on the round stone by the red gate, at the first bridge. Then watch the water above the gate.'],
-    moon: ['Behind one round gate it is already night.', 'Past the well lies an evening island. Walk out on the moonlight to its end, and look at the moon.'],
+    moon: ['Behind one round gate it is evening. The moon lays a road on the water.', 'Go through the round gate past the well. On the far side of the evening island, walk out over the water on the strip of moonlight, to its end.'],
     wake: ['The boats take passengers.', 'Walk up to the water. A boat comes; keep walking and you are in it. Stay aboard for one round.'],
     season: ['The round pool does not keep the same time as you.', 'Go to the island with the maple tree, stand at the round pool and look into the water.'],
     well: ['Not every well is for water.', 'On the island with the tiled frame there is an open well. Walk into it.'],
@@ -38,7 +38,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     through: ['Something comes up out of the well that does not belong on this side.', 'Walk up the steps of the well, by day or by night, and jump in.'],
     fence: ['Lean on the fence, and wait for the light to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
     twin: ['There is a tree with a tree beneath it. Meet both.', 'Walk up to the giant tree near the day well, and to the giant tree near the night well.'],
-    edge: ['Walk where the grass ends, until you know the place again.', 'Walk along the fence, twice round. You may leave it and come back: every stretch counts once.'],
+    edge: ['Follow the fence. Its lamps light up where you have been.', 'Walk along the fence until every lamp on it is lit, twice round. You may leave it and come back: a lamp stays lit.'],
   },
   town: {
     in: ['Follow the street all the way round.', 'Walk along the high street, either way, until you have been round the whole town once.'],
@@ -59,7 +59,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   paper: {
     flat: ['The drawings are open. Step in.', 'Walk straight into any drawing that stands upright, and go on along it.'],
     climb: ['Somebody has drawn a stair.', 'A tall folded picture stands where the street ends. Step into it and follow its stair to the top.'],
-    door: ['Drawn doors open too.', 'Big prints hang along the left side of the table. Step into one, hold up at the stair, and walk into the door at its top.'],
+    door: ['In the big prints a stair goes up to a door.', 'Big prints hang along the left side of the table. Step into one, hold up at the stair, and walk into the door at its top.'],
     leaf: ['A sheet of paper has two sides.', 'Step into any upright drawing, walk to the side edge of the sheet, and keep walking.'],
     thin: ['One street is longer than the paper it is on.', 'Far along the left side of the table stands a white frame with a street in it. Walk down that street and out of the gate at its end.'],
     table: ['On this table lies a drawing of this table.', 'It lies at the far end on the right, where the long scroll comes down. Walk about on it.'],

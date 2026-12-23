@@ -13,7 +13,7 @@ const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2
   float on = min(smoothstep(0., w.x, min(in0.x, 1. - in0.x)), smoothstep(0., w.y, min(in0.y, 1. - in0.y))); vec3 pic = texture(tPlate, in0).rgb; pic *= pic;
   s.albedo = mix(vec3(.86, .79, .64), pic, on * uShown); s.emissive += s.albedo * mix(.16, .55, on * uShown); s.rough = .9; s.hatch *= 1. - on; }`;
 
-/** When a place is finished, a sheet of paper unrolls in the air near the walker with a picture of the next one on it. Whoever walks into it goes there. */
+/** When a place is finished, or all but one thing in it is found, a sheet of paper unrolls in the air near the walker with a picture of the next one on it. Whoever walks into it goes there. */
 export class Sheet {
   readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 } };
   /** Where it hangs: the middle of its lower edge. */
@@ -28,7 +28,7 @@ export class Sheet {
   /** Where it leads from place i: the next unfinished plate, then the place behind the last one, and after that nowhere. */
   static next(g: Game) { if (g.index >= PLATES) return -1; for (let d = 1; d < PLATES; d++) { const i = (g.index + d) % PLATES; if (!g.done(i)) return i; } return g.open(PLATES) && !g.save.found.coda ? PLATES : -1; }
   /** Hang it out as soon as there is room. */
-  call(seconds: number) { this.wait = seconds; this.to = -2; }
+  call(seconds: number) { if (this.at) return; this.wait = seconds; this.to = -2; }
   /** From the nearest sheet to the walker. */
   near(g: Game) { const a = this.at!; return this.copies.map((C) => g.walker.pos.clone().applyMatrix4(C.clone().invert()).sub(a.p)).reduce((x, y) => x.lengthSq() < y.lengthSq() ? x : y); }
   get shown() { return this.at !== null; }
