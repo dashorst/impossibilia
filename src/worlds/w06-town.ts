@@ -154,7 +154,7 @@ export function townWorld(game: Game): World {
 
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, copies: [-2, -1, 0, 1].map(G), look: LOOKS,
-    cam: { ...CAM, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45 },
+    cam: { ...CAM, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
     spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate() },
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {

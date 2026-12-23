@@ -4,6 +4,9 @@ import type { Body, Collider } from './collider';
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), d = V(), e = V(); const q = new THREE.Quaternion();
 
+/** The highest thing that can be climbed: a jump and the step up at the top of it. */
+const DROP = 1.7;
+
 /** How the ground treats the walker. */
 export interface Footing {
   /** 'fixed': up never changes by walking. 'cling': up follows the surface, around edges and up walls. */
@@ -16,6 +19,8 @@ export interface Footing {
   sided?: boolean;
   /** Walking straight at something waist-high turns the walker along it instead of stopping them. */
   skirt?: boolean;
+  /** Cling mode: whether the walker goes round an edge onto the next face. Default yes. A sheet with only one face says no, or a doorstep would turn them through it. */
+  round?: boolean;
   /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
   climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
 }
@@ -50,7 +55,21 @@ export class Walker {
     if (jump && this.grounded) { this.vy = this.jumpSpeed * s; this.grounded = false; this.airTime = 0; this.body = null; }
     const len = this.vel.length() * dt, n = Math.max(1, Math.ceil(len / (.12 * s))), before = b.copy(this.pos).clone();
     for (let i = 0; i < n; i++) this.slide(col, this.vel.clone().multiplyScalar(dt / n), dt / n);
+    if (!this.body && (this.footing.mode === 'fixed' || this.footing.round === false)) this.keepOff(col);   // who can walk up a wall may also stand right at it
     this.speed = before.distanceTo(this.pos) / Math.max(dt, 1e-4) / s; if (this.speed < 40) this.travelled += this.speed * dt;
+  }
+
+  /** Whoever walks nearly along a wall meets it at so flat an angle that they could creep into it. This holds them a little way off on every side. */
+  keepOff(col: Collider) {
+    const s = this.scale, R = .22 * s, side = c.crossVectors(this.up, this.fwd).normalize().clone();
+    for (let it = 0; it < 2; it++) {
+      let deep = .01 * s, off = null as THREE.Vector3 | null;
+      for (const y of [.66, 1.15]) for (let i = 0; i < 8; i++) {
+        const t = i * Math.PI / 4, dir = d.copy(this.fwd).multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t)), h = col.cast(a.copy(this.pos).addScaledVector(this.up, y * s), dir, R);
+        if (!h || h.body || Math.abs(h.n.dot(this.up)) > .55) continue; const n = h.n.addScaledVector(this.up, -h.n.dot(this.up)).normalize(), into = R - h.dist * Math.abs(dir.dot(n)); if (into > deep) { deep = into; off = n; }
+      }
+      if (!off) return; off.multiplyScalar(Math.min(deep, .05 * s)); if (this.grounded && !col.cast(a.copy(this.pos).add(off).addScaledVector(this.up, .62 * s), d.copy(this.up).negate(), 1.16 * s)) return; this.pos.add(off);
+    }
   }
 
   private slide(col: Collider, mv: THREE.Vector3, h: number) {
@@ -70,8 +89,10 @@ export class Walker {
     }
     if (!this.grounded) { this.air(col, mv, h); return; }
     if (this.ground(col, mv)) return;
-    if (this.footing.mode === 'cling') { if (this.wrapEdge(col, mv)) return; mv.multiplyScalar(-.2); this.pos.add(mv); return; }
+    if (this.footing.mode === 'cling' && this.footing.round !== false) { if (this.wrapEdge(col, mv)) return; mv.multiplyScalar(-.2); this.pos.add(mv); return; }
     if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
+    // whatever a jump gets onto, a step gets off again
+    const low = col.cast(a.copy(this.pos).add(mv).addScaledVector(up, .62 * s), b.copy(up).negate(), (.62 + DROP) * s); if (low && low.n.dot(up) > .5) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     // edge holds: try sliding along it
     for (const sgn of [1, -1]) for (const ang of [.5, 1, 1.35]) { const m = e.copy(mv).applyAxisAngle(up, sgn * ang).multiplyScalar(Math.cos(ang)); if (this.ground(col, m)) return; }
   }

@@ -332,7 +332,7 @@ export function meadowWorld(game: Game): World {
 
   const world: World = {
     key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps, route,
-    footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false },
+    footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false, round: false },
     wonders: [
       { id: 'under', line: 'One lap, and you stand under the place you left.' },
       { id: 'home', line: 'Two laps, and it is the same afternoon.' },
@@ -347,8 +347,8 @@ export function meadowWorld(game: Game): World {
     spawn, tile: [[-1, -.35], [-.5, -.62], [0, -.35], [.5, -.08], [1, -.35], [1, .35], [.5, .62], [0, .35], [-.5, .08], [-1, .35]], tileColor: '#e2703a',
 
     move(gm: Game, wish, run, jump, dt) {
-      const k = gm.walker; k.step(collider, wish, run, jump, dt); let q = locate(k.pos, k.up); const lim = W - 1.02;
-      if (Math.abs(q.v) > lim) { const f = frame(q.u); k.pos.addScaledVector(f.a, Math.sign(q.v) * lim - q.v); const vo = k.vel.dot(f.a); if (vo * q.v > 0) k.vel.addScaledVector(f.a, -vo); q = locate(k.pos, k.up); }
+      const k = gm.walker, from = k.pos.clone(); k.step(collider, wish, run, jump, dt); let q = locate(k.pos, k.up); const lim = W - 1.02;
+      if (Math.abs(q.v) > lim) { const f = frame(q.u); k.pos.addScaledVector(f.a, Math.sign(q.v) * lim - q.v); const vo = k.vel.dot(f.a); if (vo * q.v > 0) k.vel.addScaledVector(f.a, -vo); k.keepOff(collider); q = locate(k.pos, k.up); if (Math.abs(q.v) > lim + .04) { k.pos.copy(from); q = locate(k.pos, k.up); } }   // the gap between a house and the fence ends somewhere
       if (k.grounded || q.h < 0) { const g0 = collider.cast(k.pos.clone().addScaledVector(k.up, .7), k.up.clone().negate(), 1.3); if (g0 && (k.grounded || k.vy <= 0)) { k.pos.copy(g0.p); if (!k.grounded) { k.grounded = true; k.vy = 0; } } }
       const du = wrapU(q.u - here.u); cover += du; here = q;
       if (Math.abs(cover - start) >= LAP) gm.wonder('under'); if (Math.abs(cover - start) >= ALL) gm.wonder('home');

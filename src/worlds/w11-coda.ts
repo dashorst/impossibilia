@@ -60,7 +60,7 @@ export function codaWorld(game: Game): World {
   const f0 = frame(SPAWN), away = V(0, 0, -1);
   const world: World = {
     key: 'coda', name: LAST, look: EMPTY.look, shader: ws, scene, collider: new Collider(hull),
-    footing: { mode: 'cling', edge: 'hold', normal: (p, n) => upAt(locate(p, here).s, n), climb: () => false },
+    footing: { mode: 'cling', edge: 'hold', normal: (p, n) => upAt(locate(p, here).s, n), climb: () => false, round: false },
     cam: { ...CAM, start: 8, pitch: .1, minPitch: -.55, max: 190, focus: V(0, -17, 0), focusFrom: 24, focusTo: 105, fov: 52, from: 45 },
     spawn: { p: f0.p, up: f0.n, fwd: f0.t }, wonders: [{ id: 'zero', line: 'All of it measured. It comes to nothing.' }], tile: [[-1, -.5], [1, -.5], [1, .5], [-1, .5]], tileColor: '#f3b21c', tesserae: [], lamps: [...emblems.lamps, ...parade.lamps],
     sound: hear, canon: () => 1 + Math.round(parade.gathered * 4),

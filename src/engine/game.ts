@@ -13,6 +13,8 @@ import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 /** Things the game tells the outside (sound, captions, folio, tests). */
 export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
 
+interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
+
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
   world!: World; index = -1; avatar!: Avatar; time = 0; paused = false;
@@ -22,7 +24,7 @@ export class Game {
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper. */
   print = false;
-  private ringSpeed = 34; private fallen = 0; private returning = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }[] = [];
+  private ringSpeed = 34; private fallen = 0; private returning = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
 
@@ -44,7 +46,7 @@ export class Game {
   private catchFall(dt: number) {
     const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
     if (k.grounded) { this.fallen = 0; this.returning = false; if (k.body) return; const [last] = this.steps, d = last ? last.p.distanceTo(k.pos) / k.scale : 1e9; if (d > 6) this.steps = [now(), now()]; else if (d > 1.5) this.steps = [now(), last]; return; }
-    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) this.pending = this.index;
+    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
   }
   private dropIn() {
     const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
@@ -60,7 +62,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = false; this.steps = [door, door]; this.print = false; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = false; this.steps = [door, door]; this.print = false; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
     this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
@@ -135,7 +137,7 @@ export class Game {
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.catchFall(dt);
     this.avatar.update(k, w.collider, this.time, dt);
-    o.update(k, inp, w.collider, dt); w.camera?.(this, dt); w.update?.(this, dt);
+    o.update(k, inp, w.collider, dt); if (o.reach < 1.1) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.showWay(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { this.pipe.ring.w += dt * this.ringSpeed * (.35 + this.pipe.ring.w * .03); this.pipe.ringWidth = 11 + this.pipe.ring.w * .3; if (this.pipe.ring.w > 520) this.pipe.ring.w = -1; }
     U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.reach, 26) * .07) * k.scale * THREE.MathUtils.smoothstep(o.reach, 2.6, 4.4), o.reach > 2.6 && o.overview < .35 ? 1 : 0, Math.min(5.5, Math.max(.01, o.reach - 2.6)) * k.scale, 0);

@@ -217,7 +217,7 @@ export function canalWorld(game: Game): World {
   const world: World = {
     key: 'canal', name: 'The Perpetual Canal', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: [-.42, .5, -.62], sunColor: '#fff0cc', sunPower: 2.6, skyAmb: '#8ccbd2', midAmb: '#93b8b4', lowAmb: '#5c8076', ambPower: .6, zenith: '#2a93a0', horizon: '#ffe0a6', nadir: '#a4d2c6', skyPower: 1.42, cloud: [.5, .3, .8, 1], cloudTint: '#f7f6e2', fogColor: '#d3f0df', fog: [.0024, .022, LAKE, .2], mist: [.05, LAKE - 1.6, .16, .012], mistColor: '#f4fffb', shafts: .5, exposure: .86, contrast: 1.12, saturation: 1.18, shadowTint: '#d3ecf0', highTint: '#fffdf4', bloom: .3, hatch: .55, outline: .5, vignette: .34, aoTint: '#12302c', aoRadius: 1.7 },
-    cam: { ...CAM, start: 8.5, pitch: .3, max: 110, focus: V3(0, -1, 0), focusFrom: 14, focusTo: 50, minPitch: -.3 },
+    cam: { ...CAM, start: 8.5, pitch: .3, max: 110, focus: V3(0, -1, 0), focusFrom: 14, focusTo: 50, minPitch: -.3, sill: .3 },
     spawn: { p: local(0, 0, .3), fwd: inward[0].clone() },
     tile: [[1, 0], [.62, .3], [.5, .87], [.05, .69], [-.5, .87], [-.57, .39], [-1, 0], [-.62, -.3], [-.5, -.87], [-.05, -.69], [.5, -.87], [.57, -.39]], tileColor: '#2fa58c',
 

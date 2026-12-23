@@ -3,18 +3,26 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number }
+export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
+/** Up to this distance the eye respects walls. Further out it looks at the structure and passes through. */
+const NEAR = 14;
+/** How far the eye climbs, in steps, to keep this many metres between itself and the walker. The last step looks straight down. */
+const RAISES = [0, .3, .6, .9, 9], ROOM = 4.5, OVER = 1.5;
+/** Closer than this it looks for another side, at these angles. */
+const PINNED = 2, SIDES = [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.7];
+/** The middle and the corners of the picture. */
+const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /** Third-person orbit whose idea of "up" follows the walker without ever snapping. */
 export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
-  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false;
+  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private slip = 0;
   reset(w: Walker, spec: CamSpec) {
-    this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1;
+    this.spec = spec; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = this.slip = 0;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
@@ -38,17 +46,35 @@ export class Orbit {
     if (this.overview > .8) this.wasFar = true; if (this.wasFar && this.overview < .7) { if (this.pitch > .15 || tilt) this.wasFar = false; else this.pitch += (.18 - this.pitch) * (1 - Math.exp(-dt * 5)); }
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
-    const v = this.dir.clone().multiplyScalar(Math.cos(this.pitch)).addScaledVector(this.up, -Math.sin(this.pitch)), D = this.dist * w.scale;
-    let pull = 1;
-    if (col && this.dist < 14) { const h = col.cast(this.target, v.clone().negate(), D + .3); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, v, D, h.dist))) pull = Math.max(.12, (h.dist - .3) / D); }
-    this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 16 : 3)));
+    // with a wall behind the walker the eye climbs over them; only where that gives no room either does it come closer
+    let v = this.view(this.pitch + this.raise), pull = 1;
+    if (col && this.dist < NEAR) {
+      const rays = this.dist * w.scale; let best = -1, up = 0;
+      for (const q of RAISES) { const r = Math.min(q, OVER - this.pitch), f = this.free(w, col, this.view(this.pitch + r), rays); if (f > best + .12) { best = f; up = Math.max(0, r); } if (r < q || f >= Math.min(1, ROOM / this.dist)) break; }
+      this.raise += (up - this.raise) * (1 - Math.exp(-dt * (up > this.raise ? 8 : 1.6))); v = this.view(this.pitch + this.raise); pull = this.free(w, col, v, rays);
+      // pinned in a corner it swings round to the side with the most room, as long as nobody is steering it
+      if (yaw || best * this.dist > PINNED) this.slip = 0; else if (!this.slip) { let room = best * this.dist + .8; for (const a of SIDES) { const q = v.clone().applyAxisAngle(this.up, a), f = this.free(w, col, q, rays) * this.dist; if (f > room) { room = f; this.slip = a; } } }
+      if (this.slip) { const a = Math.sign(this.slip) * Math.min(Math.abs(this.slip), dt * 1.8); this.dir.applyAxisAngle(this.up, a); this.slip -= a; }
+    } else this.raise *= Math.exp(-dt * 3);
+    if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
+    const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? 4 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
+  private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
+  /** Which part of the way from the walker back to the eye is open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */
+  private free(w: Walker, col: Collider, v: THREE.Vector3, D: number) {
+    const side = this.up.clone().cross(v).normalize(), rise = v.clone().cross(side).normalize(), m = .2 * w.scale; let f = 1;
+    for (const [x, y] of LENS) {
+      const back = v.clone().multiplyScalar(-D).addScaledVector(side, x * m).addScaledVector(rise, y * m), far = back.length(); back.divideScalar(far);
+      const h = col.cast(this.target, back, far + .3 * w.scale); if (h && (Math.abs(h.n.dot(this.up)) > .55 || !this.slight(w, col, back, far, h.dist))) f = Math.min(f, Math.max(.1, (h.dist - .3 * w.scale) / far));
+    }
+    return f;
+  }
   /** A railing or a post between eye and walker is seen past or cut open by the material; only walls, floors and ceilings push the camera in. */
-  private slight(w: Walker, col: Collider, v: THREE.Vector3, D: number, near: number) {
-    const far = col.cast(this.target.clone().addScaledVector(v, -D), v, D); if (!far || D - near - far.dist > .7 * w.scale) return false;
-    const back = v.clone().negate(), side = back.clone().cross(this.up).normalize(), free = (o: THREE.Vector3, m: number) => !col.cast(this.target.clone().addScaledVector(o, m * w.scale), back, D);
+  private slight(w: Walker, col: Collider, back: THREE.Vector3, D: number, near: number) {
+    const far = col.cast(this.target.clone().addScaledVector(back, D), back.clone().negate(), D); if (!far || D - near - far.dist > .7 * w.scale) return false;
+    const side = back.clone().cross(this.up).normalize(), free = (o: THREE.Vector3, m: number) => !col.cast(this.target.clone().addScaledVector(o, m * w.scale), back, D);
     return free(this.up, .9) || (free(side, .7) && free(side, -.7));
   }
   transform(M: THREE.Matrix4) { this.dir.transformDirection(M); this.up.transformDirection(M); this.target.applyMatrix4(M); this.cam.applyMatrix4(M); this.cam.scale.set(1, 1, 1); this.cam.updateMatrixWorld(); }
