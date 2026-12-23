@@ -107,8 +107,9 @@ float sunShadow(vec3 wp, vec3 n, float dither){
 /** Engraved line work. p and n live in the space of the object, so lines stay glued to moving or bent surfaces. */
 export const HATCH = /* glsl */ `
 uniform float uHatchPx;
-float hatchLines(float c, float width, float wob){
-  float fw = length(vec2(dFdx(c), dFdy(c))) + 1e-6;
+/** How much c changes from one pixel to the next. A derivative means nothing inside a branch, so it is taken before one. */
+float spread(float c){ return length(vec2(dFdx(c), dFdy(c))) + 1e-6; }
+float hatchLines(float c, float fw, float width, float wob){
   float o = log2(fw * uHatchPx);
   float fo = floor(o), t = o - fo;
   float s = exp2(-fo);
@@ -120,6 +121,7 @@ float hatchLines(float c, float width, float wob){
   float aa = fw * s * 2.;
   return smoothstep(w - aa, w + aa, d);        // 1 paper, 0 ink
 }
+float hatchLines(float c, float width, float wob){ return hatchLines(c, spread(c), width, wob); }
 float engrave(vec3 p, vec3 n, float tone){
   vec3 a = pow(abs(n), vec3(6.)); a /= a.x + a.y + a.z + 1e-5;
   float wob = (texture(uNoise, p * .11).r - .5) * .9;
@@ -127,19 +129,13 @@ float engrave(vec3 p, vec3 n, float tone){
   float t2 = sat((.46 - tone) * 1.5);
   float t3 = sat((.2 - tone) * 2.2);
   float side = a.x + a.z;
-  float r = 1.;
+  float r = 1.; vec3 px = dFdx(p), py = dFdy(p); bool lies = a.y > side;
   // walls carry level lines, floors carry diagonal lines; every factor is a multiple of .1, so a period of 100 units is seamless
   float wall = hatchLines(p.y, t1 * .74, wob);
   float floorL = hatchLines((p.x + p.z) * .7, t1 * .66, wob);
   r *= mix(floorL, wall, step(a.y, side));
-  if (t2 > 0.) {
-    float d = mix((p.x - p.z) * .7, (a.x > a.z ? p.z : p.x) * .8 + p.y * .6, step(a.y, side));
-    r *= hatchLines(d, t2 * .72, wob);
-  }
-  if (t3 > 0.) {
-    float d = mix(p.x, (a.x > a.z ? p.z : p.x) * .8 - p.y * .6, step(a.y, side));
-    r *= hatchLines(d, t3 * .7, wob);
-  }
+  if (t2 > 0.) { vec3 k = lies ? vec3(.7, 0., -.7) : a.x > a.z ? vec3(0., .6, .8) : vec3(.8, .6, 0.); r *= hatchLines(dot(p, k), length(vec2(dot(px, k), dot(py, k))) + 1e-6, t2 * .72, wob); }
+  if (t3 > 0.) { vec3 k = lies ? vec3(1., 0., 0.) : a.x > a.z ? vec3(0., -.6, .8) : vec3(.8, -.6, 0.); r *= hatchLines(dot(p, k), length(vec2(dot(px, k), dot(py, k))) + 1e-6, t3 * .7, wob); }
   return r;
 }
 `;

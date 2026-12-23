@@ -22,16 +22,17 @@ const CSS = `
 
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: string[] = []; private busy = 0; private wet = 0;
+  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: string[] = []; private busy = 0; private wet = 0; /** Seconds until the way on opens by itself after the last plate. It waits while the folio is read. */ private due = 0; private told = false;
   constructor(private g: Game, private worlds: WorldFactory[]) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
     g.on('wonder', (e) => this.say(e.line));
-    g.on('complete', (e) => { if (e.count < PLATES) this.say(e.count === 1 ? 'This plate is finished. It is on your cloak now, and P prints it.' : 'This plate is finished.'); else { this.say('That was the last plate.'); const from = g.index; setTimeout(() => { if (g.index === from) { this.toggle(false); g.go(PLATES); } }, 9000); } });
+    g.on('complete', (e) => { if (e.count < PLATES) this.say(e.count === 1 ? 'This plate is finished. It is on your cloak now, and P prints it.' : 'This plate is finished.'); else { this.say('That was the last plate.'); this.due = 9; } });
     g.on('close', () => { this.queue = []; this.title(`Ten plates, sixty impossibilities, ${this.spent()}.`, 'None of it can be built.', 13, true); });
-    g.on('leave', (e) => this.card(nameOf(e.index)));
+    g.on('leave', (e) => { this.due = 0; this.card(nameOf(e.index)); });
     g.on('enter', (e) => this.title(nameOf(e.index), g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, scroll to step back and see it whole. Tab opens the folio.' : ''));
+    g.on('enter', (e) => { if (g.open(PLATES) && e.index < PLATES && !g.save.found.coda && !this.due && !this.told) { this.told = true; this.say('There is a place behind the tenth plate. The folio, under Tab, leads there.'); } });
   }
   say(s: string) { this.queue.push(s); }
   /** A name in ink on bare paper, for as long as a world is being built. */
@@ -54,11 +55,12 @@ export class Ui {
     const q = document.createElement('p'); q.textContent = `Tab closes the folio. The number keys go straight to a plate. Shift runs, Space jumps, M is silence.${this.g.printable ? ' P shows this one as a print.' : ''}`;
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${this.spent()}. None of it can be built.`;
     const on = document.createElement('button'), im = document.createElement('div'), pr = this.g.prints.get('coda'), s = document.createElement('span'); on.className = `on${this.g.index >= PLATES ? ' here' : ''}`; im.className = 'im'; if (pr) im.style.backgroundImage = `url(${pr})`; s.textContent = LAST; on.append(...(pr ? [im] : []), s); on.onclick = () => { this.toggle(false); this.g.go(PLATES); };
-    this.folio.replaceChildren(p, l, ...(this.g.open(PLATES) ? [end, on] : []), q);
+    this.folio.replaceChildren(p, l, ...(this.g.save.found.coda ? [end] : []), ...(this.g.open(PLATES) ? [on] : []), q);
   }
   /** Only a finished plate can be printed, and the place behind the last one. */
   print() { if (this.g.printable) this.g.print = !this.g.print; }
   update(dt: number) {
+    if (this.due > 0 && !this.open && !this.g.leaving && (this.due -= dt) <= 0) this.g.go(PLATES);
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';
     if (this.busy > 0) { this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; } else if (this.queue.length && this.t <= 0) { this.cap.textContent = this.queue.shift()!; this.cap.style.opacity = '1'; this.busy = 6.5; }

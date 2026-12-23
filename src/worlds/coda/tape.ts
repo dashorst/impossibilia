@@ -61,18 +61,18 @@ const MARKS = /* glsl */ `uniform sampler2D tDigit; uniform vec4 uZero; uniform 
 float digit(float d, vec2 q, vec2 dx, vec2 dy){ if (q.x <= 0. || q.x >= 1. || q.y <= 0. || q.y >= 1.) return 0.; vec2 k = vec2(.1, 1.); float a = clamp(max(length(dx * vec2(128., 192.)), length(dy * vec2(128., 192.))) * .16, .06, .5); return smoothstep(.5 - a, .5 + a, textureGrad(tDigit, vec2((d + q.x) * .1, q.y), dx * k, dy * k).r); }
 float bar(float d, float w, float f){ return smoothstep(w + f, w - f, d) * min(1., w / f * 1.4); }`;
 const TOP = /* glsl */ `{
-  float v = vMat.z, q = vMat.w, fq = fwidth(q) * .75 + 1e-4, fv = fwidth(v) * .75 + 1e-4, right = -v, m = floor(q + .5), e = q - m, ink = 0., red = 0.; bool nil = distance(vW, uZero.xyz) < uZero.w;
+  float v = vMat.z, q = vMat.w, fq = fwidth(q) * .75 + 1e-4, fv = fwidth(v) * .75 + 1e-4, right = -v, m = floor(q + .5), e = q - m, ink = 0., red = 0.; bool nil = distance(vW, uZero.xyz) < uZero.w; vec2 gx = dFdx(vec2(right, q)), gy = dFdy(vec2(right, q));
   // a tenth, a half and a whole metre, on both edges
   float h = abs(fract(q * 2. + .5) - .5) * .5, t = abs(fract(q * 10. + .5) - .5) * .1, side = ${HALF.toFixed(1)} - abs(v), five = 5. * abs(fract(m / 5. + .5) - .5) < .1 ? 1. : 0.;
   ink = max(bar(t, .011, fq) * step(side, right > 0. ? .24 : .15), max(bar(h, .016, fq) * step(side, .42), bar(abs(e), .026, fq) * step(side, right > 0. ? .92 : .6)));
   ink = max(ink, bar(abs(side - .07), .016, fv));
   // the figure of every metre, by its mark
-  { float d = mod(floor(q), 10.), y = q - floor(q); vec2 g = vec2((right - ${(HALF - .92).toFixed(2)}) / .3, (y - .06) / .42); float on = digit(nil ? 0. : d, g, dFdx(vec2(-v / .3, q / .42)), dFdy(vec2(-v / .3, q / .42))); if (d > .5 || nil) ink = max(ink, on); }
+  { float d = mod(floor(q), 10.), y = q - floor(q); vec2 g = vec2((right - ${(HALF - .92).toFixed(2)}) / .3, (y - .06) / .42); float on = digit(nil ? 0. : d, g, gx / vec2(.3, .42), gy / vec2(.3, .42)); if (d > .5 || nil) ink = max(ink, on); }
   // every ten metres a line from edge to edge and its figure, to be read by who walks up to it
   float ten = floor((q + 5.) / ${STEP}.), d = q - ten * ${STEP}.; ink = max(ink, bar(abs(d), .05, fq)); bool last = q > ${(sheetAt(9) + 1).toFixed(1)} && uBare > .5;
   if (d > .3 && d < 4.2) {
     float n = nil ? 0. : mod(ten * ${STEP}., ${L}.); int c = n > 99.5 ? 3 : n > 9.5 ? 2 : 1; vec2 size = c == 1 ? vec2(2.3, 3.45) : vec2(c == 2 ? 1.5 : 1.16, 2.5); float x = right / size.x + float(c) * .5, i = floor(x); vec2 g = vec2(x - i, (d - .5) / size.y);
-    if (i >= 0. && i < float(c) && (!last || nil)) { float p = i < .5 ? (c == 3 ? 100. : c == 2 ? 10. : 1.) : i < 1.5 ? (c == 3 ? 10. : 1.) : 1., f = mod(floor(n / p + .001), 10.), on = digit(f, vec2(.03 + g.x * .94, g.y), dFdx(vec2(right / size.x, q / size.y)), dFdy(vec2(right / size.x, q / size.y))); ink = max(ink, on); if (c == 1 && n < .5 && !nil) red = on; }
+    if (i >= 0. && i < float(c) && (!last || nil)) { float p = i < .5 ? (c == 3 ? 100. : c == 2 ? 10. : 1.) : i < 1.5 ? (c == 3 ? 10. : 1.) : 1., f = mod(floor(n / p + .001), 10.), on = digit(f, vec2(.03 + g.x * .94, g.y), gx / size, gy / size); ink = max(ink, on); if (c == 1 && n < .5 && !nil) red = on; }
   }
   // a diamond half way
   { float k = abs(q - floor(q / ${STEP}.) * ${STEP}. - 7.4), a = abs(v); ink = max(ink, smoothstep(fv + fq, 0., k * .9 + a * .55 - .32) * step(${STEP}. * .5, mod(q, ${STEP}.))); }

@@ -15,7 +15,7 @@ import { blend, EMPTY, LIGHT, mixLook, MOODS, SKY, SKY_COMMON, WHOLE, type Mood 
 import { Parade } from './coda/parade';
 import { Sheets } from './coda/sheets';
 import { printUniforms } from './paper/print';
-import { along, bearing, collision, EDGE, frame, L, locate, point, SHEETS, sheetAt, TAPE_UNIFORMS, tapeMeshes, upAt } from './coda/tape';
+import { along, bearing, collision, EDGE, frame, L, locate, mod, point, SHEETS, sheetAt, TAPE_UNIFORMS, tapeMeshes, upAt } from './coda/tape';
 
 const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), smooth = THREE.MathUtils.smoothstep;
 const ORDER = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'], TILE = ['#e2703a', '#2fa58c', '#b8432e', '#ff7a5c', '#e2703a', '#2f7fd0', '#2f9aa8', '#d2452a', '#f08a7a', '#d98a3a'];
@@ -51,11 +51,11 @@ export function codaWorld(game: Game): World {
     sk.uSky.value.set(m.sky.stars, m.sky.haze, m.sky.rays, m.sky.rings); sk.uSky2.value.set(m.sky.bands, m.sky.aurora, 0, 0);
   };
   // u counts on where the figures start again: 0 to L going up, 0 to -L going back down
-  let u = SPAWN, last = SPAWN, end = -1, back = false, mine = 0;
-  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p); g.emit('wonder', { world, id: 'zero', line: world.wonders[0].line, fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = false; mine = g.orbit.want; };
+  let u = SPAWN, last = SPAWN, off = 0, end = -1, back = false, mine = 0; /** Whether the eye still moves on its own, and whether the view of the whole is kept as a print. */ let led = false, kept = false;
+  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p); g.emit('wonder', { world, id: 'zero', line: world.wonders[0].line, fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = kept = false; led = true; mine = g.orbit.want; };
   const measure = (g: Game) => {
-    const d = along(here, last); last = here; if (Math.abs(d) < 3) u += d; if (here > sheetAt(1) && here < sheetAt(8)) tapeU.uBare.value = 0;
-    if (u >= L || u <= 2 - L) { u -= Math.sign(u) * L; arrive(g); } const z = tapeU.uZero.value; if (z.w >= 0) z.w = g.pipe.ring.w > 0 && z.w < 400 ? g.pipe.ring.w : 1e4;
+    const d = along(here, last); last = here; if (Math.abs(d) < 3 && Math.abs(off) < 4) u += d; if (here > sheetAt(1) && here < sheetAt(8)) tapeU.uBare.value = 0;
+    if (u >= L || u <= -L) { u -= Math.sign(u) * L; arrive(g); } const z = tapeU.uZero.value; if (z.w >= 0) z.w = g.pipe.ring.w > 0 && z.w < 400 ? g.pipe.ring.w : 1e4;
   };
   const f0 = frame(SPAWN), away = V(0, 0, -1);
   const world: World = {
@@ -64,18 +64,19 @@ export function codaWorld(game: Game): World {
     cam: { ...CAM, start: 8, pitch: .1, minPitch: -.55, max: 190, focus: V(0, -17, 0), focusFrom: 24, focusTo: 105, fov: 52, from: 45 },
     spawn: { p: f0.p, up: f0.n, fwd: f0.t }, wonders: [{ id: 'zero', line: 'All of it measured. It comes to nothing.' }], tile: [[-1, -.5], [1, -.5], [1, .5], [-1, .5]], tileColor: '#f3b21c', tesserae: [], lamps: [...emblems.lamps, ...parade.lamps],
     sound: hear, canon: () => 1 + Math.round(parade.gathered * 4),
-    placed(g) { here = last = locate(g.walker.pos).s; },
+    placed(g) { here = last = locate(g.walker.pos).s; off = 0; u += along(here, mod(u, L)); }, // whoever fell and was put back has the count of the place where they stand
     camera(g, dt) {
       const o = g.orbit, k = g.walker, n = o.up; if (o.idle > .8 && k.speed > 1 && o.overview < .1) { const t = frame(here).t; t.addScaledVector(n, -t.dot(n)).normalize(); const c = t.dot(o.dir); if (Math.abs(c) > .3) turn(o.dir, t.multiplyScalar(Math.sign(c)), n, 1.1 * dt); }
-      if (end < 0) return; const was = end; end += dt; if (Math.abs(o.want - mine) > .01) { end = -1; return; }
+      if (end < 0 || g.leaving) return; const was = end; end += dt; if (Math.abs(o.want - mine) > .01) led = false; // whoever scrolls has the eye back
+      if (was < 9.5 && end >= 9.5) g.emit('close', {}); if (!kept && end >= 12 && o.overview > .9) { kept = true; g.keep(); } if (!led) return;
       // the eye steps back on its own until the whole knot hangs there, and comes home when the walker walks on
       const f = smooth(end, 1.2, 11.5); if (!back) { mine = o.want = Math.exp(Math.log(mine) + (Math.log(FAR) - Math.log(mine)) * (f >= 1 ? 1 : 1 - Math.exp(-dt * 1.1 * smooth(end, 1.2, 5)))); if (end > 1.2 && f < 1) { turn(o.dir, away.clone().addScaledVector(n, -away.dot(n)).normalize(), n, 1.3 * dt * smooth(end, 1.2, 6)); o.pitch += (.1 - o.pitch) * (1 - Math.exp(-dt * 1.2)); } }
       if (!back && o.idle > 1) o.dir.applyAxisAngle(n, dt * .07 * smooth(end, 12.5, 18)).normalize(); // once kept as a print it turns, slowly, for as long as anyone looks
-      if (was < 9.5 && end >= 9.5) g.emit('close', {}); if (was < 12 && end >= 12) g.keep(); if (end > 24 && k.speed > 1) back = true;
+      if (end > 24 && k.speed > 1) back = true;
       if (back) { mine = o.want = Math.max(8, o.want * Math.exp(-dt * 1.2)); if (mine === 8) end = -1; }
     },
     move(g, wish, run, jump, dt) {
-      const k = g.walker; k.step(world.collider, wish, run, jump, dt); const at = locate(k.pos, here), over = Math.abs(at.v) - EDGE; here = at.s;
+      const k = g.walker; k.step(world.collider, wish, run, jump, dt); const at = locate(k.pos, here), over = Math.abs(at.v) - EDGE; here = at.s; off = at.y;
       if (over > 0) { const a = frame(here).a, out = k.vel.dot(a); k.pos.addScaledVector(a, -Math.sign(at.v) * over); if (out * at.v > 0) k.vel.addScaledVector(a, -out); }
     },
     update(g, dt) { const m = moodAt(here); light(g, m); stride(g, m.giant, dt); air.update(g, here, m.air, dt); sheets.update(here, dt); measure(g); emblems.update(g); parade.update(g, here, dt); }, route: [(g) => g.got('zero') ? null : { wish: point(here + 3).sub(g.walker.pos) }],

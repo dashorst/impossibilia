@@ -66,7 +66,7 @@ export class Pipeline {
   private timer: { ext: any; pending: WebGLQuery[]; free: WebGLQuery[] } | null = null;
   private pu: Record<string, THREE.IUniform>;
   private frameTimes: number[] = [];
-  private cool = 0; private tried: { med: number; scale: number } | null = null;
+  private cool = 0; private top = 1; private hold = 0; private trial = 900; private idle = 900; private rose = 0; private from: { med: number; scale: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -481,17 +481,26 @@ export class Pipeline {
   /** Resolution gives way before frame rate does. Call once per real frame with the raw rAF interval. */
   adapt(intervalMs: number) {
     if (!this.adaptive || intervalMs > 200) return;
-    this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--;
+    this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--; if (this.hold > 0 && !--this.hold) this.top = 1;
     if (this.frameTimes.length < 45) return;
     const s = [...this.frameTimes].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[(s.length * .9) | 0]; this.frameTimes.length = 0;
     if (this.cool > 0) return;
-    let k = this.scale;
-    const gpu = this.gpuMs, tried = this.tried; this.tried = null;
-    // without a GPU timer a slow frame may have nothing to do with pixels (a 30 Hz power-saving mode, a busy processor): when fewer of them did not help, they come back
-    if (tried && med > tried.med * .94) { this.scale = tried.scale; this.cool = 1800; this.resize(...this.outSize); return; }
-    if (med > 17.6 || gpu > 14.5) k *= Math.max(.8, Math.sqrt(13 / Math.max(gpu || med * .85, 13.1)));
-    else if (k < 1 && p90 < 17.4 && (gpu ? gpu < 10 : true)) k = Math.min(1, k * 1.06);
-    k = Math.max(.45, Math.min(1, k));
-    if (Math.abs(k - this.scale) > .015) { const down = k < this.scale; if (down && !gpu) this.tried = { med, scale: this.scale }; this.scale = k; this.cool = down ? 60 : (gpu ? 90 : 480); this.resize(...this.outSize); }
+    // Safari and Firefox round their clocks to whole milliseconds, so an even 60 fps reads as 16, 17 and now and then 18
+    const gpu = this.gpuMs, slow = med > 17.6 || gpu > 14.5, even = p90 < 18.5, k = this.scale;
+    if (gpu) { if (slow) this.rescale(k * Math.max(.8, Math.sqrt(13 / Math.max(gpu, 13.1))), 60); else if (even && gpu < 10) this.rescale(k * 1.06, 90); return; }
+    // Without a GPU timer only trying tells. Down in big steps until the frames are on time; if they never are, pixels were not the cause (a 30 Hz power-saving mode, a busy processor) and all of them come back.
+    // Up in small steps; the first one that costs frames is taken back, and the next try waits twice as long.
+    if (slow) {
+      if (this.rose) { this.top = this.rose; this.hold = this.trial = Math.min(this.trial * 2, 28800); this.rose = 0; this.rescale(this.top, 20); }
+      else if (k > .451) { this.from ??= { med, scale: k }; this.rescale(k * .7, 20); }
+      else if (this.from) { if (med > this.from.med * .94) this.rescale(this.from.scale, this.idle = Math.min(this.idle * 2, 28800)); this.from = null; }
+    } else {
+      this.from = null; if (this.rose) { this.rose = 0; this.cool = 150; return; }
+      if (even && k < this.top - .015) { this.rose = k; this.rescale(Math.min(this.top, k * 1.06), 20); }
+    }
+  }
+  private rescale(k: number, cool: number) {
+    k = Math.max(.45, Math.min(1, k)); if (Math.abs(k - this.scale) <= .015) return;
+    this.scale = k; this.cool = cool; this.resize(...this.outSize);
   }
 }

@@ -98,6 +98,8 @@ export class Game {
   keep() { this.proof = true; }
   ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.pipe.ringWidth = 11; }
   finished(key: string) { return this.save.plates.some((p) => p[0] === key); }
+  /** Whether the way to another place has been taken, so that this one is fading. */
+  get leaving() { return this.pending !== null; }
   /** Whether P shows this place as a print. */
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
