@@ -7,6 +7,7 @@ import type { Walker } from './walker';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SEG = 18, ROW = 9;                       // cloak grid
 const TAIL = 16;                               // links of the tape
+const PAY = 2;                                 // how many times its own length it pays out while something is measured
 
 export const PLATES = 10;
 const TINT = new THREE.Color(), BANDS = { uBands: { value: Array.from({ length: PLATES }, () => new THREE.Vector4()) }, uBandN: { value: 0 } };
@@ -21,8 +22,8 @@ const EMBROIDERY = /* glsl */ `if (!gl_FrontFacing) s.albedo = vec3(.52, .1, .05
 }`;
 
 /** A yellow measuring tape: marks along one edge, a longer one every fifth, and a red end. vMat.z runs along it in marks, vMat.w across it. */
-const TAPE = /* glsl */ `{ float at = vMat.z, w = fwidth(at) * .7 + 1e-4, five = abs(fract(at / 5. + .5) - .5) * 5., one = abs(fract(at + .5) - .5), ink = max(smoothstep(.16 + w, .16 - w, one) * step(vMat.w, .34), smoothstep(.2 + w, .2 - w, five) * step(vMat.w, .72));
-  s.albedo = mix(s.albedo, vec3(.05, .035, .04), ink * smoothstep(.9, .3, w)); if (at > ${(TAIL - 1) * 4 - 5}.) s.albedo = vec3(.5, .06, .03); s.emissive += s.albedo * .3; }`;
+const TAPE = /* glsl */ `{ float out0 = vMat.z / ${(TAIL - 1) * 4}., at = vMat.z * (1. + uPay * ${PAY}.), w = fwidth(at) * .7 + 1e-4, five = abs(fract(at / 5. + .5) - .5) * 5., one = abs(fract(at + .5) - .5), ink = max(smoothstep(.16 + w, .16 - w, one) * step(vMat.w, .34), smoothstep(.2 + w, .2 - w, five) * step(vMat.w, .72));
+  s.albedo = mix(s.albedo, vec3(.05, .035, .04), ink * smoothstep(.9, .3, w)); if (vMat.z > ${(TAIL - 1) * 4 - 5}. + 3. * uPay) s.albedo = vec3(.5, .06, .03); s.emissive += s.albedo * .3 + vec3(1., .5, .07) * smoothstep(.04, .12, uPay) * smoothstep(uPay + .02, uPay - .02, out0) * (6. + 14. * exp(-20. * abs(uPay - out0)) + 3. * sin(out0 * 24. - uTime * 6.)) * (1. - .8 * ink); }`;
 
 /** The Surveyor: a small cloaked figure in a folded paper hat, a map case on the back with a tape trailing out of it, and a lamp that floats beside them. */
 export class Avatar {
@@ -31,6 +32,7 @@ export class Avatar {
   visible = true;
   /** Which way the lamp should drift to show something, or null while it just keeps the walker company. */
   lure: THREE.Vector3 | null = null;
+  private uPay = { value: 0 }; /** How much of the tape is out, 0 to 1. */ set pay(v: number) { this.uPay.value = v; }
   private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
   private tape: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
@@ -79,7 +81,7 @@ export class Avatar {
     const sg = new THREE.BufferGeometry(), sc = new Float32Array(TAIL * 6), sm = new Float32Array(TAIL * 8), si: number[] = [], yellow = new THREE.Color('#f0b93a');
     for (let i = 0; i < TAIL; i++) { for (let k = 0; k < 2; k++) { sc.set([yellow.r, yellow.g, yellow.b], (i * 2 + k) * 3); sm.set([.6, .05, i * 4, k], (i * 2 + k) * 4); } if (i < TAIL - 1) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.sp.push(V()); this.so.push(V()); }
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3)); sg.setAttribute('aMat', new THREE.BufferAttribute(sm, 4)); sg.setIndex(si);
-    this.tape = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3, surface: TAPE })); this.tape.frustumCulled = false; this.root.add(this.tape);
+    this.tape = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3, surface: TAPE, common: 'uniform float uPay;', uniforms: { uPay: this.uPay } })); this.tape.frustumCulled = false; this.root.add(this.tape);
   }
 
   /** The finished worlds, first one at the hem. A new band is stitched all the way round while `dt` runs. */
@@ -142,7 +144,7 @@ export class Avatar {
     if (this.lure) { const beat = (time * .19) % 1, out = THREE.MathUtils.smoothstep(beat, 0, .3) * (1 - THREE.MathUtils.smoothstep(beat, .72, .95)); lt.lerp(this.hip.clone().addScaledVector(ub, 1.3 * s).addScaledVector(this.lure, 1.9 * s), out); }
     if (first) { this.lampPos.copy(lt); this.lampV.set(0, 0, 0); }
     this.lampV.addScaledVector(lt.clone().sub(this.lampPos), dt * 46).multiplyScalar(Math.exp(-dt * 8.5)); this.lampPos.addScaledVector(this.lampV, dt); if (this.lampPos.distanceTo(lt) > 2 * s) this.lampPos.copy(lt);
-    this.lamp.position.copy(this.lampPos); this.lamp.rotation.set(time * .7, time * 1.1, 0); this.lamp.scale.setScalar(s);
+    this.lamp.position.copy(this.lampPos); this.lamp.rotation.set(time * .7, time * 1.1, 0); this.lamp.scale.setScalar(s * (1 + .5 * this.uPay.value));
     this.root.visible = this.visible; void this.blink;
   }
   private bone(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, s: number) { const d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.scale.set(s, l, s); }
@@ -170,12 +172,12 @@ export class Avatar {
     a.fromArray(na.array, SEG * 4 * 3); b.fromArray(cp, SEG * 4 * 3).sub(this.hip); b.addScaledVector(up, -b.dot(up)); if (a.dot(b) < 0) for (let i = 0; i < na.array.length; i++) na.array[i] *= -1; na.needsUpdate = true;
   }
   private tail(M: THREE.Matrix4, w: Walker, time: number, dt: number, first: boolean, s: number) {
-    const a = V(-.215, .6, -.32).applyMatrix4(M), L = .085 * s, up = this.up, side = V().crossVectors(up, this.fwd), h = Math.min(dt, 1 / 30);
+    const a = V(-.215, .6, -.32).applyMatrix4(M), L = .085 * s * (1 + this.uPay.value * PAY), up = this.up, side = V().crossVectors(up, this.fwd), h = Math.min(dt, 1 / 30);
     this.sp.forEach((p, i) => { const o = this.so[i]; if (first) { p.copy(a).addScaledVector(up, -i * L); o.copy(p); } if (!i) { p.copy(a); o.copy(a); return; }
       const v = p.clone().sub(o).multiplyScalar(Math.exp(-h * 2.4)); o.copy(p); p.add(v).addScaledVector(up, -8.5 * h * h * s).addScaledVector(side, Math.sin(time * 4.2 - i * .7) * (.6 + w.speed * .5) * h * h * s * 3).addScaledVector(this.fwd, -(.9 + Math.sin(time * 2.3 + i * .4) * .5) * h * h * s * 3); });
     for (let it = 0; it < 6; it++) for (let i = 1; i < TAIL; i++) { const p = this.sp[i], q = this.sp[i - 1], d = p.clone().sub(q), l = d.length() || 1e-6, k = (l - L) / l; if (i === 1) p.addScaledVector(d, -k); else { p.addScaledVector(d, -k * .5); q.addScaledVector(d, k * .5); } const g = p.clone().sub(this.hip), hh = g.dot(up); if (hh < .03 * s) p.addScaledVector(up, .03 * s - hh); g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
     const pa = this.tape.geometry.attributes.position as THREE.BufferAttribute, na = this.tape.geometry.attributes.normal as THREE.BufferAttribute;
-    for (let i = 0; i < TAIL; i++) { const d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), x = side.clone().addScaledVector(d, -side.dot(d)).normalize().applyAxisAngle(d, Math.sin(time * 2 - i * .5) * .4), wd = (.035 + i * .0035) * s, n = V().crossVectors(d, x); for (const k of [0, 1]) { const q = this.sp[i].clone().addScaledVector(x, (k ? 1 : -1) * wd); pa.setXYZ(i * 2 + k, q.x, q.y, q.z); na.setXYZ(i * 2 + k, n.x, n.y, n.z); } }
+    for (let i = 0; i < TAIL; i++) { const d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), x = side.clone().addScaledVector(d, -side.dot(d)).normalize().applyAxisAngle(d, Math.sin(time * 2 - i * .5) * .4), wd = (.035 + i * .0035) * s * (1 + this.uPay.value * .5), n = V().crossVectors(d, x); for (const k of [0, 1]) { const q = this.sp[i].clone().addScaledVector(x, (k ? 1 : -1) * wd); pa.setXYZ(i * 2 + k, q.x, q.y, q.z); na.setXYZ(i * 2 + k, n.x, n.y, n.z); } }
     pa.needsUpdate = na.needsUpdate = true;
   }
 }

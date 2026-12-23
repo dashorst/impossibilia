@@ -259,7 +259,7 @@ export function stairWorld(game: Game): World {
   ];
 
   const world: World = {
-    key: 'stair', name: 'The Stair That Never Arrives', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
+    key: 'stair', slides: () => place.on !== 'ground', name: 'The Stair That Never Arrives', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: [-.62, .4, .42], sunColor: '#ffbe7a', sunPower: 2.7, skyAmb: '#7f9be0', midAmb: '#b08aa0', lowAmb: '#a8654c', ambPower: .46, zenith: '#1f5aa6', horizon: '#ffb67a', nadir: '#e9a98c', skyPower: 1.05, cloud: [.52, .22, 1, 1.05], cloudTint: '#ffd9bd', fogColor: '#f3bd9a', fog: [.0032, .012, -10, .16], mist: [.14, -36, .16, .0062], mistColor: '#ffe6d6', shafts: .55, exposure: .86, contrast: 1.06, saturation: 1.1, shadowTint: '#dfe0fb', highTint: '#fff4e4', bloom: .3, hatch: .62, outline: .5, vignette: .42, aoTint: '#3a1f33', aoRadius: 1.8 },
     cam: { ...CAM, start: 7.5, max: 105, focus: new THREE.Vector3(0, -2, 0), focusFrom: 14, focusTo: 52, minPitch: -.35 },
     spawn: { p: tc[2].clone().addScaledVector(tc[2].clone().normalize(), -3), fwd: tc[2].clone().negate().setY(0).normalize() },

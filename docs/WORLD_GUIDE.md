@@ -19,6 +19,10 @@ film or book. If someone could name the picture your scene comes from, change th
 - Detail at three distances: silhouette, architecture, hand-sized things.
 - Six wonders. Each fires only once the walker has really experienced it, through `game.wonder(id)`. One line each, plain,
   dry, under 60 characters.
+- Something that has to be kept up (a lap, a ride, standing still) reports how far it is with `game.measure(id, 0..1)`
+  every frame. The tape on the walker's back pays out and glows with it.
+- Two hints per wonder in `src/worlds/clues.ts`: one that teases, and a plain one that says where to go and what to do,
+  which the folio shows after four minutes without a find.
 - Twelve tesserae that lead the walker through the whole structure. All reachable on foot.
 - At least two kinds of passive creature: `Wickstilt` and `Foldwings` from `src/creatures`, or a new one of your own design.
 - 6 to 8 minutes of walking for someone who explores everything.

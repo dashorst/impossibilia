@@ -48,6 +48,10 @@ export interface World {
   canon?(g: Game): number;
   /** What the walker treads on here, for the sound of the step. */
   step?(g: Game): Step;
+  /** Whether the ground slides under a walker who keeps their place in the scene, here and now. */
+  slides?(g: Game): boolean;
+  /** False where the lamp glow that marks the walker in a far view would be wrong. */
+  mark?: boolean;
   dispose?(): void;
   /** Seconds of falling after which the walker is taken to be lost and comes back in from above. 2.2 unless the world has a longer fall in it. */
   fall?: number;

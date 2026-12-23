@@ -2,7 +2,7 @@
 
 # Impossibilia
 
-A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. An eleventh place opens when all ten are finished.
+A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. Six impossibilities finish a place, and a sheet of paper with a picture of the next one appears nearby: walk into it. An eleventh place opens when all ten are finished.
 
 The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
 
@@ -17,7 +17,8 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 | Scroll | step back until the whole structure is in view |
 | 1 to 0 | go to another place |
 | Tab | the folio: what was found, and hints for what was not |
-| P | show a finished place as a print |
+| H | back to the door of this place |
+| P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
 
 Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
@@ -38,6 +39,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | --- | --- |
 | `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
+| `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
+| `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach? |
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
 | `tools/perf.mjs <worlds…>` | What does a view cost at the size of a 14-inch MacBook Pro panel? |
 | `tools/hitch.mjs`, `tools/alloc.mjs`, `tools/cpu.mjs` | Which frames are late, and why? |
@@ -47,4 +50,5 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |
 | `tools/mac/chrome.mjs`, `tools/mac/safari.swift` | How does the built game run on a Mac? They stand on their own and need only Node and Swift. |
 | `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
+| `tools/plates.mjs` | Makes the pictures of the places for the folio and the sheets. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |

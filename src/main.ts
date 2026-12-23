@@ -6,16 +6,16 @@ import { worlds } from './worlds';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('view') as HTMLCanvasElement;
 if (!document.createElement('canvas').getContext('webgl2')) { document.body.textContent = 'This place is drawn with WebGL 2, which this browser does not offer. A current Chrome, Edge, Firefox or Safari with hardware acceleration does.'; document.body.style.cssText = 'display:grid;place-content:center;padding:10vw;font:italic 20px Georgia,serif;background:#efe6d2;color:#1f1a17'; throw new Error('no WebGL 2'); }
 const game = new Game(canvas, worlds, { fresh: q.has('fresh') });
-const ui = new Ui(game, worlds), audio = new Audio(game);
+const ui = new Ui(game), audio = new Audio(game);
 Object.assign(window, { game, ui, audio });
 const asked = (Number(q.get('w')) || 10) - 1, first = q.has('w') ? (worlds[asked] ? asked : 0) : game.open(game.save.last) ? game.save.last : 0;
-const KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
+const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 const start = () => game.load(first);
 if (q.has('manual')) start(); else {
   let last = 0;
   const frame = (t: number) => {
     const dt = Math.max(0, t - last); last = t;   // a frame can carry a time from before the world was loaded
-    for (const k of game.input.take()) { const i = KEYS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(i); } if (k === 'KeyM') audio.mute(); if (k === 'KeyP') ui.print(); if (k === 'Tab') ui.toggle(); if (k === 'Escape') ui.toggle(false); }
+    for (const k of game.input.take()) { const i = DIGITS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(i); } if (k === 'KeyM') audio.mute(); if (k === 'KeyP') ui.print(); if (k === 'KeyH' && !ui.open) game.home(); if (k === 'Tab') ui.toggle(); if (k === 'Escape') ui.toggle(false); }
     ui.update(Math.min(dt, 100) / 1000); audio.update(Math.min(dt, 100) / 1000); if (!ui.open) { game.pipe.adapt(dt); game.update(dt / 1000); game.draw(); } requestAnimationFrame(frame);
   };
   // the name stands on bare paper while the first world is built

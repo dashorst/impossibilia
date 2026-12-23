@@ -351,9 +351,9 @@ export function meadowWorld(game: Game): World {
       if (Math.abs(q.v) > lim) { const f = frame(q.u); k.pos.addScaledVector(f.a, Math.sign(q.v) * lim - q.v); const vo = k.vel.dot(f.a); if (vo * q.v > 0) k.vel.addScaledVector(f.a, -vo); k.keepOff(collider); q = locate(k.pos, k.up); if (Math.abs(q.v) > lim + .04) { k.pos.copy(from); q = locate(k.pos, k.up); } }   // the gap between a house and the fence ends somewhere
       if (k.grounded || q.h < 0) { const g0 = collider.cast(k.pos.clone().addScaledVector(k.up, .7), k.up.clone().negate(), 1.3); if (g0 && (k.grounded || k.vy <= 0)) { k.pos.copy(g0.p); if (!k.grounded) { k.grounded = true; k.vy = 0; } } }
       const du = wrapU(q.u - here.u); cover += du; here = q;
-      if (Math.abs(cover - start) >= LAP) gm.wonder('under'); if (Math.abs(cover - start) >= ALL) gm.wonder('home');
+      gm.measure('under', Math.abs(cover - start) / LAP); gm.measure('home', Math.abs(cover - start) / ALL); if (Math.abs(cover - start) >= LAP) gm.wonder('under'); if (Math.abs(cover - start) >= ALL) gm.wonder('home');
       const sd = Math.abs(q.v) > W - 3.4 ? Math.sign(q.v) : 0; away = sd ? 0 : away + dt;   // a few steps aside for a tile or a goat are forgiven
-      if (sd === -hugSide || away > 8) { hugSide = sd; hugged = 0; } else { hugSide ||= sd; hugged += du; if (sd && Math.abs(hugged) >= ALL) gm.wonder('edge'); }
+      if (sd === -hugSide || away > 8) { hugSide = sd; hugged = 0; } else { hugSide ||= sd; hugged += du; if (sd) gm.measure('edge', Math.abs(hugged) / ALL); if (sd && Math.abs(hugged) >= ALL) gm.wonder('edge'); }
       // a hand on the rail sends a light both ways round; the two halves meet across the lane from you
       if (Math.abs(q.v) > W - 1.5 && wish.dot(frame(q.u).a) * q.v > 0) touch += dt; else if (Math.abs(q.v) < W - 1.9) touch = 0;
       if (touch > .25 && uPulse.value.y < 0) { uPulse.value.set(edgeAt(q.u, q.v), 0, 1, 0); pulseU = q.u; touch = -1e9; }
@@ -380,7 +380,7 @@ export function meadowWorld(game: Game): World {
       sail.matrixAutoUpdate = false; sail.matrix.copy(hub).multiply(M.makeRotationZ(-t * .55)); sail.matrixWorldNeedsUpdate = true;
       for (const c of cells) c.cull(cam); lawn.instanceCount = gm.orbit.dist > 44 ? 0 : 70000;
       // the well: the eye has to look right through it
-      const mouth = wellC.clone().addScaledVector(SUN, here.u > pi && here.u < 3 * pi ? -1.4 : 1.4), dir = mouth.clone().sub(cam.position), dd = dir.length(), ang = Math.acos(Math.min(1, Math.abs(dir.normalize().dot(SUN)))); lookIn = k.pos.distanceTo(mouth) < 3.4 && dd < 16 && ang < .38 ? lookIn + dt : 0; if (lookIn > .8) gm.wonder('well', mouth);
+      const mouth = wellC.clone().addScaledVector(SUN, here.u > pi && here.u < 3 * pi ? -1.4 : 1.4), dir = mouth.clone().sub(cam.position), dd = dir.length(), ang = Math.acos(Math.min(1, Math.abs(dir.normalize().dot(SUN)))); lookIn = k.pos.distanceTo(mouth) < 3.4 && dd < 16 && ang < .38 ? lookIn + dt : 0; gm.measure('well', lookIn / .8); if (lookIn > .8) gm.wonder('well', mouth);
       for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 4.2) crowns[i] = 1; } if (crowns[0] && crowns[1]) gm.wonder('twin');
       herd.forEach((d, i) => { d.t -= dt; const du = wrapU(d.u - here.u) * R, dv = d.v - here.v, near = Math.hypot(du, dv); if (d.t < 0) { d.t = 2 + r() * 6; d.go = r() < .55 ? .35 : 0; d.w = d.yaw + (r() - .5) * 2.6; if (Math.abs(wrapU(d.u - d.u0)) > .22) d.w = wrapU(d.u - d.u0) > 0 ? pi : 0; } if (near < 2.2) { d.w = Math.atan2(dv, du); d.go = 1.1; d.t = 1.2; }
         const w = Math.atan2(sin(d.w - d.yaw), cos(d.w - d.yaw)); d.yaw += w * Math.min(1, dt * 2.4); const nu = d.u + cos(d.yaw) * d.go * dt / R, nv = d.v + sin(d.yaw) * d.go * dt; if (Math.abs(nv) < W - 1.6 && clear(nu, nv, -.4)) { d.u = nu; d.v = nv; } else { d.w = d.yaw + 2; d.t = 1.5; }

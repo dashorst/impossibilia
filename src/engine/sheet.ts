@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import { inkMaterial, type WorldShader } from './material';
+import type { Game } from './game';
+import { PLATES, type Tessera } from './world';
+
+const W = 4.2, H = 2.36, RIM = .13, WAIT = 45;
+/** How far off it hangs and in which direction from where the walker goes, best first: in sight but beside the way, so that nobody runs into it by accident. */
+const AHEAD = [5, 3.6, 2.6], TURNS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0].flatMap((i) => i % 10 ? [i, -i] : [i]).map((i) => i * Math.PI / 10);
+/** A picture of every place, for the sheet that leads there and for the folio. */
+export const plateOf = (i: number) => `plates/${i + 1}.jpg`;
+
+const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2)}) + .5; if (!gl_FrontFacing) q.x = 1. - q.x; vec2 rim = vec2(${(RIM / W).toFixed(4)}, ${(RIM / H).toFixed(4)}), in0 = (q - rim) / (1. - 2. * rim), w = fwidth(in0) + 1e-5;
+  float on = min(smoothstep(0., w.x, min(in0.x, 1. - in0.x)), smoothstep(0., w.y, min(in0.y, 1. - in0.y))); vec3 pic = texture(tPlate, in0).rgb; pic *= pic;
+  s.albedo = mix(vec3(.86, .79, .64), pic, on * uShown); s.emissive += s.albedo * mix(.16, .55, on * uShown); s.rough = .9; s.hatch *= 1. - on; }`;
+
+/** When a place is finished, a sheet of paper unrolls in the air near the walker with a picture of the next one on it. Whoever walks into it goes there. */
+export class Sheet {
+  readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 } };
+  /** Where it hangs: the middle of its lower edge. */
+  private at: { p: THREE.Vector3; up: THREE.Vector3; n: THREE.Vector3; s: number } | null = null; private to = -1; private wait = 0; private was = new THREE.Vector3(); private side = 0;
+  constructor(ws: WorldShader, private copies: THREE.Matrix4[] = [new THREE.Matrix4()]) {
+    const g = new THREE.PlaneGeometry(W, H, 28, 14), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0), 4));
+    this.u.tPlate.value = new THREE.DataTexture(new Uint8Array([255, 250, 235, 255]), 1, 1); this.u.tPlate.value.needsUpdate = true;
+    this.mesh = new THREE.InstancedMesh(g, inkMaterial(ws, { side: THREE.DoubleSide, grain: .5, uniforms: this.u, common: 'uniform sampler2D tPlate; uniform float uShown, uOpen;',
+      vertex: `{ float d = (${(H / 2).toFixed(2)} - p.y) / ${H.toFixed(2)}, hang = min(d, uOpen), over = max(d - uOpen, 0.) * 26.; p.y = ${(H / 2).toFixed(2)} - hang * ${H.toFixed(2)} - sin(min(over, 9.)) * .09; p.z += (1. - cos(min(over, 9.))) * .09 + sin(p.x * 1.1 + uTime * .9) * .07 * (.3 + hang) + sin(uTime * .53 + hang * 2.) * .1 * hang; }`, surface: PAPER }), copies.length);
+    this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  /** Where it leads from place i: the next unfinished plate, then the place behind the last one, and after that nowhere. */
+  static next(g: Game) { if (g.index >= PLATES) return -1; for (let d = 1; d < PLATES; d++) { const i = (g.index + d) % PLATES; if (!g.done(i)) return i; } return g.open(PLATES) && !g.save.found.coda ? PLATES : -1; }
+  /** Hang it out as soon as there is room. */
+  call(seconds: number) { this.wait = seconds; this.to = -2; }
+  /** From the nearest sheet to the walker. */
+  near(g: Game) { const a = this.at!; return this.copies.map((C) => g.walker.pos.clone().applyMatrix4(C.clone().invert()).sub(a.p)).reduce((x, y) => x.lengthSq() < y.lengthSq() ? x : y); }
+  get shown() { return this.at !== null; }
+
+  update(g: Game, dt: number, quiet: number) {
+    const k = g.walker, slides = g.world.slides?.(g) ?? false;
+    if (this.at && slides) this.at.p.add(k.pos).sub(this.was).addScaledVector(k.vel, -dt);
+    this.was.copy(k.pos);
+    if (this.to === -1) return;
+    if (!this.at) {
+      if ((this.wait -= dt) > 0) return; this.wait = 1.2; const to = Sheet.next(g); if (to < 0) { this.to = -1; return; }
+      const p = this.room(g, slides); if (!p) return; if (this.to !== to) { this.to = to; this.u.uShown.value = 0; new THREE.TextureLoader().load(plateOf(to), (t) => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; this.u.tPlate.value?.dispose(); this.u.tPlate.value = t; }); }
+      this.at = p; this.side = 0; this.u.uOpen.value = 0; this.mesh.visible = true; g.emit('chime', { note: 4, far: true }); g.emit('sheet', { index: to });
+    }
+    const a = this.at, near = this.near(g);
+    const away = near.length() > 30 * a.s && quiet < WAIT; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (((this.u.tPlate.value?.image as { width?: number } | undefined)?.width ?? 0) > 1) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
+    if (near.length() > 30 * a.s && (this.u.uOpen.value < .03 || quiet >= WAIT)) { this.at = null; this.mesh.visible = false; this.wait = Math.max(1, WAIT - quiet); return; }
+    const x = new THREE.Vector3().crossVectors(a.up, a.n), m = new THREE.Matrix4().makeBasis(x.clone().multiplyScalar(a.s), a.up.clone().multiplyScalar(a.s), a.n.clone().multiplyScalar(a.s)).setPosition(a.p.clone().addScaledVector(a.up, (H / 2 + .25 + Math.sin(g.time * .8) * .04) * a.s));
+    this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
+    // through it: from one side of the paper to the other, within its width
+    const d = near.dot(a.n), h = near.dot(a.up), s = Math.sign(d) || 1; if (this.side && s !== this.side && this.u.uOpen.value > .8 && Math.abs(near.dot(x)) < W / 2 * a.s && Math.abs(h) < 2 * a.s && Math.abs(d) < a.s && !g.leaving) g.go(this.to); this.side = s;
+  }
+  /** An open spot a few steps off that can be walked to, preferably one that is in the picture. */
+  private room(g: Game, slides: boolean) {
+    const k = g.walker, s = k.scale, up = k.up, col = g.world.collider, down = up.clone().negate(); if (!k.grounded || k.body || g.leaving || g.orbit.overview > .3) return null;
+    const over = (p: THREE.Vector3, h: number) => p.clone().addScaledVector(up, h * s);
+    const cam = g.orbit.cam, seen = (p: THREE.Vector3) => { const m = over(p, H / 2 + .3), q = m.clone().project(cam), d = m.clone().sub(cam.position), l = d.length(); return q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .9 && !col.cast(cam.position, d.divideScalar(l), l - .4 * s); };
+    for (const sight of [true, false]) for (const far of AHEAD) for (const t of TURNS) {
+      const d = k.fwd.clone().applyAxisAngle(up, t), side = new THREE.Vector3().crossVectors(up, d), p = k.pos.clone().addScaledVector(d, far * s); if (sight && !seen(p)) continue; if (slides) return { p, up: up.clone(), n: d.negate(), s };
+      const floor = [[-.42, 0], [0, 0], [.42, 0], [0, .33], [0, .66]].map(([x, b]) => col.cast(over(p.clone().addScaledVector(side, x * W * s).addScaledVector(d, -b * far * s), 1.4), down, 2.4 * s)); if (floor.some((h) => !h || h.body || h.n.dot(up) < .85)) continue;
+      const f = floor[1]!.p; if ([-.15, 0, .15].some((x) => [.45, 1.2].some((h) => col.cast(over(k.pos, h).addScaledVector(side, x * W * s), d, (far + .6) * s))) || [-1, 1].some((x) => [.6, 1.6].some((h) => col.cast(over(f, h), side.clone().multiplyScalar(x), W * .5 * s))) || col.cast(over(f, .3), up, (H + .4) * s)) continue;
+      if (g.world.tesserae.some((q: Tessera) => q.p.distanceTo(f) < 1.5 * s)) continue; return { p: f, up: up.clone(), n: d.negate(), s };
+    }
+    return null;
+  }
+}

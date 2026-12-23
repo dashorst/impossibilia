@@ -18,7 +18,7 @@ export class Input {
     el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); this.drag = true; if (e.pointerType === 'mouse' && document.pointerLockElement !== el) { try { (el.requestPointerLock as any)()?.catch?.(() => {}); } catch { /* the drag still works */ } } });
     addEventListener('pointerup', () => { this.drag = false; });
     addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
-    el.addEventListener('wheel', (e) => {
+    addEventListener('wheel', (e) => {
       e.preventDefault(); const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.yaw -= e.deltaX * u * .0022;   // sideways only when meant: a trackpad never scrolls quite straight
     }, { passive: false });
@@ -28,7 +28,7 @@ export class Input {
   }
   private press() { this.onPress.forEach((f) => f()); }
   /** Let go of everything. */
-  clear() { this.down.clear(); this.drag = this.jump = false; }
+  clear() { this.down.clear(); this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = 0; }
   held(...c: string[]) { return c.some((k) => this.down.has(k)); }
   /** Key codes pressed since the last call. */
   take() { const p = this.pressed; this.pressed = []; return p; }

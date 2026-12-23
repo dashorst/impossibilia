@@ -16,6 +16,7 @@ await page.evaluate(({ shots }) => {
   g.on('wonder', (e) => note('wonder', e.id)); g.on('tessera', (e) => note('tessera', e.index));
   const next = () => { leg++; legT = still = aside = 0; best = Infinity; from = null; };
   const give = (why) => { failed.push({ leg, why, at: where() }); next(); };
+  g.sheet.call = () => {};   // a route is walked blind, and the way to the next place may hang across it
   g.script = () => {
     for (let guard = 0; guard < 8 && leg < legs.length; guard++) {
       const L = legs[leg], p = g.walker.pos; legT += dt; let press;
@@ -34,7 +35,7 @@ await page.evaluate(({ shots }) => {
     return { wish: new V(), run: false, jump: false };
   };
   window.play = async (n) => {
-    const shotsNow = []; for (let i = 0; i < n && leg < legs.length; i++) { g.update(dt); t += dt; if (pictures.length) { for (let k = 0; k < 24; k++) g.draw(); shotsNow.push([pictures.splice(0).join('+'), g.canvas.toDataURL('image/png')]); } }
+    const shotsNow = []; for (let i = 0; i < n && leg < legs.length; i++) { g.update(dt); t += dt; if (g.world !== W) { failed.push({ leg, why: `left for ${g.world.key}`, at: where() }); leg = legs.length; break; } if (pictures.length) { for (let k = 0; k < 24; k++) g.draw(); shotsNow.push([pictures.splice(0).join('+'), g.canvas.toDataURL('image/png')]); } }
     if (leg >= legs.length) for (let i = 0; i < HZ; i++) { g.update(dt); t += dt; }
     return { shotsNow, done: leg >= legs.length, leg, legs: legs.length, t, m: g.walker.travelled, at: where(), log: log.splice(0), failed: failed.splice(0), planned };
   };

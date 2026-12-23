@@ -237,13 +237,13 @@ export function discWorld(_game: Game): World {
 
   // ---- where the walker is ----------------------------------------------------------------------------------------------------------------------------
   /** The walker's own tile, and the isometry that carries it to the picture. The walker is always at 0 there. */
-  let word: number[] = [], view: Iso = ONE, home: { w: number[]; at: C } = { w: [], at: [0, 0] }, trail: string[] = [], strayed = false, wholeT = 0, gate = { at: [] as number[], armed: false, gap: 0, off: 9 }, ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }, dist = 0, here = { nave: 0, side: 0, cross: 9 }, tick = 0;
+  let word: number[] = [], view: Iso = ONE, home: { w: number[]; at: C } = { w: [], at: [0, 0] }, trail: string[] = [], strayed = false, sides = 0, wholeT = 0, gate = { at: [] as number[], armed: false, gap: 0, off: 9 }, ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }, dist = 0, here = { nave: 0, side: 0, cross: 9 }, tick = 0;
   const M = new THREE.Matrix4(), local = () => apply(inverse(view), [0, 0]);
   const settle = () => { for (let it = 0; it < 40; it++) { const p = local(), s = p[0] ** 2 + p[1] ** 2, x = 2 * p[0] / (1 - s), y = 2 * p[1] / (1 - s), t = (1 + s) / (1 - s); let best = -1, low = -1e-9; for (let i = 0; i < 5; i++) { const n = t * sinh(IN) - (x * cos(dirOf(i)) + y * sin(dirOf(i))) * cosh(IN); if (n < low) { low = n; best = i; } } if (best < 0) return; view = unit(then(view, MIRROR[best])); word = by(word, best); } };
   /** Stand at a place of the present tile, looking toward another. */
   const stand = (p: C, q: C) => { const go = then({ a: [1, 0], b: [0, 0], odd: false }, inverse(slide(far(p), Math.atan2(p[1], p[0])))), d = apply(go, q); view = then(turn(PI / 2 - Math.atan2(d[1], d[0])), go); };
   const flat = (c: Chart, x: number, z: number): C => { const p = c(x, 0, z); return [p[0] / DISC, p[2] / DISC]; };
-  const reset = () => { word = []; stand(flat(along(0), -HALF * .52, 0), flat(along(0), HALF, 0)); home = { w: [], at: local() }; trail = []; strayed = false; gate = { at: [] as number[], armed: false, gap: 0, off: 9 }; ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }; dist = 0; };
+  const reset = () => { word = []; stand(flat(along(0), -HALF * .52, 0), flat(along(0), HALF, 0)); home = { w: [], at: local() }; trail = []; strayed = false; sides = 0; gate = { at: [] as number[], armed: false, gap: 0, off: 9 }; ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }; dist = 0; };
   reset();
   /** Kinds of tile that hold a tessera, and where, told from that tile: five on the great circle, three on the threads, four on the way. */
   const onRing = (deg: number): [number, C] => [BEACON[0], flat(round, CIRC * cos(deg / 180 * PI), CIRC * sin(deg / 180 * PI))];
@@ -272,7 +272,7 @@ export function discWorld(_game: Game): World {
 
   const collider = new Collider();
   const world: World = {
-    key: 'disc', name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, footing: { mode: 'fixed', edge: 'hold' },
+    key: 'disc', slides: () => true, name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, footing: { mode: 'fixed', edge: 'hold' },
     wonders: [
       { id: 'four', line: 'Four equal sides, four right angles, and not back.' },
       { id: 'five', line: 'Five right angles, and home.' },
@@ -320,13 +320,13 @@ export function discWorld(_game: Game): World {
       // ---- what has been experienced ------------------------------------------------------------------------------------------------------------
       const p = local(), s = p[0] ** 2 + p[1] ** 2, X = 2 * p[0] / (1 - s), Y = 2 * p[1] / (1 - s), T = (1 + s) / (1 - s); here = { nave: 1e9, side: 0, cross: 1e9 }; let cr = 0; for (let i = 0; i < 5; i++) { const n = Math.asinh(T * sinh(IN) - (X * cos(dirOf(i)) + Y * sin(dirOf(i))) * cosh(IN)) * RHO; if (n < here.nave) { here.nave = n; here.side = i; } const t = dirOf(i + .5), v = Math.acosh(max(1, T * cosh(OUT) - (X * cos(t) + Y * sin(t)) * sinh(OUT))) * RHO; if (v < here.cross) { here.cross = v; cr = i; } }
       if (here.nave > NAVE + .5) strayed = true;
-      if (here.cross < 2.4) { const id = corner(word, cr); if (strayed) { trail = []; strayed = false; } if (trail[trail.length - 1] !== id) { trail.push(id); if (trail.length > 8) trail.shift(); const a = mod5(cr + 1); for (const w of [word, by(word, cr), by(word, a), by(by(word, cr), a)]) { const c = [0, 1, 2, 3, 4].map((j) => corner(w, j)), ix = trail.map((x) => c.indexOf(x)), run = (n: number) => { const q = ix.slice(-n); if (q.length < n || q.includes(-1)) return false; const st = mod5(q[1] - q[0]); return (st === 1 || st === 4) && q.every((x, i) => !i || mod5(x - q[i - 1]) === st); }; if (run(5)) gm.wonder('four'); if (run(6)) gm.wonder('five'); } } }
-      if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160) gm.wonder('far'); }
+      if (here.cross < 2.4) { const id = corner(word, cr); if (strayed) { trail = []; strayed = false; } if (trail[trail.length - 1] !== id) { trail.push(id); if (trail.length > 8) trail.shift(); const a = mod5(cr + 1); for (const w of [word, by(word, cr), by(word, a), by(by(word, cr), a)]) { const c = [0, 1, 2, 3, 4].map((j) => corner(w, j)), ix = trail.map((x) => c.indexOf(x)), run = (n: number) => { const q = ix.slice(-n); if (q.length < n || q.includes(-1)) return false; const st = mod5(q[1] - q[0]); return (st === 1 || st === 4) && q.every((x, i) => !i || mod5(x - q[i - 1]) === st); }; for (sides = 5; sides > 0 && !run(sides + 1); sides--); if (sides >= 4) gm.wonder('four'); if (sides === 5) gm.wonder('five'); if (sides) break; } } } if (strayed) sides = 0; else if (sides > 1) { gm.measure('four', sides / 4); gm.measure('five', sides / 5); }
+      if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160) gm.wonder('far'); } gm.measure('far', (dist - 50) / 110);
       // threads: begin at the gate, keep to one, and look how far the other has gone
       { const spot = (w: readonly number[]) => apply(inverse(gateIso), apply(isoOf(times([...w].reverse(), word)), p)), g = gates[0], w0 = g && times(word, g.t.w); if (w0) { const q = spot(w0); if (hypot(q[0], q[1]) * DISC < 4) gate = { at: w0, armed: true, gap: 0, off: 0 }; }
-        if (gate.armed) { const q = spot(gate.at), qs = q[0] ** 2 + q[1] ** 2, y = 2 * q[1] / (1 - qs), t = (1 + qs) / (1 - qs), off = [1, -1].map((sd) => abs(Math.asinh(y * cosh(START) - sd * t * sinh(START))) * RHO); gate.off = min(...off); gate.gap = max(...off); if (gate.off > 2.4) gate.armed = false; else if (gate.gap > 16) gm.wonder('part'); } }
-      { const g = spires[0]; if (g) { const key = spell(times(word, g.t.w)), q = apply(inverse(g.f), [0, 0]), r = far(q) * RHO, a = Math.atan2(q[1], q[0]); const off = Math.abs(r - CIRC) > 4.5 ? ring.off + dt : 0; if (key !== ring.key || off > 6) ring = { key, a, sum: 0, r, off: 0 }; else { ring.sum += Math.atan2(sin(a - ring.a), cos(a - ring.a)); ring.a = a; ring.r = r; ring.off = off; if (!off && abs(ring.sum) >= TAU) gm.wonder('ring'); } } }
-      wholeT = ov > .9 && o.pitch > .85 ? wholeT + dt : 0; if (wholeT > 2) gm.wonder('whole', new V3());
+        if (gate.armed) { const q = spot(gate.at), qs = q[0] ** 2 + q[1] ** 2, y = 2 * q[1] / (1 - qs), t = (1 + qs) / (1 - qs), off = [1, -1].map((sd) => abs(Math.asinh(y * cosh(START) - sd * t * sinh(START))) * RHO); gate.off = min(...off); gate.gap = max(...off); if (gate.off > 2.4) gate.armed = false; else { gm.measure('part', (gate.gap - 3) / 13); if (gate.gap > 16) gm.wonder('part'); } } }
+      { const g = spires[0]; if (g) { const key = spell(times(word, g.t.w)), q = apply(inverse(g.f), [0, 0]), r = far(q) * RHO, a = Math.atan2(q[1], q[0]); const off = Math.abs(r - CIRC) > 4.5 ? ring.off + dt : 0; if (key !== ring.key || off > 6) ring = { key, a, sum: 0, r, off: 0 }; else { ring.sum += Math.atan2(sin(a - ring.a), cos(a - ring.a)); ring.a = a; ring.r = r; ring.off = off; if (!off) gm.measure('ring', abs(ring.sum) / TAU); if (!off && abs(ring.sum) >= TAU) gm.wonder('ring'); } } }
+      wholeT = ov > .9 && o.pitch > .85 ? wholeT + dt : 0; gm.measure('whole', wholeT / 2); if (wholeT > 2) gm.wonder('whole', new V3());
       (world as any).debug = { word: word.join(''), kk, here, trail: trail.length, dist, gate, ring, wholeT };
     },
     /** Never under the floor; seen from far off, only from above. */

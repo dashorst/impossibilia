@@ -263,7 +263,7 @@ export function paperWorld(game: Game): World {
         // standing sheets let you step out towards the side you came from, wherever the line runs along solid ground
         if (go && f0.page.standing && coolT < 0 && wish.dot(f0.N) * d.side > .8) { const o = f0.p.clone().addScaledVector(f0.N, d.side * .8), h = collider.cast(o.clone().addScaledVector(Y, .6), V(0, -1, 0), 1); if (h) { leave(k, h.p.clone(), f0.N.clone().multiplyScalar(d.side)); return; } }
         k.speed += ((go ? speed : 0) - k.speed) * (1 - Math.exp(-dt * 11)); const r = d.strip.walk(d.s, d.dir, w, k.speed * dt), moved = Math.abs(r.s - d.s); d.s = r.s; if (r.dir) d.dir = r.dir; d.walked += moved; k.travelled += moved; if (!moved) k.speed *= .8;
-        if (sinceDoor >= 0) { sinceDoor += moved; if (sinceDoor > 3) { gm.wonder('door'); sinceDoor = -1; } } if (d.walked > 9) gm.wonder('flat');
+        if (sinceDoor >= 0) { sinceDoor += moved; if (sinceDoor > 3) { gm.wonder('door'); sinceDoor = -1; } } gm.measure('flat', d.walked / 9); if (d.walked > 9) gm.wonder('flat');
         const f = d.strip.at(d.s, d.dir || 1); d.low = Math.min(d.low, f.p.y);
         if (r.dir) k.fwd.lerp(f.t.clone().multiplyScalar(d.dir).addScaledVector(f.Y, -f.t.dot(f.Y) * d.dir), 1 - Math.exp(-dt * 14)); k.fwd.addScaledVector(f.Y, -k.fwd.dot(f.Y)).normalize(); k.up.copy(f.Y); k.vel.copy(f.t).multiplyScalar(d.dir * k.speed); k.grounded = true;
         slide.multiplyScalar(Math.exp(-dt * 9)); k.pos.copy(f.p).add(slide); lastPage = { p: f.p, N: f.N, Y: f.Y }; lastSide = d.side;
@@ -314,7 +314,7 @@ export function paperWorld(game: Game): World {
       // seen from in front the card is a street; the walker behind it is behind forty metres of houses
       const eyeIn = inside && eye.x < cx; U.uGateIn.value = eyeIn ? 1 : 0; const t = (cx - eye.x) / (k.pos.x - eye.x || 1e-6); a.visible = !(!inside && eye.x > cx && k.pos.x < cx && k.pos.x > cx - CARD.deep && t > 0 && t < 1 && Math.abs(eye.z + (k.pos.z - eye.z) * t - cz) < CARD.open && eye.y + (k.pos.y + 1 - eye.y) * t < CARD.top); a.root.visible = a.visible;
       U.uPx.value = Math.max(4.6, gm.pipe.internalSize[1] / 900 * 5.6);
-      const nearMap = !drawn && Math.abs(k.pos.x - MAP.x) < MAP.w + 2 && Math.abs(k.pos.z - MAP.z) < MAP.d + 2 && k.pos.y < 1; if (nearMap) { mapWalk += k.speed * dt; if (mapWalk > 9) gm.wonder('table'); } map.update(gm, k, dt);
+      const nearMap = !drawn && Math.abs(k.pos.x - MAP.x) < MAP.w + 2 && Math.abs(k.pos.z - MAP.z) < MAP.d + 2 && k.pos.y < 1; if (nearMap) { mapWalk += k.speed * dt; gm.measure('table', mapWalk / 9); if (mapWalk > 9) gm.wonder('table'); } map.update(gm, k, dt);
       snails.forEach((s) => s.update(gm, dt)); flock.update(gm, dt);
       boats.forEach((b, i) => { const A = i * 1.257 + gm.time * .018 * (i % 2 ? 1 : -.7), q = 7 + i * 1.7; b.position.set(POOL.x + Math.cos(A) * q, .02 + Math.sin(gm.time * .9 + i) * .05, POOL.z + Math.sin(A) * q * .85); b.rotation.set(Math.sin(gm.time * .7 + i) * .05, -A + i, Math.sin(gm.time * .5 + i * 2) * .06); });
       (world as any).debug = { drawn, press, turn: recto.turn, inside, riding };

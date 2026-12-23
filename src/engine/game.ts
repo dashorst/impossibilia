@@ -7,11 +7,12 @@ import { Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { Prints, parseSave, readSave, writeSave, type Save } from './save';
+import { Sheet } from './sheet';
 import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number } }
 
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 
@@ -22,9 +23,9 @@ export class Game {
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
-  /** Shows a finished world as a bare print, black on paper. */
-  print = false;
-  private ringSpeed = 34; private fallen = 0; private returning = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
+  /** Shows a finished world as a bare print, black on paper, or white on black. */
+  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; private paid = 0; private sheet!: Sheet;
+  private ringSpeed = 34; private ringEnd = 520; private ringWide = 1; private fallen = 0; private returning = false; private homing = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
 
@@ -40,6 +41,8 @@ export class Game {
 
   /** Whether the way to world i is open. */
   open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
+  /** Back to the door of this place, for whoever has had enough of where they are. */
+  home() { if (this.pending !== null || !this.world) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   go(i: number) { if (!this.open(i)) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
   /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
@@ -49,7 +52,7 @@ export class Game {
     if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
   }
   private dropIn() {
-    const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
+    if (this.homing) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
     this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
   }
   /** Let the picture come up out of bare paper. */
@@ -62,7 +65,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = false; this.steps = [door, door]; this.print = false; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
     this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
@@ -80,7 +83,7 @@ export class Game {
     const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
     w.tesserae.forEach((t, i) => {
       const st = this.tileState[i], up = t.up ?? Y, z = t.s ?? 1, c = t.p.clone().addScaledVector(up, (1.05 + Math.sin(this.time * 1.4 + i) * .08) * z);
-      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.checkComplete(); }
+      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; if (l.length === w.tesserae.length) { this.prints.set(`${w.key}.frame`, frame(w.tile, new THREE.Color(w.tileColor))); this.emit('framed', { world: w }); } }
       if (st.got && st.t < 1) st.t = Math.min(1, st.t + dt * 1.1);
       const e = st.t; const k = e >= 1 ? 0 : (1 - e) * (1 + Math.sin(e * Math.PI) * .9) * z; if (e > 0 && e < 1 && !w.copies) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
       q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k));
@@ -94,20 +97,28 @@ export class Game {
   /** Worlds call this every time an impossibility is truly experienced. Safe to call every frame. */
   wonder(id: string, at?: THREE.Vector3) {
     const w = this.world, def = w.wonders.find((x) => x.id === id); if (!def) throw new Error(`${w.key} has no wonder ${id}`);
-    if (this.got(id)) return; (this.save.found[w.key] ??= []).push(id); this.persist(); this.keep();
+    if (this.got(id)) return; this.stuck = 0; (this.save.found[w.key] ??= []).push(id); this.persist(); this.keep();
     this.ripple(at ?? this.walker.pos); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
   }
+  /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. Safe to call every frame. */
+  measure(id: string, part: number) { if (part > this.gauge && !this.got(id)) this.gauge = part; }
   /** Keep the next picture as the print of this world. */
   keep() { this.proof = true; }
-  ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.pipe.ringWidth = 11; }
+  ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 34; this.ringEnd = 520; this.ringWide = 1; }
+  /** The small one a tile makes. It never runs over the ring of a wonder. */
+  private drop(at: THREE.Vector3) { if (this.pipe.ring.w > 0) return; const s = this.walker.scale; this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 17 * s; this.ringEnd = 7 * s; this.ringWide = .16 * s; }
+  /** Whether plate i is finished. Its name in the save is only known once it has been drawn. */
+  done(i: number) { return this.finished(KEYS[i]); }
   finished(key: string) { return this.save.plates.some((p) => p[0] === key); }
   /** Whether the way to another place has been taken, so that this one is fading. */
   get leaving() { return this.pending !== null; }
+  /** Whether every tile of this place has been picked up. */
+  get framed() { return this.world.tesserae.length > 0 && (this.save.tiles[this.world.key]?.length ?? 0) >= this.world.tesserae.length; }
   /** Whether P shows this place as a print. */
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
-    const w = this.world; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key) || w.wonders.some((x) => !this.got(x.id)) || (this.save.tiles[w.key]?.length ?? 0) < w.tesserae.length) return;
-    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.emit('complete', { world: w, count: this.save.plates.length });
+    const w = this.world; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key) || w.wonders.some((x) => !this.got(x.id))) return;
+    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(10); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
   private showWay(dt: number) {
@@ -126,7 +137,7 @@ export class Game {
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
     this.inked += ((this.print ? 1 : 0) - this.inked) * (1 - Math.exp(-dt * 3)); this.pipe.inkBase = Math.max(Math.min(1, this.fadeT * (this.pending !== null ? 1.6 : 1.9)), this.inked < .004 ? 0 : this.inked);
-    this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); 
+    this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); this.pipe.negative += ((this.print === 'negative' && this.pending === null ? 1 : 0) - this.pipe.negative) * (1 - Math.exp(-dt * 9)); if (this.pipe.negative < .004) this.pipe.negative = 0; this.stuck += dt;
     const w = this.world, k = this.walker, o = this.orbit, inp = this.input, sc = this.script?.(this, dt);
     let wish: THREE.Vector3;
     if (sc?.wish) wish = sc.wish; else { const [x, y] = inp.move, f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
@@ -138,27 +149,42 @@ export class Game {
     this.catchFall(dt);
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.collider, dt); if (o.reach < 1.1) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
-    this.stepTiles(dt); this.showWay(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
-    if (this.pipe.ring.w > 0) { this.pipe.ring.w += dt * this.ringSpeed * (.35 + this.pipe.ring.w * .03); this.pipe.ringWidth = 11 + this.pipe.ring.w * .3; if (this.pipe.ring.w > 520) this.pipe.ring.w = -1; }
+    this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt, this.quiet); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
+    if (this.pipe.ring.w > 0) { const r = this.pipe.ring; r.w += dt * this.ringSpeed * (.35 + r.w * .03); this.pipe.ringWidth = (11 + r.w * .3) * this.ringWide * Math.max(.02, 1 - r.w / this.ringEnd); if (r.w > this.ringEnd) r.w = -1; }
     U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.reach, 26) * .07) * k.scale * THREE.MathUtils.smoothstep(o.reach, 2.6, 4.4), o.reach > 2.6 && o.overview < .35 ? 1 : 0, Math.min(5.5, Math.max(.01, o.reach - 2.6)) * k.scale, 0);
+    this.pipe.who.set(U.uFocus.value.x, U.uFocus.value.y, U.uFocus.value.z, w.mark === false || this.print ? 0 : THREE.MathUtils.smoothstep(o.dist, 24, 46));
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
+  /** The tape follows what is being measured. It goes out with it and comes back in quickly when the count is lost. */
+  private stepTape(dt: number) {
+    const part = Math.min(1, this.gauge), was = this.paid; this.gauge = 0; this.paid += (part - was) * (1 - Math.exp(-dt * (part > was ? 5 : 3))); this.avatar.pay = this.paid;
+    for (const [i, q] of [.25, .5, .75].entries()) if (was < q && this.paid >= q) this.emit('chime', { note: i, far: false, level: .3 });
+  }
   private stepLamps() {
-    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP.clone().multiplyScalar(this.world.look.lamp ?? 1) };
+    const all: Lamp[] = [...(this.world.lamps ?? []), ...this.lampBus]; const eye = this.walker.pos; const own: Lamp = { p: this.avatar.lampPos, r: 7 * this.walker.scale, c: LAMP.clone().multiplyScalar((this.world.look.lamp ?? 1) * (1 + .7 * this.paid)) };
     const near = all.map((l) => ({ l, d: l.p.distanceTo(eye) - l.r })).sort((a, b) => a.d - b.d).slice(0, MAX_LAMPS - 1); const list = [{ l: own, d: 0 }, ...near];
     list.forEach(({ l }, i) => { U.uLampPos.value[i].set(l.p.x, l.p.y, l.p.z, l.r); const f = l.flicker ? 1 - l.flicker * (.5 + .5 * Math.sin(this.time * 9 + i * 7) * Math.sin(this.time * 5.3 + i * 3)) : 1; U.uLampCol.value[i].copy(l.c).multiplyScalar(f); }); U.uLampN.value = list.length;
   }
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
-    const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r;
+    const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; const neg = p.negative, who = p.who.w; p.negative = p.who.w = 0; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r; p.negative = neg; p.who.w = who;
     const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key, r2 = new FileReader(); r2.onload = () => this.prints.set(key, r2.result as string); c.toBlob((b) => { if (b) r2.readAsDataURL(b); }, 'image/jpeg', .72);   // encoded beside the game, not in the frame
   }
   /** `own` is false for a picture without the world's own way of drawing. */
   draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
+/** What the plates are called in the save, in order. */
+export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
 /** Seconds without a find before the lamp starts to help. */
 const QUIET = 70;
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
+/** The twelve tiles of a place, laid round where its picture goes. */
+function frame(tile: [number, number][], c: THREE.Color) {
+  const e = document.createElement('canvas'), W = e.width = 480, H = e.height = 270, x = e.getContext('2d')!, m = 34, s = 11; x.strokeStyle = '#1f1a17'; x.fillStyle = '#efe6d2'; x.fillRect(0, 0, W, m); x.fillRect(0, H - m, W, m); x.fillRect(0, 0, m, H); x.fillRect(W - m, 0, m, H); x.lineWidth = 2; x.strokeRect(m, m, W - 2 * m, H - 2 * m); x.fillStyle = `#${c.getHexString()}`; x.lineWidth = 1.6; x.lineJoin = 'round';
+  const at = [...[0, 1, 2, 3].flatMap((i) => [m / 2, H - m / 2].map((y) => [m / 2 + (W - m) * i / 3, y])), ...[1, 2].flatMap((i) => [m / 2, W - m / 2].map((X) => [X, m / 2 + (H - m) * i / 3]))];
+  for (const [X, Yy] of at) { x.beginPath(); tile.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](X + a * s, Yy - b * s)); x.closePath(); x.fill(); x.stroke(); }
+  return e.toDataURL('image/png');
+}
 /** Frees what a world made for itself. Pictures it shares with the engine stay. */
 function disposeScene(s: THREE.Scene) {
   const shared = new Set(Object.values(U).map((u) => u.value as unknown));
