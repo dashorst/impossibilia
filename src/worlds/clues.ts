@@ -30,7 +30,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     round: ['Walk over the edge of the street, and over the next.', 'Walk across a street, over its edge, across the next, and so on, the same way every time. Go round what stands in the way. Over the fourth edge you are back.'],
     back: ['Look down a long street: somebody far ahead carries your umbrella. Keep up.', 'Walk along the middle of a street, look straight down it over your umbrella, and keep walking. That is you, one block on.'],
     tram: ['Take the tram, and stay on past the last stop.', 'Get on a tram at its stop, and do not get off before that stop comes round again.'],
-    lamp: ['One street lamp shines straight up. Find the place where its light lands.', 'Stand at the lamp whose beam goes straight up. Then go and stand in the light, on the street above it.'],
+    lamp: ['One street lamp shines straight up. Find the place where its light lands.', 'Stand still at the lamp whose beam goes straight up. Then go and stand in the light, on the street above it.'],
   },
   meadow: {
     under: ['Follow the path once round.', 'Walk along the path in one direction for a whole round. You end up under the place where you began.'],
@@ -38,7 +38,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     through: ['Something comes up out of the well that does not belong on this side.', 'Walk up the steps of the well, by day or by night, and jump in.'],
     fence: ['Lean on the fence, and wait for the light to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
     twin: ['There is a tree with a tree beneath it. Meet both.', 'Walk up to the giant tree near the day well, and to the giant tree near the night well.'],
-    edge: ['Follow the fence. Its lamps light up where you have been.', 'Walk along the fence until two in three of its lamps are lit, and the rest follow. That is more than once round. You may leave it and come back: a lamp stays lit.'],
+    edge: ['Follow the fence. Its lamps light up where you have been.', 'Walk along the fence until half of its lamps are lit, and the rest follow. That is once round. You may leave it and come back: a lamp stays lit.'],
   },
   town: {
     in: ['Follow the street all the way round.', 'Walk along the high street, either way, until you have been round the whole town once.'],
@@ -53,7 +53,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     five: ['Walk the square again, and do not stop at four.', 'Turn right at every crossing until you have walked five sides, twenty-one metres each. The fifth ends where you began.'],
     far: ['Walk straight towards the rim.', 'Keep to one wide path for a hundred and sixty metres, and do not turn.'],
     part: ['Two paths start side by side. Stay on one.', 'At the first crossing ahead of the door two lines of light lie over the path, one pink, one green, a few steps apart. Follow one of them, left or right, for thirty metres.'],
-    ring: ['Walk once round a large circle.', 'Round every spire lies a circle of light. Follow it until you are back where you stepped on.'],
+    ring: ['Walk once round a large circle.', 'Round every spire lies a circle of light. Follow it two thirds of the way round.'],
     whole: ['Step back until all of it fits.', 'Scroll out as far as it goes, then drag until you look straight down on it.'],
   },
   paper: {
@@ -65,7 +65,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     table: ['On this table lies a drawing of this table.', 'It lies at the far end on the right, where the long scroll comes down. Walk about on it.'],
   },
   gyroid: {
-    twin: ['Stand on the glass, and keep still.', 'Walk onto one of the round windows in the floor and stand there for two seconds.'],
+    twin: ['Stand on the glass, and keep still.', 'Walk onto one of the round windows in the floor, stand still and look at what is under your feet.'],
     cross: ['Follow the thread to where it ends, and go on.', 'The bright thread beside the first window ends at a round hole. Walk over its edge, or jump in.'],
     home: ['Hook your tape to a milestone, and never turn back.', 'Walk past a round milestone, then follow the row of stones. Go on until you find your own yellow tape.'],
     chime: ['The round plates about a window ring somewhere else. Step on all of them.', 'Round plates lie about a round window. Step on every plate of one window, and wait for the bells behind the glass.'],

@@ -412,7 +412,7 @@ export function houseWorld(game: Game): World {
       const k = gm.walker, f = k.grounded ? floorAt(k.pos) : -1, t = gm.time;
       if (f >= 0) { if (f < 3) seen.add(f); if (seen.size === 3) gm.wonder('floors'); if (falling) { falling = false; if (f === READING) gm.wonder('well', HANG); } }
       // the pane counts when the walker has stood on both of its sides
-      if ((f === READING || f === YARD) && Math.hypot(k.pos.x - PANE.x, k.pos.z - PANE.z) < PANE.r) { stood[f === YARD ? 1 : 0] = true; if (stood[0] && stood[1]) gm.wonder('pane'); }
+      if ((f === READING || f === YARD) && Math.hypot(k.pos.x - PANE.x, k.pos.z - PANE.z) < PANE.r) { stood[f === YARD ? 1 : 0] = true; gm.measure('pane', .5); if (stood[0] && stood[1]) gm.wonder('pane'); }
       if (f === GARDEN && k.pos.distanceTo(on(GARDEN, POT.x, 0, POT.z)) < 6.4) potSeen = true; if (f === READING && k.pos.distanceTo(CUP) < 3.6) cupSeen = true; if (potSeen && cupSeen) gm.wonder('tea', CUP);
       if (ride.update(k, dt)) gm.wonder('ladder'); basket.update(k, dt);
       if (tome.update(gm, f, dt)) gm.wonder('book', tome.p);

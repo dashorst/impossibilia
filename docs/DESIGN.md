@@ -43,17 +43,22 @@ found nothing for three minutes. The lamp leads as well: whoever has found nothi
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. At the fifth wonder a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
-pushes back whoever stops, hangs only where there is room to go past, and stays away for two and a half minutes from somebody who
-left it behind. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
+pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
+more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
 colours. The twelve tiles are a second layer for who wants to stay. Four of them hold a step in the air in that world: they come
-together under the feet in mid jump, in the world's own tiling. Eight hold two steps, and all twelve as many as one likes, up to
-sixty metres from where the jump began. All twelve also frame the picture and turn the print white on black.
+together under the feet in mid jump, in the world's own tiling. Eight hold two steps and turn the lamp towards the tiles that are
+left, and all twelve hold as many as one likes, up to sixty metres from where the jump began. All twelve also frame the picture and turn the print white on black.
 
 The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
 walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. With a wall at
 its back it climbs, and when that means looking straight down for more than a moment it goes round to an open side. After that
-it follows again only once the walker is somewhere else.
+it follows again only once the walker is somewhere else. In the worlds with houses (`cam.hollow`) it steps back through a wall into
+an empty room rather than hang above the walker's hat. What stands between the eye and the walker fades (`STAYS` in `glsl.ts`);
+nothing is ever cut open.
+
+A wonder counts when it is seen, not when it is passed: the lock has to be in the picture when the water comes, the lamp in the City
+wants somebody to stand still under it, and over a window in the Twin Labyrinths the eye comes near by itself to show who hangs below.
 
 ## The ending
 

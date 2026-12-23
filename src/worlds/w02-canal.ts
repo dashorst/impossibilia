@@ -186,7 +186,7 @@ export function canalWorld(game: Game): World {
 
   // ---- where the walker is -------------------------------------------------------------------
   type Place = { on: 'ground' } | { on: 'ring'; s: number; v: number } | { on: 'link'; i: number; t: number; w: number } | { on: 'boat'; b: number; push: THREE.Vector3 | null; off: number; side: number } | { on: 'hop'; from: { s: number; v: number; y: number }; b: number; board: boolean; v: number; t: number; push: THREE.Vector3 } | { on: 'well'; up: boolean; back: boolean; y: number; vy: number };
-  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], left = Infinity, gazing = 0, foamFade = 0, echo: Echo | null = null, springA = 0, stoneOn = -1, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, was = { pitch: 0, yaw: 0, still: 0 };
+  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], left = Infinity, gazing = 0, foamFade = 0, echo: Echo | null = null, springA = 0, stoneOn = -1, /** For how long yet the dry stretch lies at the gate for whoever turns to look. */ dry = 0, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, was = { pitch: 0, yaw: 0, still: 0 };
   /** The walk round: the furthest places up and down the stream since it began, and how much of it was on foot. */
   const lap = { lo: 0, hi: 0, foot: 0 }, /** The ride: how far in all, with which boat, and a hop of the walker's own. */ ride = { far: 0, b: 0 }, leap = { y: 0, v: 0 };
   const gapTo = (s: number, c: number) => mod(s - c + L / 2, L) - L / 2, /** Somebody who comes back to the bend where they left the ring, or steps out of a boat, is still on the same walk round it. */
@@ -310,7 +310,7 @@ export function canalWorld(game: Game): World {
       // the gate, and the water behind it
       sluice.update(gm, dt, stoneOn, boats.every((b) => Math.abs(gapTo(b.s, GATE)) > 1.75), (s, v, y) => frameOf(s, v, y, 0, 0, new THREE.Matrix4())); flow.shut = sluice.shut;
       flow.step(dt, (i, full) => { const d = ring.at(ring.weirs[i], 0, 0, p0).distanceTo(gm.walker.pos), turn = Math.floor(mod(ring.weirs[i] - GATE, L) / L * 12); gm.emit('chime', { note: full ? turn - 2 : 7 - turn, far: d > 16, level: .75 }); });
-      if (stoneOn >= 0 || flow.part > .12) gm.measure('sluice', Math.max(.04, flow.part)); if (flow.arrived) gm.wonder('sluice', ring.at(GATE, 0, 0)); fountain(flow.mean);
+      if (stoneOn >= 0 || flow.part > .12) gm.measure('sluice', Math.max(.04, flow.part)); if (flow.arrived) dry = 9; if (dry > 0) { dry -= dt; const at = ring.at(GATE, 0, 0), q = at.clone().project(gm.orbit.cam); if (q.z < 1 && Math.abs(q.x) < .85 && Math.abs(q.y) < .9 && at.distanceTo(gm.walker.pos) < 26) { dry = 0; gm.wonder('sluice', at); } } fountain(flow.mean);
       // boats: a stem lamp that ducks under the bridges, and a passenger who does the same
       const mine = place.on === 'boat' ? place.b : -1, under = (s: number) => Math.exp(-((nearCorner(s) / 1.5) ** 4)), D = duck.array as Float32Array;
       boats.forEach((b, i) => { frameOf(b.s, b.v, b.y, b.pitch, b.roll, b.frame); fleet.setMatrixAt(i, b.frame); boatLamps[i].p.set(1.6, 1.5, 0).applyMatrix4(b.frame); D[i] = under(b.s + 1.7); boatU[i].set(mod(b.s, L), b.v, i === ride.b ? Math.min(trail, L) : 0, 0); }); fleet.instanceMatrix.needsUpdate = duck.needsUpdate = true;

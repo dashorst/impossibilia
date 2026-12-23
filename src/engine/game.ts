@@ -156,8 +156,10 @@ export class Game {
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
   /** Whether the lamp is leaning towards a wonder. */
   led = false;
+  /** Whether it is leaning towards anything because somebody has found nothing for a while. */
+  get lured() { return this.quiet > QUIET && this.avatar.lure !== null; }
   private showWay(dt: number) {
-    this.quiet += dt; if (this.quiet < QUIET) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
+    this.quiet += dt; const keen = (this.save.tiles[this.world.key]?.length ?? 0) >= KEEN; if (this.quiet < QUIET && !keen) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
     const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? []; let best: THREE.Vector3 | null = null, d = Infinity;
     // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere
     if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id)) { const l = q.distanceTo(p); if (l < d && l > 3 * this.walker.scale) { d = l; best = q.clone(); } }
@@ -188,7 +190,7 @@ export class Game {
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < 1.1) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
-    this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt, this.quiet); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
+    this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { const r = this.pipe.ring; r.w += dt * this.ringSpeed * (.35 + r.w * .03); this.pipe.ringWidth = (11 + r.w * .3) * this.ringWide * Math.max(.02, 1 - r.w / this.ringEnd); if (r.w > this.ringEnd) r.w = -1; }
     U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.reach, 26) * .07) * k.scale * THREE.MathUtils.smoothstep(o.reach, 1.6, 4), o.reach > 1.2 && o.overview < .35 ? 1 : 0, Math.min(5.5, Math.max((o.reach - 1) * .5, o.reach - 2.6, .01)) * k.scale, (w.shader.tallCut ?? 0) * k.scale); U.uShut.value = w.shader.shut ? 1 - o.indoors : 0;
     this.pipe.who.set(U.uFocus.value.x, U.uFocus.value.y, U.uFocus.value.z, w.mark === false || this.print ? 0 : THREE.MathUtils.smoothstep(o.dist, 24, 46));
@@ -211,8 +213,12 @@ export class Game {
   /** Pulls a small print of what is on the screen for the folio. */
   private pull() {
     const p = this.pipe, ink = p.inkBase, fade = p.fade, r = p.ring.w, c = document.createElement('canvas'), W = c.width = 400, H = c.height = 225, from = this.canvas; const neg = p.negative, who = p.who.w; p.negative = p.who.w = 0; p.inkBase = 1; p.fade = 0; p.ring.w = -1; this.draw(); p.inkBase = ink; p.fade = fade; p.ring.w = r; p.negative = neg; p.who.w = who;
-    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); this.file(this.world.key, c, 'image/jpeg');
+    const k = Math.max(W / from.width, H / from.height), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(from, (W - from.width * k) / 2, (H - from.height * k) / 2, from.width * k, from.height * k); const key = this.world.key;
+    // a little later, when the card has long finished it and reading it back holds nobody up. A picture of a bare wall does not replace one with something on it
+    setTimeout(() => { const much = develop(x, W, H); if (much < INKED && much <= (this.inks.get(key) ?? -1)) return; this.inks.set(key, much); this.file(key, c, 'image/jpeg'); }, 120);
   }
+  /** How much ink there is on each print. */
+  private inks = new Map<string, number>();
   /** Puts a picture away for the folio. It is encoded beside the game, not in the frame. */
   private file(key: string, c: HTMLCanvasElement, type: string) { const r = new FileReader(); r.onload = () => this.prints.set(key, r.result as string); c.toBlob((b) => { if (b) r.readAsDataURL(b); }, type, .72); }
   /** `own` is false for a picture without the world's own way of drawing. */
@@ -222,6 +228,19 @@ export class Game {
 export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
 /** Seconds without a find before the lamp starts to help, and without a wonder before it helps with those. */
 const QUIET = 70, LOST = 90;
+/** With this many tiles of a plate the lamp leans towards the others all the time. */
+const KEEN = 8;
+/** A print with less than this part of it inked shows next to nothing. */
+const INKED = .07;
+/** Brings a pale print to full strength: its paper stays as it is and its darkest lines become ink. Answers with the part of it that is inked. */
+const develop = (x: CanvasRenderingContext2D, w: number, h: number) => {
+  const im = x.getImageData(0, 0, w, h), d = im.data, n = d.length / 4, tally = new Uint32Array(256), at = (part: number) => { let k = 0, sum = 0; while (k < 255 && (sum += tally[k]) < n * part) k++; return k; };
+  for (let i = 0; i < d.length; i += 4) tally[d[i + 1]]++;
+  const dark = at(.03), light = at(.9), k = Math.min(2.4, Math.max(1, (light - 40) / Math.max(1, light - dark))), paper = [0, 0, 0]; let m = 0, ink = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 1] >= light) { m++; for (const c of [0, 1, 2]) paper[c] += d[i + c]; }
+  for (let i = 0; i < d.length; i += 4) { for (const c of [0, 1, 2]) { const p = paper[c] / m; d[i + c] = p + (d[i + c] - p) * k; } if (d[i + 1] < 120) ink++; }
+  x.putImageData(im, 0, 0); return ink / n;
+};
 /** So far from where the jump began the air holds nobody any more. */
 const CEILING = 60;
 /** So many tiles of a plate make a step in the air there: where they lie round the foot, and how each is turned. */

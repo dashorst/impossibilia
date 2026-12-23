@@ -32,7 +32,7 @@ body.print #ttl,body.print #cap{opacity:0!important;transition:opacity .3s}`;
 interface Line { s: string; wonder: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null;
+  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
@@ -43,11 +43,11 @@ export class Ui {
     g.on('tessera', (e) => { if (g.save.plates.length === 0) this.once('tile', `Twelve tiles lie in every plate. They will frame its print.`); void e; });
     g.on('wedged', () => this.say('H goes back to the door.'));
     g.on('reeled', () => this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'));
-    g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.'); });
+    g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air, and your lamp leans towards the four that are left.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.'); });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
     g.on('close', () => { this.queue = []; this.title(`Ten plates, sixty impossibilities, ${this.spent()}.`, 'None of it can be built.', 13, true); });
-    g.on('leave', (e) => { this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
-    g.on('enter', (e) => { this.told.delete('more'); this.title(nameOf(e.index), g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, or turn with Q and E. Scroll to step back and see it whole. Tab opens the folio.' : ''); });
+    g.on('leave', (e) => { this.owed = this.later; this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
+    g.on('enter', (e) => { this.told.delete('more'); if (this.owed && e.index < PLATES) { const o = this.owed; this.later = { in: .5, a: o.a, b: o.b }; } this.owed = null; this.title(nameOf(e.index), g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, or turn with Q and E. Scroll to step back and see it whole. Tab opens the folio.' : ''); });
   }
   say(s: string) { this.queue.push({ s, wonder: false }); }
   /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
@@ -71,7 +71,7 @@ export class Ui {
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
     const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? x.line : said ? plain : hint)); if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
-    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Four tiles of a plate hold a jump in the air there, eight hold two, and all twelve as many as you like, with a frame for its print. The number keys go straight to a plate. Shift runs, Space jumps, Q and E turn the view, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come. The folio draws that line under the hint.`);
+    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Four tiles of a plate hold a jump in the air there, eight hold two and turn your lamp towards the rest, and all twelve hold as many as you like and frame its print. Your lamp also leans towards something when you have found nothing for a while. The number keys go straight to a plate. Shift runs, Space jumps, Q and E turn the view, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come. The folio draws that line under the hint.`);
     const end = document.createElement('p'); end.className = 'end'; end.textContent = `Ten plates, sixty impossibilities, ${this.spent()}. None of it can be built.`;
     // the last sheet lies there from the beginning, blank for as long as the plates are not all finished
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)).length, on = mk('button', `on${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`); on.append(open ? picture(PLATES, 'coda', g.save.found.coda ? 1 : 0) : mk('div', 'im'), mk('span', '', open ? LAST : `An eleventh sheet, still blank. ${left === PLATES ? 'It belongs to whoever finishes all ten.' : `${COUNT[left]} ${left > 1 ? 'plates' : 'plate'} to go.`}`)); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else (on as HTMLButtonElement).disabled = true;
@@ -83,7 +83,7 @@ export class Ui {
     const g = this.g; document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
-    if (g.led && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');
+    if (g.lured && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

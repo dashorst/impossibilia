@@ -13,7 +13,7 @@ import { U } from '../engine/uniforms';
 import type { Game } from '../engine/game';
 import { toward, wait, watching } from '../engine/route';
 import type { Leg, Lamp, World } from '../engine/world';
-import { AX, brollyGeo, umbrellaGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramGeo, tramHull, V, washing } from './city/build';
+import { AX, brollyGeo, umbrellaGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramDoors, tramGeo, tramHull, V, washing } from './city/build';
 import { guide } from './city/guide';
 import { buildPieces, type Name, Pieces, type Spot, SPOTS, STOPS } from './city/pieces';
 import { lanterns } from './city/lanterns';
@@ -124,9 +124,10 @@ export function cityWorld(game: Game): World {
 
   // ---- trams ---------------------------------------------------------------------------------------
   const col = new TorusCollider((() => { const all: number[] = []; for (const p of parts) for (const v of p.mass.cpos) all.push(v); return new Float32Array(all); })(), L);
-  interface Tram { r: number; k: number; dir: number; s: number; v: number; wait: number; stop: number; body: Body; m: THREE.Matrix4[]; lamp: Lamp; bell: number }
+  interface Tram { r: number; k: number; dir: number; s: number; v: number; wait: number; stop: number; body: Body; doors: Body; m: THREE.Matrix4[]; lamp: Lamp; bell: number }
   const trams: Tram[] = [[0, 0, 1], [2, 2, 1], [1, 0, -1], [0, 2, -1], [2, 0, 1], [1, 2, 1]].map(([r, k, dir], i) => { const s = STOPS[`${r}${k}`];
-    const geo = tramGeo(rng(60 + i), ['#a8342f', '#2f6f7f', '#c08a34', '#5a4690', '#3f7f62', '#a84a6a'][i], HUES[r][i % 4]), m = near27.map((x) => x.clone()), c = new Cells([{ geometry: geo, material: stone, maxDist: 90 }], m, 4.2, V(0, 1.6, 0)); cells.push(c); c.addTo(scene); return { r, k, dir, s, v: 0, wait: i ? 2 + i : 9, stop: s, body: col.add(tramHull()), m, lamp: { p: V(), r: 7, c: new THREE.Color('#ffd394').multiplyScalar(2.2) }, bell: 0 }; });
+    const geo = tramGeo(rng(60 + i), ['#a8342f', '#2f6f7f', '#c08a34', '#5a4690', '#3f7f62', '#a84a6a'][i], HUES[r][i % 4]), m = near27.map((x) => x.clone()), c = new Cells([{ geometry: geo, material: stone, maxDist: 90 }], m, 4.2, V(0, 1.6, 0)); cells.push(c); c.addTo(scene); return { r, k, dir, s, v: 0, wait: i ? 2 + i : 9, stop: s, body: col.add(tramHull()), doors: col.add(tramDoors()), m, lamp: { p: V(), r: 7, c: new THREE.Color('#ffd394').multiplyScalar(2.2) }, bell: 0 }; });
+  const AWAY = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
   const tramM = (t: Tram, s: number, out: THREE.Matrix4) => out.copy(F[t.r][t.k]).multiply(TM.makeTranslation(s, 0, TRACK)), TM = new THREE.Matrix4(), M1 = new THREE.Matrix4();
   trams.forEach((t) => t.body.jump(tramM(t, t.s, M1)));
   const pieces = new Pieces(ws, scene, F, mate, col, towers, around);
@@ -201,18 +202,18 @@ export function cityWorld(game: Game): World {
   /** Over to the street overhead, standing still. */
   const cross = (): Leg => { const f = SPOTS.ferry, m = mate(f.r, f.k, f.x, f.z)!, near = way.to(m.r, m.k, m.x - 2.4, m.z, .4) as Steer, on = way.to(m.r, m.k, m.x, m.z, .2) as Steer; let there = false; return (g, dt) => { if (pieces.seen.has('ferry')) return null; if (g.walker.body === pieces.ferry && pieces.crossed < .98) return {}; if (!there) { const p = near(g, dt); if (p) return p; there = true; } return pieces.crossed < 1 ? {} : on(g, dt) ?? {}; }; };
   const route: Leg[] = ([
-    rideTram(trams[0], (g) => g.got('tram')), way.to(0, 0, -5, -1.25, .25), along(0, 1, (g) => g.got('return')), pick(0), march(), way.to(0, 0, lx, -.9, 1.5), way.to(0, 0, -7, 2.9), by('dancers', .6, 7), stay('dancers'), wait(1.5), way.to(0, 0, boardAt.x, 4), leapOff(), toward((g) => way.under(g.walker) ? null : fold(way.at(0, 0, boardAt.x, 4.5), g.walker.pos, L), 0), way.to(0, 0, -7, 3),
+    rideTram(trams[0], (g) => g.got('tram')), way.to(0, 0, -5, -1.25, .25), along(0, 1, (g) => g.got('return')), pick(0), march(), way.to(0, 0, lx, -.9, 1.5), wait(.9), way.to(0, 0, -7, 2.9), by('dancers', .6, 7), stay('dancers'), wait(1.5), way.to(0, 0, boardAt.x, 4), leapOff(), toward((g) => way.under(g.walker) ? null : fold(way.at(0, 0, boardAt.x, 4.5), g.walker.pos, L), 0), way.to(0, 0, -7, 3),
     pick(1), by('scarf', 1.4, 2), stay('scarf'), way.to(0, 1, 6, 2), way.to(0, 1, 18, 2), way.to(0, 1, -10, 2), // along the scarf, to the needle at its other end
     way.to(0, 2, -6, -1), way.to(0, 3, -6, 1), way.to(0, 0, -1, -1), way.to(0, 1, -3, 0), // round the house
     by('lanterns', -2.2, 1.2), stay('lanterns'), scale(2), by('grump', -.5, 7), stay('grump'), by('organ', -5.6, 1.6), by('organ', 5.2, 1.6), stay('organ', 1), pick(3), by('organ', -5.2, 1.6),
     pick(4), by('shoal', 10, 1.6), by('shoal', 18.4, 1.6), stay('shoal'), by('bather', .5, 6.9), stay('bather'), by('hothouse', -5.4, .2), by('hothouse', -.4, .2), pick(5), by('hothouse', 5.4, .2), stay('hothouse', 1), by('fountain', 0, 1.4), stay('fountain'), scale(6), by('roost', 3.4, 1.8), pick(7), by('roost', -.4, 1.2), stay('roost', 1), by('ball', -2.5, .5, .4), kick(), cross(),
-    by('theatre', 0, 2.8), stay('theatre'), wait(3), scale(8), pick(9), onCarousel(), by('sleeper', .4, 6.9), stay('sleeper'), wait(1.5), rideTram(trams[1], (g) => has(g, 10)), by('wavers', 0, 2.6), stay('wavers'), pick(11), by('star', 0, 2, .3), stay('star'), way.to(pool.r, pool.k, pool.x, pool.z, .8),
+    by('theatre', 0, 2.8), stay('theatre'), wait(3), scale(8), pick(9), onCarousel(), by('sleeper', .4, 6.9), stay('sleeper'), wait(1.5), rideTram(trams[1], (g) => has(g, 10)), by('wavers', 0, 2.6), stay('wavers'), pick(11), by('star', 0, 2, .3), stay('star'), way.to(pool.r, pool.k, pool.x, pool.z, .8), wait(1.5),
   ] as Leg[]).map((l) => watching(round(mind(l as Steer) as Steer)));
   // what the walker has been through. For so many seconds a post, a jump or a corner may lead them another way without costing what they had
   const DETOUR = 2.2;
   /** So far round the houses, in radians, brings them over the fourth edge, back on the street they left. */
   const AROUND = 5.5;
-  const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, lost = 0, other = 0, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, hop = 0, atLamp = false, atPool = false;
+  const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, lost = 0, other = 0, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, hop = 0, atLamp = false, atPool = false, lampT = 0, poolT = 0;
 
   const world: World = {
     fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', climb, off: (p) => { const q = fold(p, boardP, L, V()).sub(boardP), F0 = F[0][0]; return Math.abs(q.dot(AX[0])) < .8 && q.dot(AX[2]) > 1.6 && q.dot(AX[2]) < 2.6 && Math.abs(q.dot(TQ2.setFromMatrixColumn(F0, 1))) < .5; } }, tesserae, lamps, cam, route,
@@ -238,6 +239,10 @@ export function cityWorld(game: Game): World {
       for (const t of tesserae) fold(t.p, w.pos, L, t.p); // the game looks for them where they are, not where they also are
       // trams keep a timetable, and wait for people
       for (const t of trams) { const q = fold(w.pos, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse), ahead = q.x * t.dir > 2.9 && q.x * t.dir < 7 && (Math.abs(q.z) < 1.3 && Math.abs(q.y) < 1.5 || Math.abs(q.z) < 1.6 && q.y > .1 && q.y < 3.4 && !w.body), left = mod((t.stop - t.s) * t.dir, L); let want = 6.4; if (t.wait > 0) { t.wait -= dt; want = 0; if (t.wait <= 0) t.s += t.dir * .02; } else if (left < 6.5) { want = Math.max(.35, left * .95); if (left < .06) { t.wait = 6.5; want = 0; t.s = t.stop; } } if (ahead) want = 0; t.v += Math.max(-9 * dt, Math.min(2.2 * dt, want - t.v)); if (want === 0 && t.wait > 0) t.v = 0; const s0 = t.s; t.s += t.v * t.dir * dt; if (Math.abs(t.s) > HALF) t.s -= Math.sign(t.s) * L; t.body.prev.copy(tramM(t, t.s - (t.v * t.dir * dt), M1)); t.body.matrix.copy(tramM(t, t.s, M1)); t.body.sync(); void s0;
+        // nobody is swept along by a tram that goes by: away from its stop it is shut, except for whoever is in it
+        // whoever pushes against its side from within is led along to the way out
+        if (w.body === t.body) { const v = w.vel.clone().transformDirection(t.body.inverse), sp = w.vel.length(); if (sp > .8 && Math.abs(v.z) > .7 && v.z * q.z > 0 && Math.abs(q.z) > .4 && Math.abs(q.x) > .6) w.pos.addScaledVector(V().setFromMatrixColumn(t.body.matrix, 0), -Math.sign(q.x) * Math.min(Math.abs(q.x) - .5, 2.8 * dt)); }
+        { const open = t.wait > 0 || Math.abs(q.x) < 3.6 && Math.abs(q.z) < 1.45 && q.y > -.1 && q.y < 3; t.doors.jump(open ? AWAY : t.body.matrix); }
         // whoever steps in front of its bumper is moved aside or ahead by it, and never ends up inside. Whoever comes falling along the street, with another floor in mind, is set on their feet beside it
         { const B = t.body.matrix, at = fold(w.pos, V().setFromMatrixPosition(B), L).applyMatrix4(t.body.inverse), ax = Math.abs(at.x), az = Math.abs(at.z), side = Math.sign(at.z) || 1, up = V().setFromMatrixColumn(B, 1), by = (x: number, y: number, z: number) => { const d = V(x, y, z), l = d.length(); return d.transformDirection(B).multiplyScalar(l); };
           if (w.up.dot(up) < .7) { if (ax < 3.66 && az < 1.29 && at.y > -.3 && at.y < 2.5) { const far = w.travelled, f = w.fwd.clone().addScaledVector(up, -w.fwd.dot(up)); w.place(w.pos.clone().add(by(0, Math.max(0, .1 - at.y), side * 1.3 - at.z)).addScaledVector(w.up, .4).addScaledVector(up, -.4 * w.up.dot(up)) /* the wall they stood on is beside them now */, f.lengthSq() > .1 ? f.normalize() : V().setFromMatrixColumn(B, 0), up); w.travelled = far; w.grounded = false; } }
@@ -259,7 +264,8 @@ export function cityWorld(game: Game): World {
         const al = far.getComponent(r); if (r !== rod || body || !w.grounded && other > 1.3) { rod = r; ang = a; turned = 0; ax0 = al; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; g.measure('round', Math.abs(turned) / AROUND); if (Math.abs(turned) > AROUND && onFoot) { g.wonder('round'); turned = 0; ax0 = al; } if (Math.abs(al - ax0) > 20) { turned = 0; ax0 = al; } } }
       { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), ok = onFoot && f.dot(d) > .9 && Math.abs(w.up.dot(d)) < .1 && w.vel.dot(d) > 1.5 && g.orbit.dist < 16 && open(w); sight = ok ? hidden(chest.clone().add(to).addScaledVector(w.up, .9), c, w) : 'no walk'; if (!sight) { seen += dt; g.measure('back', seen / 2.5); if (seen > 2.5 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) g.wonder('back', chest.clone().add(to)); } else if (!ok) { seen = Math.max(0, seen - 1.5 * dt); if (!seen) seenFrom = far.getComponent(i) * d.getComponent(i); } }
       if (body) { hop = 0; if (riding !== body) { riding = body; ride = 0; } ride += (trams.find((q) => q.body === body)?.v ?? 0) * dt; g.measure('tram', ride / (L - .8)); if (ride > L - .8) g.wonder('tram'); } else if (w.grounded || (hop += dt) > 1.2) riding = null; // a hop on board is still the same ride
-      { const a = fold(lampAt, w.pos, L, off).distanceTo(w.pos); if (a < 2.2) atLamp = true; if (fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.7) atPool = true; if (atLamp && atPool) g.wonder('lamp'); }
+      { const by = fold(lampAt, w.pos, L, off).distanceTo(w.pos) < 2.6, under = fold(poolAt, w.pos, L, off).distanceTo(w.pos) < 1.9, was = [atLamp, atPool], stands = w.grounded && w.speed < 1; lampT = by && stands ? lampT + dt : 0; poolT = under && stands ? poolT + dt : 0; if (lampT > .5) atLamp = true; if (poolT > .5) atPool = true;   // whoever runs past has not seen it
+        if (atLamp !== was[0] || atPool !== was[1]) g.emit('chime', { note: 5, far: true }); if (by || under) g.measure('lamp', atLamp || atPool ? .5 : .1); if (atLamp && atPool) g.wonder('lamp', w.pos); }
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {

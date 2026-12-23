@@ -2,8 +2,8 @@
 // Every way starts in a fresh game. The pilot knows the maze, but all it can do is press, let go, move and scroll. Exits 1 when a way does not lead there.
 import { open } from './harness.mjs';
 const WAYS = {
-  'twin: stand on the first window': `P.go(D.HUB, { near: .5 }); P.rest(1.6)`,
-  'twin: in short visits to three windows, jumping': `for (const c of [0, 1, 0, 2, 0, 1]) { P.go(D.LENSES[c], { near: 1.2, run: true, hop: 1.1 }); P.rest(.45); }`,
+  'twin: stand on the first window': `P.go(D.HUB, { near: .5 }); P.rest(3.4)`,
+  'twin: in short visits to three windows, jumping': `for (const c of [0, 1, 0, 2, 0, 1]) { P.go(D.LENSES[c], { near: 1.2, run: true, hop: 1.1 }); P.rest(1.4); }`,
   'cross: straight in, forwards': `P.go(D.GATE, { near: 3 }); P.gate()`,
   'cross: running, with a jump, backwards': `P.go(D.GATE, { near: 3, run: true }); P.gate({ back: true, run: true, hop: .8 })`,
   'home: along the milestones': `P.along(road)`,

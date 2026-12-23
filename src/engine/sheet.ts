@@ -3,8 +3,8 @@ import { inkMaterial, type WorldShader } from './material';
 import type { Game } from './game';
 import { ORDER, PLATES, type Tessera } from './world';
 
-const W = 4.2, H = 2.36, RIM = .13, WAIT = 45;
-/** Somebody who walked away from it is left alone this long. */
+const W = 4.2, H = 2.36, RIM = .13;
+/** Whoever walks away finds it where it hung, for this many seconds. After that it hangs near them again. */
 const ALONE = 150;
 /** It takes this long to walk into it, and this is how near to the paper that starts and how near they are at the end. */
 const SINK = .95, SKIN = .5, DEEP = .06;
@@ -23,7 +23,7 @@ const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2
 export class Sheet {
   readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 }, /** Where on the paper somebody leans, how far it gives and how much of the way in they are. */ uPush: { value: new THREE.Vector4() } };
   /** Where it hangs: the middle of its lower edge. */
-  private at: { p: THREE.Vector3; up: THREE.Vector3; n: THREE.Vector3; s: number } | null = null; private to = -1; private wait = 0; private was = new THREE.Vector3(); private side = 0; private sunk = 0;
+  private at: { p: THREE.Vector3; up: THREE.Vector3; n: THREE.Vector3; s: number } | null = null; private to = -1; private wait = 0; private was = new THREE.Vector3(); private side = 0; private sunk = 0; private gone = 0;
   constructor(ws: WorldShader, private copies: THREE.Matrix4[] = [new THREE.Matrix4()]) {
     const g = new THREE.PlaneGeometry(W, H, 28, 14), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0), 4));
     this.u.tPlate.value = new THREE.DataTexture(new Uint8Array([255, 250, 235, 255]), 1, 1); this.u.tPlate.value.needsUpdate = true;
@@ -40,7 +40,7 @@ export class Sheet {
   near(g: Game) { return this.nearest(g).v; }
   get shown() { return this.at !== null; }
 
-  update(g: Game, dt: number, quiet: number) {
+  update(g: Game, dt: number) {
     const k = g.walker, slides = g.world.slides?.(g) ?? false;
     if (this.at && slides) this.at.p.add(k.pos).sub(this.was).addScaledVector(k.vel, -dt);
     this.was.copy(k.pos);
@@ -48,11 +48,11 @@ export class Sheet {
     if (!this.at) {
       if ((this.wait -= dt) > 0) return; this.wait = 1.2; const to = Sheet.next(g); if (to < 0) { this.to = -1; return; }
       const p = this.room(g, slides); if (!p) return; if (this.to !== to) { this.to = to; this.u.uShown.value = 0; new THREE.TextureLoader().load(plateOf(to), (t) => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; this.u.tPlate.value?.dispose(); this.u.tPlate.value = t; }); }
-      this.at = p; this.side = this.sunk = 0; this.u.uPush.value.set(0, 0, 0, 0); this.u.uOpen.value = 0; this.mesh.visible = true; g.emit('chime', { note: 4, far: true }); g.emit('sheet', { index: to });
+      this.at = p; this.side = this.sunk = this.gone = 0; this.u.uPush.value.set(0, 0, 0, 0); this.u.uOpen.value = 0; this.mesh.visible = true; g.emit('chime', { note: 4, far: true }); g.emit('sheet', { index: to });
     }
     const a = this.at, { v: near, C: own } = this.nearest(g);
-    const away = near.length() > 30 * a.s && quiet < WAIT; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (((this.u.tPlate.value?.image as { width?: number } | undefined)?.width ?? 0) > 1) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
-    if (near.length() > 30 * a.s && (this.u.uOpen.value < .03 || quiet >= WAIT)) { this.at = null; this.mesh.visible = false; this.wait = Math.max(ALONE, WAIT - quiet); return; }
+    const away = near.length() > 30 * a.s; this.gone = away ? this.gone + dt : 0; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (((this.u.tPlate.value?.image as { width?: number } | undefined)?.width ?? 0) > 1) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
+    if (this.gone > ALONE) { this.at = null; this.mesh.visible = false; this.wait = 0; return; }
     const x = new THREE.Vector3().crossVectors(a.up, a.n), m = new THREE.Matrix4().makeBasis(x.clone().multiplyScalar(a.s), a.up.clone().multiplyScalar(a.s), a.n.clone().multiplyScalar(a.s)).setPosition(a.p.clone().addScaledVector(a.up, (H / 2 + .25 + Math.sin(g.time * .8) * .04) * a.s));
     this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
     // into it: the paper gives way to whoever keeps walking, and pushes back whoever stops

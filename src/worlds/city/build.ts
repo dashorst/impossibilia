@@ -181,6 +181,8 @@ export function tramGeo(R: ReturnType<typeof rng>, body: string, hue: string) {
   neon(g, '#ffd394', () => { for (const x of [-1.9, 0, 1.9]) g.box(.9, .04, .12, x, 2.07, 0, 0); }, 6); neon(g, hue, () => { for (const z of [-1, 1]) g.box(TRAM.len - .2, .03, .02, 0, 2.17, z * (hw + .09), 0); }, 5); return g.build();
 }
 export function tramHull() { const g = new Geo(1), hw = TRAM.w / 2, hl = TRAM.len / 2; g.hull(TRAM.len, .08, TRAM.w, 0, TRAM.floor - .08, 0); for (const z of [-1, 1]) for (const x of [-1, 1]) g.hull(1.9, .85, .1, x * 1.95, TRAM.floor, z * (hw - .04)); for (const q of [-1, 1]) g.hull(.4, 1.6, TRAM.w, q * (hl + .15), .1, 0); return g.collision(); }
+/** What closes its two openings while it runs. */
+export function tramDoors() { const g = new Geo(1); for (const z of [-1, 1]) g.hull(2.1, 1.5, .1, 0, 0, z * (TRAM.w / 2 - .04)); return g.collision(); }
 
 /** Brolly: opens to fall slowly, folds to rise. Drifts between the streets and rains a little of its own light. */
 /** The one the surveyor carries here. It is what one recognises oneself by, a block away and in the rain. */

@@ -28,6 +28,8 @@ const { sin, cos, sinh, cosh, tanh, hypot, abs, min, max, PI, sqrt } = Math;
 const IN = Math.acosh(cos(PI / 4) / sin(PI / 5)), OUT = Math.acosh(1 / (Math.tan(PI / 5) * Math.tan(PI / 4))), SIDE = 2 * Math.acosh(cos(PI / 5) / sin(PI / 4));
 /** So near to where two naves cross somebody has been there, also when they cut the corner. */
 const CROSSING = 6.2;
+/** This part of the way round a spire, and the rest of it can be believed. */
+const MOST = .66;
 const NAVE = 3.1, HALF = SIDE * RHO / 2, dirOf = (i: number) => i * TAU / 5, mod5 = (i: number) => ((i % 5) + 5) % 5;
 
 // ---- the group -----------------------------------------------------------------------------------------------------------
@@ -338,7 +340,7 @@ export function discWorld(game: Game): World {
           }
           if (sides >= 4) gm.wonder('four'); if (sides === 5) gm.wonder('five');
         }
-      } else if (sides === 4 && here.cross > CROSSING + .4 && (dist < 4.5 || (here.cross < CROSSING + 3 && corner(word, cr) === trail[trail.length - 5]))) gm.wonder('five');   // the fifth side ends where the first began, be it half way along a nave
+      } else if (sides === 4 && here.cross > CROSSING + .4 && dist < 4.5) gm.wonder('five');   // the fifth side ends where the first began, be it half way along a nave
       if (strayed) sides = 0; else if (sides > 1) { gm.measure('four', sides / 4); gm.measure('five', sides / 5); }
       if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160) gm.wonder('far'); } gm.measure('far', (dist - 50) / 110);
       // threads: begin at the gate, keep to one, and look how far the other has gone
@@ -346,7 +348,7 @@ export function discWorld(game: Game): World {
         if (gate.armed) { const q = spot(gate.at), qs = q[0] ** 2 + q[1] ** 2, y = 2 * q[1] / (1 - qs), t = (1 + qs) / (1 - qs), off = [1, -1].map((sd) => abs(Math.asinh(y * cosh(START) - sd * t * sinh(START))) * RHO); gate.off = min(...off); gate.gap = max(...off); if (gate.off > 7) gate.armed = false; else { gm.measure('part', (gate.gap - 3) / 13); if (gate.gap > 16 && gate.off < 4) gm.wonder('part'); } } }
       // the circle: whichever spire the walker keeps thirty metres from, for as long as they keep to it
       { const far2 = (g: (typeof near)[number]) => { const q = apply(inverse(g.f), [0, 0]); return { key: g.key, r: far(q) * RHO, a: Math.atan2(q[1], q[0]) }; }, all = near.map(far2), same = all.find((g) => g.key === ring.key), g = same && abs(same.r - CIRC) < 8 ? same : all.sort((x, y) => abs(x.r - CIRC) - abs(y.r - CIRC))[0];
-        if (g) { const off = abs(g.r - CIRC) > 8 ? ring.off + dt : 0; if (g.key !== ring.key || off > 12) ring = { key: g.key, a: g.a, sum: 0, r: g.r, off: 0 }; else { ring.sum += Math.atan2(sin(g.a - ring.a), cos(g.a - ring.a)); ring.a = g.a; ring.r = g.r; ring.off = off; if (!off) gm.measure('ring', abs(ring.sum) / TAU); if (!off && abs(ring.sum) >= TAU * .97) gm.wonder('ring'); } } }
+        if (g) { const off = abs(g.r - CIRC) > 8 ? ring.off + dt : 0; if (g.key !== ring.key || off > 12) ring = { key: g.key, a: g.a, sum: 0, r: g.r, off: 0 }; else { ring.sum += Math.atan2(sin(g.a - ring.a), cos(g.a - ring.a)); ring.a = g.a; ring.r = g.r; ring.off = off; if (!off) gm.measure('ring', abs(ring.sum) / TAU / MOST); if (!off && abs(ring.sum) >= TAU * MOST) gm.wonder('ring'); } } }
       wholeT = ov > .9 && o.pitch > .85 ? wholeT + dt : 0; gm.measure('whole', wholeT / 2); if (wholeT > 2) gm.wonder('whole', new V3());
       (world as any).debug = { word: word.join(''), kk, here, trail: trail.length, dist, gate, ring, wholeT };
     },

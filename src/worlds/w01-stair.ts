@@ -287,9 +287,9 @@ export function stairWorld(game: Game): World {
 
   /** Speed along the stair, upwards. */
   const k0 = (gm: Game) => place.on === 'flight' ? gm.walker.vel.dot(DIR[mod(Math.floor(place.s), 4)]) : place.on === 'landing' ? Math.max(...[0, 3].map((i) => Math.abs(gm.walker.vel.dot(DIR[mod((place as { base: number }).base + i, 4)])))) * Math.sign(gm.walker.vel.dot(DIR[mod(place.base, 4)]) + gm.walker.vel.dot(DIR[mod(place.base + 3, 4)])) : 0;
-  /** Counts flights over the covering line. Coming back onto the stair elsewhere it goes on from the nearest place it could be, so a side bridge, a rest or a few steps back cost nothing. */
+  /** Counts flights over the covering line. Coming back onto the stair elsewhere it goes on from the nearest place it could be, so a side bridge, a rest or a few steps back cost nothing, and flights nobody walked are not counted. */
   const laps = (gm: Game) => {
-    const s = onRing(); if (s === null) { lastS = null; return; } lap += lastS === null ? mod(s - lap + 2, 4) - 2 : s - lastS; lastS = s; low = Math.min(low, lap); high = Math.max(high, lap);
+    const s = onRing(); if (s === null) { lastS = null; return; } const step = lastS === null ? mod(s - lap + 2, 4) - 2 : s - lastS; lap += step; if (lastS === null) { const by = Math.max(0, lap - high) + Math.min(0, lap - low); low += by; high += by; } lastS = s; low = Math.min(low, lap); high = Math.max(high, lap);
     const from = cameFrom < 0 ? 0 : mod(s - cameFrom + 2, 4) - 2, next = mod(cameFrom + Math.sign(from), 4); if (from && byLevel.has(pair(cameFrom, next))) gm.measure('level', .4 + .6 * Math.min(1, Math.abs(from)));   // up or down to where the level led as well
     const part = (high - low) / 4; if (part > .15 && (high - lap < .7 || lap - low < .7)) gm.measure('up', part); if (part > .985) { gm.wonder('up'); low = high = lap; }
   };
