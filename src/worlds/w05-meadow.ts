@@ -357,6 +357,8 @@ export function meadowWorld(game: Game): World {
     },
     placed(gm: Game) { here = locate(gm.walker.pos, gm.walker.up); cover = start = here.u; hugged = 0; touch = 0; uPulse.value.y = -1; },
 
+    sound() { const day = step(sunAt(here.u), -.25, .3), b = 1 - step(Math.abs(here.v - brook(here.u)), 1.2, 8); return { birds: day, crickets: 1 - day, leaves: .4 + .6 * day, wind: .5 + .5 * step(Math.abs(here.v), 4, 9), water: .06 + .94 * b * b }; },
+    step: () => Math.abs(here.v - lane(here.u)) < 1.1 ? 'stone' : 'grass',
     /** Seen from far off the band is neither edge-on nor a flat ring, and the eye does not stare up into the sun. */
     camera(gm: Game, dt) {
       const o = gm.orbit, a = o.overview; if (a < .05) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;

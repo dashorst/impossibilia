@@ -275,6 +275,8 @@ export function towerWorld(game: Game): World {
     placed(gm) { const a = Math.atan2(gm.walker.pos.z, gm.walker.pos.x) / TAU; L = Math.round(L - a) + a; lo = hi = L; side = 0; inside = Math.hypot(gm.walker.pos.x, gm.walker.pos.z) < TOWER - .4; },
     camera(gm, dt) { const o = gm.orbit; if (o.overview > .15) { const min = .62 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); } },
     draw(gl, cam, gm) { spell(gm); gl.render(scene, cam); },
+    sound(gm) { const y = mod(L, 4), at = (c: number) => 1 - sm(cyc(y, c), .35, 1), out = 1 - indoors * .85, r = Math.hypot(gm.walker.pos.x, gm.walker.pos.z), snow = snowOf(y); return { birds: Math.max(at(.5), at(1.5) * .45) * out, crickets: at(1.5) * out, leaves: Math.max(at(2.5), at(1.5) * .4) * out, wind: (.25 + .75 * Math.max(at(3.5), at(2.5) * .6)) * out, water: (1 - snow) * (1 - sm(Math.abs(r - CANAL), 2, 9)) * out, bells: .4 + .6 * at(3.5), fire: indoors * (y >= 2 ? 1 : 0) }; },
+    step(gm) { return inside ? 'wood' : snowOf(mod(L, 4)) > .5 ? 'snow' : Math.abs(Math.hypot(gm.walker.pos.x, gm.walker.pos.z) - PATH) < 1.6 ? 'stone' : 'grass'; },
     update(gm, dt) {
       const k = gm.walker, r = Math.hypot(k.pos.x, k.pos.z), a = Math.atan2(k.pos.z, k.pos.x) / TAU, was = L; inside = r < TOWER - .4;
       if (!inside) { L = Math.round(L - a) + a; } indoors += ((inside ? 1 : 0) - indoors) * (1 - Math.exp(-dt * 4)); const dL = inside ? 0 : L - was; dir += ((dL < -1e-5 ? -2.6 : 1) - dir) * Math.min(1, dt * 2.5); clock += dt * dir; lo = Math.min(lo, L); hi = Math.max(hi, L); if (L - lo >= 4) { gm.wonder('year'); lo = L; } if (hi - L >= 4) { gm.wonder('back'); hi = L; }

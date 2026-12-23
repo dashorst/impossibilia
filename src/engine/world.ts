@@ -4,6 +4,7 @@ import type { WorldShader } from './material';
 import type { CamSpec } from './orbit';
 import type { Look } from './pipeline';
 import type { Footing } from './walker';
+import type { Ambience, Step } from '../audio/audio';
 import type { Game } from './game';
 
 export interface Wonder { id: string; line: string }
@@ -39,6 +40,10 @@ export interface World {
   camera?(g: Game, dt: number): void;
   /** Replaces the single opaque draw (portals). */
   draw?(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game): void;
+  /** How loud each layer of the world's ambience is here and now, 0..1. A layer that is left out plays at full level. */
+  sound?(g: Game): Partial<Record<keyof Ambience, number>>;
+  /** What the walker treads on here, for the sound of the step. */
+  step?(g: Game): Step;
   dispose?(): void;
 }
 export type WorldFactory = (g: Game) => World;

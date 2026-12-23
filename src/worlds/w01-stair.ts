@@ -297,6 +297,8 @@ export function stairWorld(game: Game): World {
 
     placed(gm: Game) { place = { on: 'ground' }; rising = false; runDir = 0; anchor = climbedFrom = ring.nearest(gm.walker.pos); },
 
+    sound(gm: Game) { const p = gm.walker.pos, low = THREE.MathUtils.smoothstep(-p.y, 1.5, 8), pool = 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - ic[2].x, p.z - ic[2].z), 4, 15); return { wind: 1 - .7 * low, leaves: .35 + .65 * low, birds: .45 + .55 * low, bells: 1 - .5 * low, water: pool }; },
+    step: (gm: Game) => gm.walker.pos.y < GARDEN + .3 ? 'grass' : 'stone',
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
