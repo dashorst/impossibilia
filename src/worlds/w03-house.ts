@@ -329,7 +329,7 @@ export function houseWorld(game: Game): World {
     key: 'house', name: 'The House With Three Floors', shader: ws, scene, collider, wonders, tesserae, lamps,
     footing: { mode: 'cling', edge: 'hold', normal: upAt, climb: (_n, p) => lift(p) < .08 },
     look: { ...LOOK, sunDir: [.74, 1, .86], sunColor: '#ffc98a', sunPower: .85, skyAmb: '#6a5a78', midAmb: '#6d5868', lowAmb: '#4a3340', ambPower: .34, zenith: '#0a1030', horizon: '#241a38', nadir: '#120e22', skyPower: 1, cloud: [0, .2, 1, 1], cloudTint: '#40385a', fogColor: '#1b1530', fog: [.0035, 0, 0, 0], mist: [0, 0, .1, .02], mistColor: '#ffffff', shafts: .25, exposure: 1.12, contrast: 1.05, saturation: 1.12, shadowTint: '#e2dcff', highTint: '#fff2de', bloom: .42, hatch: .5, outline: .5, vignette: .5, aoTint: '#1c0f18', aoRadius: 1.5 },
-    cam: { ...CAM, start: 7.5, pitch: .3, max: 78, fov: 54, focus: V(10, 10, 10), focusFrom: 16, focusTo: 48, minPitch: -.45 },
+    cam: { ...CAM, start: 7.5, pitch: .3, max: 56, fov: 54, focus: V(10, 10, 10), focusFrom: 16, focusTo: 48, minPitch: -.45 },
     spawn: { p: V(19.2, 0, 12.6), fwd: V(-1, 0, -.5).normalize() },
     tile: [[-.95, -.55], [0, -.35], [.95, -.55], [.78, 0], [.95, .55], [0, .35], [-.95, .55], [-.78, 0]], tileColor: '#b8432e',
 
