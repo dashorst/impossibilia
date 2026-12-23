@@ -63,7 +63,7 @@ struct Surf { vec3 albedo; vec3 emissive; vec3 N; float rough; float hatch; floa
 uniform vec4 uM;            // rough bias, grain, hatch, translucency
 uniform vec3 uTint;
 uniform vec4 uFeet;
-uniform vec4 uCut;          // walker cut-out: radius, on, 0, 0
+uniform vec4 uCut;          // walker cut-out: radius, on, how far from the eye everything gives way, 0
 `;
 
 export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
@@ -125,7 +125,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
             float r = length(vW - uEye - f * t);
             ${ws.tallCut ? `float hy = vW.y - uFocus.y + .9; if (hy > .04 && hy < ${ws.tallCut.toFixed(2)}) { vec2 fh = normalize(f.xz), q = vW.xz - uEye.xz; r = abs(q.x * fh.y - q.y * fh.x); }` : ''}
             float R = uCut.x * mix(.35, 1., sat(t / fl));
-            if (r < R && ign(gl_FragCoord.xy) > smoothstep(R * .55, R, r)) discard;
+            if (ign(gl_FragCoord.xy) > min(smoothstep(R * .55, R, r), smoothstep(uCut.z * .65, uCut.z, dist))) discard;
           }
         }`}
         Surf s;
