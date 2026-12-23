@@ -66,7 +66,8 @@ export class Pipeline {
   private timer: { ext: any; pending: WebGLQuery[]; free: WebGLQuery[] } | null = null;
   private pu: Record<string, THREE.IUniform>;
   private frameTimes: number[] = [];
-  private cool = 0; private top = 1; private hold = 0; private trial = 900; private idle = 900; private rose = 0; private from: { med: number; scale: number } | null = null;
+  /** What `adapt` remembers: frames to wait, the highest scale allowed and for how long, how long the next holds last, and the step it is trying out. */
+  private cool = 0; private top = 1; private hold = 0; private trial = 300; private idle = 900; private late = 0; private rose = 0; private doubt = false; private from: { mean: number; scale: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -314,6 +315,7 @@ export class Pipeline {
   /** The sky hangs in the scene of the world but belongs to the engine. */
   clearSky() { this.skyMesh.removeFromParent(); }
   setWorld(look: Look, ws: WorldShader) {
+    this.cool = this.hold = this.late = this.rose = 0; this.top = 1; this.trial = 300; this.idle = 900; this.doubt = false; this.from = null; this.frameTimes.length = 0;   // another place, another load
     this.look = look; this.clearSky(); (this.skyMesh.material as THREE.Material).dispose();
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
@@ -483,19 +485,21 @@ export class Pipeline {
     if (!this.adaptive || intervalMs > 200) return;
     this.frameTimes.push(intervalMs); if (this.cool > 0) this.cool--; if (this.hold > 0 && !--this.hold) this.top = 1;
     if (this.frameTimes.length < 45) return;
-    const s = [...this.frameTimes].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[(s.length * .9) | 0]; this.frameTimes.length = 0;
+    const s = [...this.frameTimes].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[(s.length * .9) | 0], mean = s.reduce((a, b) => a + b) / s.length; this.frameTimes.length = 0;
     if (this.cool > 0) return;
     // Safari and Firefox round their clocks to whole milliseconds, so an even 60 fps reads as 16, 17 and now and then 18
-    const gpu = this.gpuMs, slow = med > 17.6 || gpu > 14.5, even = p90 < 18.5, k = this.scale;
+    const gpu = this.gpuMs, slow = gpu ? med > 17.6 || gpu > 14.5 : mean > 19, even = p90 < 18.5, k = this.scale;
     if (gpu) { if (slow) this.rescale(k * Math.max(.8, Math.sqrt(13 / Math.max(gpu, 13.1))), 60); else if (even && gpu < 10) this.rescale(k * 1.06, 90); return; }
-    // Without a GPU timer only trying tells. Down in big steps until the frames are on time; if they never are, pixels were not the cause (a 30 Hz power-saving mode, a busy processor) and all of them come back.
-    // Up in small steps; the first one that costs frames is taken back, and the next try waits twice as long.
+    // Without a GPU timer only trying tells. A step down halves the pixels, so if they are what is late the frames come at least a fifth sooner; if not, the machine is slow for a reason of its own and all of them come back.
+    // Up in small steps; the first one that costs frames is taken back, and the next try waits twice as long. Nothing is decided on a single bad moment.
     if (slow) {
-      if (this.rose) { this.top = this.rose; this.hold = this.trial = Math.min(this.trial * 2, 28800); this.rose = 0; this.rescale(this.top, 20); }
-      else if (k > .451) { this.from ??= { med, scale: k }; this.rescale(k * .7, 20); }
-      else if (this.from) { if (med > this.from.med * .94) this.rescale(this.from.scale, this.idle = Math.min(this.idle * 2, 28800)); this.from = null; }
+      if (++this.late < 2) return; this.late = 0; const from = this.from, rose = this.rose; this.from = null; this.rose = 0;
+      if (rose) { this.top = rose; this.hold = this.trial = Math.min(this.trial * 2, 28800); this.doubt = true; this.rescale(rose, 20); }
+      else if (this.doubt) { this.doubt = false; this.top = 1; this.hold = 0; this.trial = 300; }
+      else if (from && mean > from.mean * .8) this.rescale(from.scale, this.idle = Math.min(this.idle * 2, 7200));
+      else if (k > .5) { this.from = { mean, scale: from?.scale ?? k }; this.rescale(k * .7, 20); }
     } else {
-      this.from = null; if (this.rose) { this.rose = 0; this.cool = 150; return; }
+      this.late = 0; this.from = null; this.doubt = false; if (this.rose) { this.rose = 0; if (this.top < 1) this.cool = 150; else { this.cool = 45; this.trial = 300; } return; }
       if (even && k < this.top - .015) { this.rose = k; this.rescale(Math.min(this.top, k * 1.06), 20); }
     }
   }
