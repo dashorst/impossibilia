@@ -36,7 +36,9 @@ export class Orbit {
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
     this.idle = yaw || inp.pitch ? 0 : this.idle + dt;
     if (this.intro > 0) { this.intro -= dt; if (yaw || inp.pitch || inp.zoom || zk || this.intro <= 0) this.intro = 0; else { this.pitch += (s.pitch - this.pitch) * (1 - Math.exp(-dt * .55)); this.dir.applyAxisAngle(this.up, dt * .1 * Math.min(1, this.intro / 3)); } }
-    const q = new THREE.Quaternion().setFromUnitVectors(this.up, this.up.clone().lerp(w.up, 1 - Math.exp(-dt * this.upRate)).normalize());
+    const near = 1 - Math.exp(-dt * this.upRate), q = new THREE.Quaternion();
+    // between two opposite ups there is no halfway: the eye tips over forwards until there is one, or it would hang upside down for good
+    if (this.up.dot(w.up) < -.98) q.setFromAxisAngle(this.up.clone().cross(this.dir).normalize(), (w.up.dot(this.dir) < 0 ? -2 : 2) * near); else q.setFromUnitVectors(this.up, this.up.clone().lerp(w.up, near).normalize());
     this.up.applyQuaternion(q).normalize(); this.dir.applyQuaternion(q);
     this.dir.applyAxisAngle(this.up, yaw).addScaledVector(this.up, -this.dir.dot(this.up)).normalize();
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
