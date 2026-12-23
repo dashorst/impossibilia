@@ -11,13 +11,13 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthWrite: true,
     uniforms: { ...U, ...(ws.uniforms ?? {}), tColor: pu.tColor, tDepth: pu.tDepth, uInvProj: pu.uInvProj, uProj: pu.uProj, uNearFar: pu.uNearFar, uDeep: { value: new THREE.Color(o.deep ?? '#0d4a4c') }, uShallow: { value: new THREE.Color(o.shallow ?? '#6fc4ae') }, uWp: { value: new THREE.Vector4(o.clarity ?? 1.4, o.ripple ?? .5, o.foam ?? .5, o.speed ?? 1) } },
-    vertexShader: `${COMMON}${ws.warp ?? 'vec3 warp(vec3 p){ return p; }'}
+    vertexShader: `${COMMON}${ws.common ?? ''}${ws.warp ?? 'vec3 warp(vec3 p){ return p; }'}
       out vec3 vW; out vec3 vN; out vec2 vF; void main(){ mat4 M = modelMatrix;
       #ifdef USE_INSTANCING
         M = M * instanceMatrix;
       #endif
       vec3 w = warp((M * vec4(position, 1.)).xyz); vW = w; vN = normalize(mat3(M) * normal); vF = uv; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `${COMMON}${ws.sky ?? SKY_DEFAULT}${LIGHTING}
+    fragmentShader: `${COMMON}${ws.common ?? ''}${ws.sky ?? SKY_DEFAULT}${LIGHTING}
       in vec3 vW; in vec3 vN; in vec2 vF; layout(location=0) out vec4 o; uniform sampler2D tColor, tDepth; uniform mat4 uInvProj, uProj; uniform vec2 uNearFar; uniform vec3 uDeep, uShallow; uniform vec4 uWp;
       float lz(float d){ float z = d * 2. - 1.; return 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x)); }
       float hgt(vec2 p){ float t = uTime * uWp.w; return texture(uNoise, vec3(p.x * .16, p.y * .09 - t * .11, t * .02)).r * .6 + texture(uNoise, vec3(p.x * .41 + .3, p.y * .23 - t * .2, t * .05)).r * .3 + texture(uNoise, vec3(p.x * 1.1, p.y * .7 - t * .42, t * .09)).b * .1; }

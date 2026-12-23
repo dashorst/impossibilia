@@ -7,7 +7,7 @@ import type { Footing } from './walker';
 import type { Game } from './game';
 
 export interface Wonder { id: string; line: string }
-export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3 }
+export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3; /** Drawn size, for worlds whose measure changes from place to place. */ s?: number }
 export interface Lamp { p: THREE.Vector3; r: number; c: THREE.Color; flicker?: number }
 
 /** What a world is. Everything beyond the required fields is an opt-in hook the game calls when present. */

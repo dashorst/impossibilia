@@ -8,6 +8,13 @@ export interface WorldShader {
   sky?: string;
   /** Must define `vec3 warp(vec3 worldPos)`. Runs on every vertex, shadow pass included. */
   warp?: string;
+  /** GLSL functions visible to every stage of every material, and to the sky. */
+  common?: string;
+  /**
+   * Must define `void worldLight(vec3 wp, vec3 N, inout vec3 sun, inout vec3 amb, inout float shadow)`. For worlds where
+   * the light depends on the place: may recolour the sun, replace the ambient term and add unshadowed light to it.
+   */
+  light?: string;
   /** Extra uniforms visible to every material of the world. */
   uniforms?: Record<string, THREE.IUniform>;
 }
@@ -59,7 +66,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     uTint: { value: new THREE.Color(o.color ?? 0xffffff) },
   };
   const sky = ws.sky ?? SKY_DEFAULT;
-  const warp = ws.warp ?? 'vec3 warp(vec3 p){ return p; }';
+  const warp = (ws.common ?? '') + (ws.warp ?? 'vec3 warp(vec3 p){ return p; }');
   const vertexBody = /* glsl */ `
     vec3 p = position; vec3 nrm = normal;
     vMat = aMat; vSeed = 0.;
@@ -95,12 +102,12 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     uniforms,
     side: o.side ?? THREE.FrontSide,
     vertexColors: true,
-    vertexShader: `${COMMON}${VERT}${o.common ?? ''}${warp}
+    vertexShader: `${COMMON}${VERT}${warp}${o.common ?? ''}
       void main(){ ${vertexBody} ${warpBody}
         vW = wp; vN = wn;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
       }`,
-    fragmentShader: `${COMMON}${FRAG_HEAD}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}
+    fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
         vec3 V = uEye - vW; float dist = length(V); V /= dist;
         ${o.solid ? '' : `
@@ -128,11 +135,12 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         float ndl = dot(N, uSunDir);
         float sh = ndl > -.02 || s.trans > 0. ? sunShadow(vW, N, dith) : 0.;
         float dif = sat(ndl);
-        vec3 amb = ambient(N);
+        vec3 amb = ambient(N), sunC = uSunColor;
         vec3 bounceDir = normalize(vec3(-uSunDir.x, -.35, -uSunDir.z));
         amb += uSunColor * .045 * sat(dot(N, bounceDir)) * uLowAmb * 3.;
-        vec3 light = uSunColor * dif * sh + amb * s.ao;
-        light += uSunColor * s.trans * sh * (.35 * sat(-ndl) + .25 * pow(sat(dot(-V, uSunDir)), 4.));
+        ${ws.light ? 'worldLight(vW, N, sunC, amb, sh);' : ''}
+        vec3 light = sunC * dif * sh + amb * s.ao;
+        light += sunC * s.trans * sh * (.35 * sat(-ndl) + .25 * pow(sat(dot(-V, uSunDir)), 4.));
         vec3 spec = vec3(0.);
         vec3 F0 = mix(vec3(.04), s.albedo, s.metal);
         float nv = sat(dot(N, V)) + 1e-3;
@@ -140,7 +148,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
           vec3 H = normalize(V + uSunDir);
           float r = max(s.rough, .08);
           float sp = ggx(sat(dot(N, H)), r) * .25 / max(nv, .25);
-          spec += uSunColor * dif * sh * min(sp, 24.) * (F0 + (1. - F0) * pow(1. - sat(dot(V, H)), 5.));
+          spec += sunC * dif * sh * min(sp, 24.) * (F0 + (1. - F0) * pow(1. - sat(dot(V, H)), 5.));
           vec3 R = reflect(-V, N);
           float fr = pow(1. - nv, 5.);
           vec3 env = skyBase(normalize(mix(R, N, r * r))) * mix(1., .35, r);
@@ -174,7 +182,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
 
   m.shadowTwin = o.castShadow === false ? null : new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms, side: THREE.DoubleSide, vertexColors: true, colorWrite: false,
-    vertexShader: `${COMMON}${VERT}${o.common ?? ''}${warp}
+    vertexShader: `${COMMON}${VERT}${warp}${o.common ?? ''}
       void main(){ ${vertexBody} wp = warp(wp); vW = wp; vN = wn; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
     fragmentShader: `precision highp float; void main(){}`,
   });

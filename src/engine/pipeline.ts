@@ -314,7 +314,7 @@ export class Pipeline {
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
       vertexShader: FULLSCREEN_VERT,
-      fragmentShader: `${COMMON}${ws.sky ?? SKY_DEFAULT}${HATCH}
+      fragmentShader: `${COMMON}${ws.common ?? ''}${ws.sky ?? SKY_DEFAULT}${HATCH}
         in vec2 vUv; uniform mat4 uInvProj, uInvView;
         layout(location=0) out vec4 oColor; layout(location=1) out vec4 oGeo;
         void main(){ vec4 q = uInvProj * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize((uInvView * vec4(q.xyz / q.w, 0.)).xyz);
