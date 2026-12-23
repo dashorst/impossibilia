@@ -307,7 +307,7 @@ export function houseWorld(game: Game): World {
   const seen = new Set<number>(), tour: number[] = []; let potSeen = false, cupSeen = false, falling = false; const ride = { s: 1, dir: 0, aboard: 0, from: 0, rode: false };
   const cartAt = () => { const q = track(ride.s); return new THREE.Matrix4().makeBasis(q.t, q.n, V().crossVectors(q.t, q.n)).setPosition(q.p); }; cartBody.jump(cartAt());
   // ---- looking through the well ----------------------------------------------------------------------------------------------
-  let port: THREE.WebGLRenderTarget | null = null; const vcam = new THREE.PerspectiveCamera();
+  let port: THREE.WebGLRenderTarget | null = null; const ball = new THREE.Sphere(); const vcam = new THREE.PerspectiveCamera();
   const look = (gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, gm: Game) => {
     const eye = V().setFromMatrixPosition(cam.matrixWorld), pu = gm.pipe.passUniforms, fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const seenBy = (c: V3, front: boolean, far: number) => { const d = eye.distanceTo(c); return front && d < far && fr.intersectsSphere(new THREE.Sphere(c, WELL.r)) ? 1 / d : 0; }, a = seenBy(Pc, eye.z > .05, 34), b = seenBy(HANG, eye.y < HANG.y - .05, 26);
@@ -317,7 +317,11 @@ export function houseWorld(game: Game): World {
     vcam.matrixAutoUpdate = false; vcam.matrix.multiplyMatrices(S, cam.matrixWorld); vcam.matrixWorld.copy(vcam.matrix); vcam.matrixWorldInverse.copy(vcam.matrix).invert(); vcam.projectionMatrix.copy(cam.projectionMatrix); vcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); vcam.matrixWorldAutoUpdate = false;
     // everything on the near side of the opening is cut away by leaning the near plane onto it
     const nv = keep.clone().transformDirection(vcam.matrixWorldInverse), pv = at2.clone().addScaledVector(keep, .03).applyMatrix4(vcam.matrixWorldInverse), cp = new THREE.Vector4(nv.x, nv.y, nv.z, -pv.dot(nv)), e = vcam.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w;
-    U.uEye.value.setFromMatrixPosition(vcam.matrixWorld); U.uCut.value.y = 0; pu.uInvView.value.copy(vcam.matrixWorld); discA.visible = discC.visible = false; gl.setRenderTarget(port); gl.clear(true, true, false); gl.render(scene, vcam); discA.visible = discC.visible = true;
+    U.uEye.value.setFromMatrixPosition(vcam.matrixWorld); U.uCut.value.y = 0; pu.uInvView.value.copy(vcam.matrixWorld); discA.visible = discC.visible = false;
+    // draw only what the cone from the eye through the opening can reach
+    const ve = V().setFromMatrixPosition(vcam.matrixWorld), axis = at2.clone().sub(ve), open = Math.atan2(WELL.r, Math.max(.1, axis.length())), off: THREE.Object3D[] = []; axis.normalize();
+    scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const s = ball.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld), d = s.center.clone().sub(ve), l = d.length(); if (l <= s.radius) return; if (s.radius / l < .012 || Math.acos(THREE.MathUtils.clamp(d.dot(axis) / l, -1, 1)) - Math.asin(s.radius / l) > open + .02) off.push(m); });
+    for (const o of off) o.visible = false; gl.setRenderTarget(port); gl.clear(true, true, false); gl.render(scene, vcam); for (const o of off) o.visible = true; discA.visible = discC.visible = true;
     U.uEye.value.copy(keepE); U.uCut.value.y = keepC; pu.uInvProj.value.copy(ip); pu.uInvView.value.copy(iv); gl.setRenderTarget(main); portU.tPort.value = port.texture; portU.uPort.value.set(w, h, 1, 0);
   };
 
