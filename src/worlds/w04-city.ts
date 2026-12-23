@@ -16,6 +16,7 @@ import type { Leg, Lamp, World } from '../engine/world';
 import { AX, brollyGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramGeo, tramHull, V, washing } from './city/build';
 import { guide } from './city/guide';
 import { buildPieces, type Name, Pieces, type Spot, SPOTS, STOPS } from './city/pieces';
+import { hearing } from './city/sound';
 
 /*
  * The City Without Down.
@@ -128,6 +129,7 @@ export function cityWorld(game: Game): World {
   trams.forEach((t) => t.body.jump(tramM(t, t.s, M1)));
   const pieces = new Pieces(ws, scene, F, mate, col, towers, around);
   const inTram = (p: THREE.Vector3, floor = -.1) => trams.some((t) => { const q = fold(p, V().setFromMatrixPosition(t.body.matrix), L).applyMatrix4(t.body.inverse); return Math.abs(q.x) < 3.6 && Math.abs(q.z) < 1.1 && q.y > floor && q.y < 3; }) || (() => { const b = pieces.carousel, q = fold(p, TV.setFromMatrixPosition(b.matrix), L, TV2).applyMatrix4(b.inverse); return Math.hypot(q.x, q.z) < 2.3 && q.y > floor && q.y < 4; })() || fold(p, TV.setFromMatrixPosition(pieces.ferry.matrix), L, TV2).distanceTo(TV) < 1.4;
+  const ears = hearing(L, F, { col, lights: town.lights, trams, towers, live: pieces.live, aboard: (p) => inTram(p), mirrored: mate(SPOTS.fountain.r, SPOTS.fountain.k, SPOTS.fountain.x, SPOTS.fountain.z) });
   let nudge = 0; const TV = V(), TV2 = V(); const SX = V(), SY = V();
   const climb = (_n: THREE.Vector3, p: THREE.Vector3) => { for (const b of town.things) { const c = b.getCenter(TV); if (b.containsPoint(fold(p, c, L, TV2))) return false; } return !inTram(p, .02); }; // the street beside a tram is still a street
 
@@ -203,7 +205,7 @@ export function cityWorld(game: Game): World {
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#6a74c8', midAmb: '#7a5a9a', lowAmb: '#8a4a7a', ambPower: .16, skyPower: .8, cloud: [0, 0, 0, 0], fogColor: '#1f2058', fog: [.0165, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: 1.05, contrast: 1.08, saturation: 1.12, shadowTint: '#bcc4ff', highTint: '#fff3e6', bloom: .42, hatch: .55, outline: .5, vignette: .4, aoTint: '#140a24', aoRadius: 1.5, ink: '#1a1226', paper: '#efe2d6' },
     spawn: { p: V(-9.3, 0, 3).applyMatrix4(F[0][0]), fwd: V(1, 0, 0) },
     tile: [[-1, -.35], [-.35, -.35], [-.35, -1], [.35, -1], [.35, -.35], [1, -.35], [1, .35], [.35, .35], [.35, 1], [-.35, 1], [-.35, .35], [-1, .35]], tileColor: '#ff7a5c',
-    wrap: (g) => torus.wrap(g),
+    wrap: (g) => torus.wrap(g), sound: ears.sound, step: ears.step,
     placed(g) { torus.turns.set(0, 0, 0); start.copy(g.walker.pos); up0.copy(g.walker.up); air = false; rod = -1; turned = 0; ride = 0; riding = null; seen = 0; },
     update(g, dt) {
       const w = g.walker, c = g.orbit.cam;
