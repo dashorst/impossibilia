@@ -217,7 +217,7 @@ export function townWorld(game: Game): World {
       glass = clamp(glass + (still > .35 ? dt / 1 : -dt / .5), 0, 1); if (glass > 0) gm.measure('giant', glass * .5 + clamp(seen / 1.1, 0, 1) * .5); const e = glass * glass * (3 - 2 * glass), fov = world.cam.fov * (5.2 / world.cam.fov) ** e; barrel.visible = e > .55; if (o.cam.fov !== fov) o.cam.fov = fov;
       if (e > 0) { const T0 = k.pos.clone().addScaledVector(k.up, 1 * k.scale).applyMatrix4(G(1)), q = new THREE.Quaternion().setFromRotationMatrix(M.lookAt(E, T0, k.up)); E.addScaledVector(T0.clone().sub(E).normalize(), 1.7 * k.scale); o.cam.position.lerp(E, e); o.cam.quaternion.slerp(q, e); o.cam.updateMatrixWorld(); const z = .4 * k.scale; barrel.position.copy(o.cam.position).addScaledVector(V3(0, 0, -1).applyQuaternion(o.cam.quaternion), z); barrel.quaternion.copy(o.cam.quaternion); barrel.scale.setScalar(z * Math.tan(fov * Math.PI / 360) / .4 * (.94 + (1 - e) * 3)); }
       seen = glass === 1 ? seen + dt : 0; if (seen > 1.1) gm.wonder('giant', k.pos.clone().applyMatrix4(G(1)));
-      const u = U.uUnit.value = gm.walker.scale * Math.max(1, o.dist / FAR); o.cam.near = .07 * u * (o.dist > 30 ? o.dist / 7.5 : 1); o.cam.far = 7000 * u; o.cam.updateProjectionMatrix();
+      const u = U.uUnit.value = gm.walker.scale * Math.max(1, o.dist / FAR); o.cam.near = .9 * o.front * u; o.cam.far = 7000 * u; o.cam.updateProjectionMatrix();
     },
     update(gm: Game, dt) {
       const k = gm.walker, cam = gm.orbit.cam, u = U.uUnit.value; sunAt(); U.uFog.value.set(LOOKS.fog[0] * (1 - .75 * glass) / u, LOOKS.fog[1] / u, 0, LOOKS.fog[3]); copies.cull(cam, [30, 190], cam.fov / world.cam.fov); sea.scale.set(9000 * u, 1, 9000 * u); sea.position.set(cam.position.x, 0, cam.position.z); sea.updateMatrixWorld();

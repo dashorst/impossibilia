@@ -38,10 +38,12 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
       // bright net where wave crests focus the sun: the ridges between two drifting cell patterns
       float net(vec2 p, float t){ float a = texture(uNoise, vec3(p * .19, t * .05)).g, b = texture(uNoise, vec3(p.yx * .23 + .4, t * .06 + .5)).g; return pow(1. - sat(min(a, b) * 1.3), 2.); }
       // slopes summed over octaves chosen by distance; going one octave out shifts the sum by one term, so scaling the world changes nothing
-      vec2 endlessSlope(vec2 p, float dist, out float lace){ float l = log2(dist * .06), j = floor(l), f = l - j, t = uTime * uWp.w; vec2 g = vec2(0.); lace = 0.;
-        for (int i = 0; i < 4; i++) { float w = i == 0 ? 1. - f : i == 3 ? f : 1.; vec2 q = p * exp2(-j - float(i)) * .21; float e = .02; vec2 d = vec2(t * .021, t * .013);
-          float a = texture(uNoise, vec3(q + d, t * .03)).r + .5 * texture(uNoise, vec3(q * 1.7 - d, .5 + t * .02)).r; float ax = texture(uNoise, vec3(q + d + vec2(e, 0.), t * .03)).r + .5 * texture(uNoise, vec3((q + vec2(e, 0.)) * 1.7 - d, .5 + t * .02)).r; float ay = texture(uNoise, vec3(q + d + vec2(0., e), t * .03)).r + .5 * texture(uNoise, vec3((q + vec2(0., e)) * 1.7 - d, .5 + t * .02)).r;
-          g += vec2(ax - a, ay - a) / e * w; lace += texture(uNoise, vec3(q * 2.1 - d * 2., t * .04)).g * w; }
+      vec2 endlessSlope(vec2 p, float dist, out float lace){ float l = log2(dist * .06), j = floor(l), f = l - j, t = uTime * uWp.w; vec2 g = vec2(0.), px = dFdx(p), py = dFdy(p); lace = 0.;   // where j steps up the coordinates jump, so the slope of the picture is handed on: left to itself a chip blurs the blocks on that line
+        for (int i = 0; i < 4; i++) { float w = i == 0 ? 1. - f : i == 3 ? f : 1.; float s = exp2(-j - float(i)) * .21; vec2 q = p * s, dx = px * s, dy = py * s; float e = .02; vec2 d = vec2(t * .021, t * .013);
+          #define WAVE(u, k, z) textureGrad(uNoise, vec3(u, z), vec3(dx * (k), 0.), vec3(dy * (k), 0.))
+          #define TWO(o) (WAVE(q + d + o, 1., t * .03).r + .5 * WAVE((q + o) * 1.7 - d, 1.7, .5 + t * .02).r)
+          float a = TWO(vec2(0.)), ax = TWO(vec2(e, 0.)), ay = TWO(vec2(0., e));
+          g += vec2(ax - a, ay - a) / e * w; lace += WAVE(q * 2.1 - d * 2., 2.1, t * .04).g * w; }
         lace /= 3.; return g / 3.; }
       void main(){
         vW = vAt;${o.endless ? ` { // across a triangle that reaches the horizon a position is handed on too roughly, and the waves would tremble: the line of sight knows better

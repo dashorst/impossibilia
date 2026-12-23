@@ -64,8 +64,11 @@ export class Orbit {
     if (s.sill !== undefined && this.overview < .02) pull = Math.min(pull, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise) * this.dist));
     const D = this.dist * w.scale; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 34 : this.room ? 9 : 3)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
-    this.cam.near = Math.max(.03, .08 * w.scale) * (this.dist > 30 ? this.dist / 7.5 : 1); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+    // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
+    this.front = Math.max(.08 + .16 * THREE.MathUtils.smoothstep(this.dist * this.pull, 3.5, 7), this.dist > 30 ? this.dist * .0107 : 0); this.cam.near = Math.max(.03, this.front * w.scale); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
+  /** How close to the eye something is still drawn, for a walker of size 1. */
+  front = .08;
   private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
   /** Which part of the way from the walker back to the eye is open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */
   private free(w: Walker, col: Collider, v: THREE.Vector3, D: number) {
