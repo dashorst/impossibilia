@@ -11,11 +11,16 @@ const add = <T extends THREE.Object3D>(scene: THREE.Scene, m: T) => { m.frustumC
 
 /**
  * Wader: as tall as a house, with a garden on its back. It walks round through the lake, always to where the walker is, lifts its legs
- * over the causeways, and lets its head down to look at whoever stands below.
+ * over the causeways, and lets its head down to look at whoever stands below. Whoever jumps into the garden from the tower is carried round the lake.
  */
 export class Wader {
   readonly pos = V(); private body: THREE.Mesh; private head: THREE.Mesh; private bones: THREE.InstancedMesh; private path: THREE.CatmullRomCurve3; private u: number; private len: number; private speed = 0; private fwd = V(0, 0, 1);
   private feet = [0, 1, 2, 3].map(() => ({ at: V(), from: V(), to: V(), t: 1, lift: 3 })); private turn = 0; private first = true; private nose = V(); private look = V(0, 0, 1); private samples: THREE.Vector3[]; private bend = 0;
+  /** Somebody stands in the garden. */
+  ridden = false;
+  /** The floor of the garden and the trunk of the pine, in the frame of the body. */
+  static floor() { const g = new Geo(54); g.hull(2, .66, 3.3, 0, 0, 0); g.hullCyl(.14, 2, .5, 6); return g.collision(); }
+  get frame() { this.body.updateMatrix(); return this.body.matrix; }
   constructor(scene: THREE.Scene, ws: WorldShader, private lake: number, points: THREE.Vector3[], private walks: { a: THREE.Vector3; b: THREE.Vector3 }[], at: number) {
     this.path = new THREE.CatmullRomCurve3(points, true, 'centripetal'); this.len = this.path.getLength(); this.u = at; this.samples = Array.from({ length: 160 }, (_, i) => this.path.getPointAt(i / 160));
     const g = new Geo(51), R = rng(51), hull = (y0: number, k: number, up: number): [number[], number[], number[]] => { const P: number[] = [], N: number[] = [], I: number[] = [], U = 26, S = 24; for (let i = 0; i <= U; i++) for (let j = 0; j <= S; j++) { const t = i / U, a = j / S * TAU, w = Math.pow(Math.sin(Math.PI * Math.pow(t * .985 + .008, .85)), .72), rx = 1.05 * w * k * (1 + .035 * Math.cos(a * 12)), ry = (Math.sin(a) > 0 ? up : .95) * w * k; P.push(Math.cos(a) * rx, y0 + Math.sin(a) * ry + .5 * Math.pow(Math.abs(t * 2 - 1), 3), (t - .5) * 4.5); N.push(Math.cos(a) / rx, Math.sin(a) / ry, (t - .5) * .5); } for (let i = 0; i < U; i++) for (let j = 0; j < S; j++) { const o = i * (S + 1) + j; I.push(o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1); } return [P, N, I]; };
@@ -37,9 +42,9 @@ export class Wader {
   private clearOf(p: THREE.Vector3, dir: THREE.Vector3) { for (const { a, b } of this.walks) { const d = b.clone().sub(a), l = d.length(), n = V(-d.z, 0, d.x).divideScalar(l), s = p.clone().sub(a).dot(n), t = p.clone().sub(a).dot(d) / l; if (t > -2 && t < l + 2 && Math.abs(s) < 1.9) p.addScaledVector(n, Math.sign(dir.dot(n)) * 1.9 - s); } return p; }
   update(gm: Game, dt: number) {
     const w = gm.walker.pos; let bi = 0, bd = 1e9; this.samples.forEach((p, i) => { const d = (p.x - w.x) ** 2 + (p.z - w.z) ** 2; if (d < bd) { bd = d; bi = i; } });
-    let du = bi / 160 - this.u; du -= Math.round(du); const want = clamp(du * this.len * .35, -2.3, 2.3); this.speed += (want * (Math.abs(du * this.len) < 2.5 ? 0 : 1) - this.speed) * Math.min(1, dt * .8); if (this.first) { this.speed = 0; }
+    let du = bi / 160 - this.u; du -= Math.round(du); const want = this.ridden ? 2.6 : clamp(du * this.len * .35, -2.3, 2.3) * (Math.abs(du * this.len) < 2.5 ? 0 : 1); this.speed += (want - this.speed) * Math.min(1, dt * .8); if (this.first) { this.speed = 0; }
     this.u = ((this.u + this.speed * dt / this.len) % 1 + 1) % 1; const g = this.path.getPointAt(this.u), T = this.path.getTangentAt(this.u).multiplyScalar(this.speed < -.05 ? -1 : this.speed > .05 ? 1 : Math.sign(this.fwd.dot(this.path.getTangentAt(this.u))) || 1); if (this.first) this.fwd.copy(T); this.fwd.lerp(T, Math.min(1, dt * .8)).setY(0).normalize();
-    const S = V().crossVectors(Y, this.fwd), d = Math.hypot(g.x - w.x, g.z - w.z), near = d < 17 ? 1 : 0; this.bend += (near - this.bend) * Math.min(1, dt * .9); const y = this.lake + 11.4 + Math.sin(gm.time * .9) * .1 - this.bend * .5; this.pos.set(g.x, y, g.z);
+    const S = V().crossVectors(Y, this.fwd), d = Math.hypot(g.x - w.x, g.z - w.z), near = d < 17 && !this.ridden ? 1 : 0; this.bend += (near - this.bend) * Math.min(1, dt * .9); const y = this.lake + 11.4 + Math.sin(gm.time * .9) * .1 - this.bend * .5; this.pos.set(g.x, y, g.z);
     const M = new THREE.Matrix4().makeBasis(S, Y, this.fwd), sway = Math.sin(gm.time * .7) * .02; this.body.position.copy(this.pos); this.body.quaternion.setFromRotationMatrix(M).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.bend * .12, 0, sway)));
     this.feet.forEach((f, i) => { const sx = i % 2 ? 1 : -1, sz = i < 2 ? 1 : -1, hip = this.pos.clone().addScaledVector(S, sx * .8).addScaledVector(this.fwd, sz * 1.1).addScaledVector(Y, -.25), home = this.clearOf(g.clone().addScaledVector(S, sx * 1.5).addScaledVector(this.fwd, sz * 1.6 + Math.abs(this.speed) * 1.1).setY(this.lake - 2.3), this.fwd);
       if (this.first) f.at.copy(home); const busy = this.feet.some((q) => q !== f && q.t < .75); if (f.t >= 1 && !busy && (this.turn % 4 === [0, 3, 2, 1][i] || f.at.distanceTo(home) > 3.4) && f.at.distanceTo(home) > 1.3) { f.from.copy(f.at); f.to.copy(home); f.t = 0; f.lift = this.over(f.from, f.to) ? 10.2 : 3.4; this.turn++; } else if (f.t >= 1 && !busy && this.turn % 4 === [0, 3, 2, 1][i] && f.at.distanceTo(home) <= 1.3) this.turn++;
