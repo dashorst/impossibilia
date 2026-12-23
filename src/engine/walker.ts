@@ -6,6 +6,8 @@ const a = V(), b = V(), c = V(), d = V(), e = V(); const q = new THREE.Quaternio
 
 /** The highest thing that can be climbed: a jump and the step up at the top of it. */
 const DROP = 2.7;
+/** Heights at which a wall is felt, on the ground and in the air. A walker ducks under a low beam; in a jump the head has to clear it too, or the next jump comes out behind the wall. */
+const WALK = [.42, 1.15], LEAP = [.42, 1.15, 1.62];
 
 /** How the ground treats the walker. */
 export interface Footing {
@@ -83,7 +85,7 @@ export class Walker {
       const dir = c.copy(mv).divideScalar(L);
       for (let it = 0; it < 2; it++) {
         let hit = null as ReturnType<Collider['cast']>, low = false;
-        for (const y of [.42, 1.15]) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) { hit = t; low = y < 1; } else if (t && hit && t.n.dot(up) < .55) low = false; }
+        for (const y of this.grounded ? WALK : LEAP) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) { hit = t; low = y < 1; } else if (t && hit && t.n.dot(up) < .55) low = false; }
         if (!hit) break;
         if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true) && this.broad(col, hit.p, hit.n, up)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
         const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
@@ -94,6 +96,8 @@ export class Walker {
     }
     if (!this.grounded) { this.air(col, mv, h); return; }
     if (this.ground(col, mv)) return;
+    // what one stood on has driven away
+    if (!col.cast(a.copy(this.pos).addScaledVector(up, .62 * s), b.copy(up).negate(), 1.16 * s)) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     if (this.footing.mode === 'cling' && this.footing.round !== false) { const round = this.wrapEdge(col, mv); if (round) return; if (round === false) { mv.multiplyScalar(-.2); this.pos.add(mv); return; } }
     if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     // whatever a jump gets onto, a step gets off again
@@ -129,7 +133,7 @@ export class Walker {
   private air(col: Collider, mv: THREE.Vector3, h: number) {
     const s = this.scale; this.airTime += h; this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
     const dy = this.vy * h;
-    if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, 1.4 * s), this.up, .3 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy); return; }
+    if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), this.up, 1.2 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy); return; }
     const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), b.copy(this.up).negate(), .5 * s - dy);
     // come down against the side of something that stands on the next floor, one turns towards that floor and falls on
     if (t && this.footing.mode === 'cling' && this.footing.normal) { const n = this.footing.normal(t.p.clone(), t.n.clone()).clone().normalize(); if (!this.footing.sided && n.dot(t.n) < 0) n.negate(); if (n.dot(t.n) < .5) { this.pos.copy(t.p).addScaledVector(t.n, .34 * s); this.setUp(n); this.vy = 0; return; } }

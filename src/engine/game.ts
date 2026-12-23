@@ -61,8 +61,8 @@ export class Game {
     if (trying && (this.tried += dt) > 9) { this.tried = -60; this.emit('wedged', {}); }
   }
   private dropIn() {
-    if (this.homing) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, head = 1.8 * s, over = this.world.collider?.cast(p.clone().addScaledVector(up, head), up, 7 * s);
-    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - .2 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
+    if (this.homing) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, over = this.world.collider?.cast(p.clone().addScaledVector(up, .1 * s), up, 8.7 * s);   // measured from the feet: between two houses a head may well be past the wall
+    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - 1.9 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
   }
   /** Let the picture come up out of bare paper. */
   rise() { this.fadeT = 1; }
