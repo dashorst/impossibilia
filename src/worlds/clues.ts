@@ -41,12 +41,12 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     edge: ['Walk where the grass ends, until you know the place again.', 'Walk along the fence, twice round. You may leave it and come back: every stretch counts once.'],
   },
   town: {
-    in: ['Follow the street towards the middle.'],
-    out: ['Follow the street towards the sea.'],
-    zoom: ['Step back. Further. Further.'],
-    giant: ['There is a telescope up the steps. Wait your turn.'],
-    fountain: ['Where does the water in the basin come from?'],
-    gate: ['The gate on the pier is the wrong size. So are you.'],
+    in: ['Follow the street all the way round.', 'Walk along the high street, either way, until you have been round the whole town once.'],
+    ball: ['Somebody left a ball on the square.', 'The striped ball lies on the square with the fountain, by the low wall. Walk into it, and stay there.'],
+    zoom: ['Step back. Further. Further.', 'Scroll out, or hold F, and keep doing it until the town you came from is back.'],
+    giant: ['There is a telescope up the steps. Wait your turn.', 'Climb the steps to the telescope between the two windmills. Stand still beside it.'],
+    fountain: ['Where does the water in the basin come from?', 'Stand at the fountain on the square and look up along the water that falls into it.'],
+    gate: ['The gate on the pier is the wrong size. So are you.', 'From the end of the pier, go back and follow the street once round towards the middle. Then walk out through the little gate on the quay.'],
   },
   disc: {
     four: ['Walk a square: four equal sides, four right turns.', 'Keep to the wide paths. At every star in the floor turn right, four times.'],
