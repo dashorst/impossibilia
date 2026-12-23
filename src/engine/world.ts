@@ -10,6 +10,11 @@ export interface Wonder { id: string; line: string }
 export interface Tessera { p: THREE.Vector3; up?: THREE.Vector3 }
 export interface Lamp { p: THREE.Vector3; r: number; c: THREE.Color; flicker?: number }
 
+/** What a scripted walker presses in one frame: nothing a player could not press. Turns are in radians, zoom in natural-log units. */
+export interface Press { wish?: THREE.Vector3; jump?: boolean; yaw?: number; pitch?: number; zoom?: number }
+/** One leg of a route: a point to walk to, or steering that is asked every frame until it answers null. */
+export type Leg = THREE.Vector3 | ((g: Game, dt: number) => Press | null);
+
 /** What a world is. Everything beyond the required fields is an opt-in hook the game calls when present. */
 export interface World {
   key: string; name: string;
@@ -20,6 +25,8 @@ export interface World {
   tile: [number, number][]; tileColor: THREE.ColorRepresentation;
   tesserae: Tessera[];
   lamps?: Lamp[];
+  /** A walk from the spawn past every tessera and every wonder. tools/play.mjs walks it. */
+  route?: Leg[];
   /** Per-frame life of the world. Runs after the walker moved and before drawing. */
   update?(g: Game, dt: number): void;
   /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */
