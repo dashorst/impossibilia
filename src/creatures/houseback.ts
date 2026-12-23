@@ -54,7 +54,9 @@ export class Houseback {
     const kn = new Geo(83); kn.paint({ color: GOLD, rough: .4, vary: 0, collide: false }); kn.sphere(1, 0, 0, 0, 14); kn.with({ color: SLATE }, () => kn.lathe([[1.005, -.16], [1.05, 0], [1.005, .16]], 14)); this.knees = new THREE.InstancedMesh(kn.build(), m, 6); this.knees.frustumCulled = false;
     this.body.scale.setScalar(K); this.head.scale.setScalar(1.3); this.root.add(this.body, this.bones, this.knees);
   }
-  update(g: Game, dt: number) {
+  /** Take it up and set it down elsewhere on its round. */
+  put(a: number) { this.a = a; this.first = true; for (const k of this.legs) k.t = 1; }
+  update(g: Pick<Game, 'time' | 'emit'> & { walker: { pos: THREE.Vector3 } }, dt: number) {
     const { center: c, radius: r, height: h, floor } = this.o, me = g.walker.pos, close = 1 - THREE.MathUtils.smoothstep(this.pos.distanceTo(me), 40, 70); this.speed += ((2.4 - 2 * close) - this.speed) * Math.min(1, dt * .5); this.a += this.speed / r * dt;
     const fwd = V(-Math.sin(this.a), 0, Math.cos(this.a)), side = V().crossVectors(Y, fwd), t = g.time; this.pos.set(c.x + Math.cos(this.a) * r, h + Math.sin(t * .55) * .5, c.z + Math.sin(this.a) * r);
     this.body.position.copy(this.pos); this.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, Y, fwd)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * .43) * .018, 0, Math.sin(t * .31) * .025))); this.body.updateMatrixWorld();

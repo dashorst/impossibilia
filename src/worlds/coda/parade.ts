@@ -22,7 +22,7 @@ const HERD: InkOptions = { side: THREE.DoubleSide, solid: true, grain: .2, hatch
 const VEILS: InkOptions = { side: THREE.DoubleSide, solid: true, castShadow: false, hatch: 0, grain: 0, vertex: '{ float beat = sin(uTime * 1.3 + vSeed * 60.); p.xz *= 1. + .1 * beat * (1. - aMat.z); p.x += aMat.z * sin(uTime * 1.2 + p.y * 2.2 + vSeed * 9.) * .22; p.z += aMat.z * cos(uTime * .9 + p.y * 1.9) * .22; p.y *= 1. - .06 * beat; }', surface: 'float fr = pow(1. - sat(abs(dot(s.N, normalize(uEye - vW)))), 1.6); s.emissive = s.albedo * (.2 + fr * 1.3) + s.albedo * vMat.y; s.albedo *= .25;' };
 
 /** These animals move, so their seed comes from their number and not from where they stand. */
-const own = (o: InkOptions): InkOptions => ({ ...o, vertex: `vSeed = hash11(float(gl_InstanceID) + .5); ${o.vertex ?? ''}` });
+const own = (o: InkOptions): InkOptions => ({ ...o, solid: true, vertex: `vSeed = hash11(float(gl_InstanceID) + .5); ${o.vertex ?? ''}` });
 
 /** Whoever lives in a world waits beside the road behind its sheet, and falls in behind the walker when they have come by. */
 export class Parade {
@@ -42,7 +42,7 @@ export class Parade {
 
   private stair(k: number) {
     const ground: Ground = (p) => { const q = locate(p, near), v = Math.max(-2.3, Math.min(2.3, q.v)), f = frame(q.s); return { p: f.p.addScaledVector(f.a, v).addScaledVector(f.n, rise(v)), up: f.n }; }; let near = 0;
-    this.add(k, 2, { long: 1.3 }, (i) => { const w = new Wickstilt(this.ws, point(this.spot(k) + 11, 1.7), [.86, .72][i], ['#5a2f2a', '#2b4a63'][i], 7 + i * 12); this.scene.add(w.root); this.lamps.push(w.lamp); return (b, g, dt) => { near = b.s; const f = frame(b.s), fwd = f.t.clone().multiplyScalar(Math.cos(b.yaw)).addScaledVector(f.a, Math.sin(b.yaw)); w.lead(g.time, { p: f.p.addScaledVector(f.a, b.v).addScaledVector(f.n, rise(b.v)), up: f.n, fwd }, Math.abs(b.go), this.still > 2.5 && b === this.line[0] ? .8 : 0, ground, dt); }; });
+    this.add(k, 2, { long: 1.3 }, (i) => { const w = new Wickstilt(this.ws, point(this.spot(k) + 11, 1.7), [.86, .72][i], ['#5a2f2a', '#2b4a63'][i], 7 + i * 12); w.root.children.slice(1).forEach((o) => { o.userData.noShadow = true; }); this.scene.add(w.root); this.lamps.push(w.lamp); return (b, g, dt) => { near = b.s; const f = frame(b.s), fwd = f.t.clone().multiplyScalar(Math.cos(b.yaw)).addScaledVector(f.a, Math.sin(b.yaw)); w.lead(g.time, { p: f.p.addScaledVector(f.a, b.v).addScaledVector(f.n, rise(b.v)), up: f.n, fwd }, Math.abs(b.go), this.still > 2.5 && b === this.line[0] ? .8 : 0, ground, dt); }; });
   }
   private canal(k: number) { let a: THREE.InstancedBufferAttribute; const m = this.many(k, 3, this.geo(cupling), inkMaterial(this.ws, own(CUPLING)), { size: 1.7, long: .8, turn: -PI / 2 }, (b, i) => { a.setXYZW(i, b.step * 5, Math.min(1, Math.abs(b.go)), 1, .16 * Math.sin(b.step * 2.5) * Math.min(1, Math.abs(b.go))); a.needsUpdate = true; return 0; }); a = this.attr(m, 'aCup', 4); }
   private house(k: number) { this.many(k, 4, this.geo(moth), inkMaterial(this.ws, own(MOTH)), { fly: true, size: 1.7 }); }

@@ -35,7 +35,7 @@ const PAGE = /* glsl */ `{
   float ax = abs(vS.x), cut = uOpen * (.10 + .16 * (ragged(vS.y * 3.) + .5)) * step(.001, gap(vS.y)); if (ax < cut) discard; float fibre = smoothstep(cut + .10, cut + .02, ax) * step(.02, uOpen);
   vec2 uv = vec2(.5 - vS.x / ${W.toFixed(2)}, (vS.y + ${LOW.toFixed(2)}) / ${(LOW + HIGH).toFixed(2)}); bool front = vPN.z * (gl_FrontFacing ? 1. : -1.) < 0.; vec3 px = texture(tPlate, uv).rgb; float t = luma(px); bool pic = abs(vS.x) < ${(W / 2 - LIP).toFixed(2)} && uv.y > ${((LOW + HIGH - LIP - (W - 2 * LIP) * 9 / 16 + .16) / (LOW + HIGH)).toFixed(4)} && uv.y < ${(1 - LIP / (LOW + HIGH)).toFixed(4)};
   float line = t; if (pic) { float w = texture(uNoise, vec3(vS * .13, .5)).r - .5, k = sat((.80 - t) * 1.5); line = hatchLines(vS.y + vS.x * .22, k * .95, w * .8) * mix(1., hatchLines(vS.y * .6 - vS.x * .8, sat(k - .5) * 1.5, w), step(.5, k)); line = mix(line, smoothstep(.18, .78, t), .5); }
-  float g = texture(uNoise, vec3(vS * .7, .3)).b - .5; vec3 paper = vec3(.90, .84, .70) * (1. + g * .10); if (!front) line = mix(1., t, .13); line = mix(line, 1., fibre);
+  float g = texture(uNoise, vec3(vS * .7, .3)).b - .5; vec3 paper = vec3(.90, .84, .70) * (1. + g * .10); if (!front) line = mix(1., t, .13 + .62 * uWhole); line = mix(line, 1., fibre);
   s.albedo = mix(vec3(.018, .014, .022), paper, line) * mix(vec3(1.), vec3(1.15), fibre); s.rough = .9; s.hatch = 0.; s.ink = line; s.trans = .8 * mix(.3, 1., line); s.emissive = paper * line * uGlow;
   if (uEdge > 0.) s.emissive += paper * uEdge * exp(-max(ax - gap(vS.y), 0.) * 2.4) * line * step(.001, gap(vS.y));
 }`;
@@ -45,7 +45,7 @@ interface Sheet { open: { value: number }; way: { value: number }; shake: { valu
 export class Sheets {
   private all: Sheet[] = []; private bits: THREE.InstancedMesh; /** What the paper gives of itself, so that a print can be read against the light. */ readonly glow = { value: .2 }; private burst = { uBurst: { value: 99 }, uPush: { value: 1 } };
   constructor(scene: THREE.Scene, ws: WorldShader, g: Game, order: string[], keys: string[], colors: string[]) {
-    const nx = 34, ny = 72, P: number[] = [], N: number[] = [], C: number[] = [], A: number[] = [], I: number[] = [];
+    const nx = 28, ny = 60, P: number[] = [], N: number[] = [], C: number[] = [], A: number[] = [], I: number[] = [];
     for (const sd of [-1, 1]) { const o = P.length / 3; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, x = u < .62 ? u / .62 * 3.4 : 3.4 + (u - .62) / .38 * (W / 2 - 3.4); P.push(sd * x, -LOW + j / ny * (LOW + HIGH), 0); N.push(0, 0, -1); C.push(1, 1, 1); A.push(.9, 0, sd, 0); if (i < nx && j < ny) { const a = o + j * (nx + 1) + i, b = a + nx + 1; sd > 0 ? I.push(a, b, a + 1, a + 1, b, b + 1) : I.push(a, a + 1, b, a + 1, b + 1, b); } } }
     const page = new THREE.BufferGeometry(); page.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); page.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); page.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); page.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(A), 4)); page.setIndex(I); page.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 10);
     const f = new Geo(12), box = (m: number): [number, number][] => [[-W / 2 - m, -LOW - m], [W / 2 + m, -LOW - m], [W / 2 + m, HIGH + m], [-W / 2 - m, HIGH + m]]; f.paint({ collide: false, vary: .03 });
