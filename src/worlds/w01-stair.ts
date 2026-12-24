@@ -17,6 +17,7 @@ import { rng } from '../engine/noise';
 import { waterDisc, waterMaterial } from '../engine/water';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
+import type { Walker } from '../engine/walker';
 import type { Game } from '../engine/game';
 import type { Lamp, Leg, World } from '../engine/world';
 
@@ -58,8 +59,9 @@ class Ring {
   size(s: number) { return Math.pow(this.k, (s - this.anchor) / 4); }
   solve(anchor: number, eye: THREE.Vector3) {
     this.anchor = anchor; this.rest(anchor, this.origin); this.ext = [0, 0, 0, 0]; this.k = 1;
-    // hide the seam behind the tree as seen from the eye, but never near the walker
-    const far = this.nearest(new THREE.Vector3(-eye.x, 0, -eye.z)); let d = mod(far - anchor, 4); d = Math.min(3, Math.max(1, d)); this.seam = anchor + d;
+    // from above the seam lies across from the eye, never near the walker, and is not seen. From below it can be: there it keeps to the far side from the walker, whichever way they look, and does not answer to a step or two
+    const far = this.nearest(new THREE.Vector3(-eye.x, 0, -eye.z)), over = THREE.MathUtils.smoothstep(eye.y, 6, 13), d = 2 + (Math.min(3, Math.max(1, mod(far - anchor, 4))) - 2) * over, slack = .35 * (1 - over), want = anchor + d;
+    const held = this.seam + Math.round((want - this.seam) / 4) * 4; this.seam = Math.min(want + slack, Math.max(want - slack, held));
     const hi = this.seam, lo = hi - 4, yHi = (climbed(hi) - climbed(anchor)) * RISE, yLo = yHi - H, el = eye.y - yHi;
     this.closure = THREE.MathUtils.smoothstep(el, 9, 24); if (this.closure <= 0) return;
     for (let it = 0; it < 5; it++) {
@@ -116,12 +118,14 @@ export function stairWorld(game: Game): World {
   for (let a = 0; a < 26; a++) { const t = a / 26 * Math.PI * 2, r = 3.55 + (a % 2) * .04; g.with({ color: a % 2 ? '#d9c39a' : '#c98b62', vary: .1 }, () => g.at(Math.cos(t) * r, GARDEN, Math.sin(t) * r, () => g.box(.74, .07, .8, 0, 0, 0, .03), -t)); }
   g.with({ color: PALE }, () => { g.at(0, GARDEN, 0, () => g.lathe([[2.5, 0], [2.55, .5], [2.75, .55], [2.75, .7], [2.3, .7], [2.3, .42], [0, .4]], 40)); });
   const HR = 2.05, HE = .62, hc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * (well - HR - .15), 0, Math.sign(c.z) * (well - HR - .15))), WINDS = [0, 1, 3];   // no stair in the corner across from the door: whoever just walks on from there is stopped by a railing, and sees leaves come up behind it
-  const helices = WINDS.map((e) => new Helix({ c: hc[e], r0: HE, r1: HR, a0: Math.atan2(CORNER[e].z - hc[e].z, CORNER[e].x - hc[e].x), dir: 1, end: 5 * Math.PI, drop: -GARDEN, steps: 44, flat: [.5, 0] }, [{ half: .5, out: 3.85 }, { half: 0 }]));
+  const helices = WINDS.map((e) => new Helix({ c: hc[e], r0: HE, r1: HR, a0: Math.atan2(CORNER[e].z - hc[e].z, CORNER[e].x - hc[e].x), dir: 1, end: 5 * Math.PI, drop: -GARDEN, steps: 44, flat: [.5, 0] }, [{ half: .85, out: 3.85 }, { half: 0 }]));
   const helixAt = (e: number) => helices[WINDS.indexOf(e)];
   const wind = new Geo(32), h0 = helices[0]; wind.paint({ color: STONE, collide: false }); stairs(wind, h0, { solid: 3.05, tread: '#4f7d72', nose: PALE, stone: STONE });
-  ironRail(wind, h0, HR - .05, .4, h0.s.end - .1, { step: .3, iron: '#33403d' }); ironRail(wind, h0, HE + .05, -.5, h0.s.end - .1, { step: .42, iron: '#33403d' });
+  ironRail(wind, h0, HR - .05, .52, h0.s.end - .1, { step: .3, iron: '#33403d' }); ironRail(wind, h0, HE + .05, -.5, h0.s.end - .1, { step: .42, iron: '#33403d' });
   for (const [phi, r0, r1] of [[-.5, HE, HR]]) { const a = h0.angle(phi), q = (r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); wind.with({ color: '#c99a4e', rough: .35 }, () => wind.tube([q(r0, .95), q(r1, .95)], .03, 6)); wind.with({ color: '#33403d' }, () => { for (let i = 0; i <= 5; i++) { const p = q(r0 + (r1 - r0) * i / 5, 0); wind.at(p.x, 0, p.z, () => wind.lathe([[.014, 0], [.014, .95]], 5)); } }); }
-  wind.at(0, 0, 0, () => { wind.with({ color: PALE }, () => wind.box(1.36, .12, 1.36, 0, -.14, 2.62, .02)); for (const x of [-.68, .68]) { wind.with({ color: '#c99a4e', rough: .35 }, () => wind.tube([new THREE.Vector3(x, .95, 1.94), new THREE.Vector3(x, .95, 2.48)], .03, 6)); for (const z of [1.94, 2.48]) wind.with({ color: '#33403d' }, () => wind.at(x, 0, z, () => wind.lathe([[.016, 0], [.016, .95]], 5))); } }, Math.PI / 2 - h0.angle(0));
+  // its mouth at the top: a sill that widens towards the corner tower, and on both sides a railing that bends outwards and ends in a ball, so that nobody has to aim for it
+  wind.at(0, 0, 0, () => { wind.with({ color: PALE }, () => { wind.box(2.1, .12, .9, 0, -.14, 2.3, .02); wind.box(2.7, .12, .7, 0, -.142, 2.95, .02); });
+    for (const x of [-1, 1]) { const bend = Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI / 2; return new THREE.Vector3(x * (.98 + (1 - Math.cos(a)) * .5), .95, 1.76 + Math.sin(a) * .74); }); wind.with({ color: '#c99a4e', rough: .35 }, () => { wind.tube(bend, .032, 6); wind.sphere(.075, bend[8].x, 1.03, bend[8].z, 12); }); wind.with({ color: '#33403d' }, () => { for (const k of [0, 2, 4, 6, 8]) wind.at(bend[k].x, 0, bend[k].z, () => wind.lathe([[k === 8 ? .03 : .016, 0], [k === 8 ? .03 : .016, .95]], 6)); }); } }, Math.PI / 2 - h0.angle(0));
   for (let i = 0; i < 2; i++) { const phi = h0.s.end - 2.2 - i * 1.5, a = h0.angle(phi), y = Math.max(.35, h0.level(phi) - GARDEN - 2.1); wind.at(Math.cos(a) * (HR - .02), GARDEN + y, Math.sin(a) * (HR - .02), () => windowBay(wind, .42, 1, { glow: 1.5, pane: '#e89a45', frame: PALE }), Math.PI / 2 - a); }
   wind.at(0, GARDEN, 0, () => { wind.with({ color: PALE }, () => wind.lathe([[HE - .02, 0], [HE - .02, .5], [HE + .03, .55], [HE + .03, .66], [.4, .66], [.4, .5], [0, .5]], 22)); wind.with({ color: '#5f7d39', rough: 1, vary: .1 }, () => wind.sphere(.46, 0, .74, 0, 12, .7)); wind.hullCyl(HE + .02, 1.6, 0, 10); });
   // between the foot of the stair and the walls of the garden: a stone trough on either side, so that nobody squeezes in behind it
@@ -215,7 +219,7 @@ export function stairWorld(game: Game): World {
   const paper = new PaperLamps(ws, [0, 3].flatMap((e) => Array.from({ length: 26 }, (_, i) => (i + .5) / 26 * 6.2832).filter((a, i) => i % 2 && [Math.atan2(-tc[e].z, -tc[e].x), Math.atan2(tc[e].z, tc[e].x), ...[1, 3].map((q) => Math.atan2(tc[(e + q) % 4].z - tc[e].z, tc[(e + q) % 4].x - tc[e].x))].every((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) > .33)).map((a) => new THREE.Vector3(tc[e].x + Math.cos(a) * (pad - .06), .95, tc[e].z + Math.sin(a) * (pad - .06))))); scene.add(paper.lamps, paper.threads);
   // ---- where the walker is ----------------------------------------------------------------------
   type Place = { on: 'flight'; s: number; v: number } | { on: 'landing'; base: number; q: THREE.Vector3 } | { on: 'bridge'; e: number; t: number; v: number } | { on: 'helix'; e: number } | { on: 'tower' } | { on: 'ground' };
-  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0, /** How long somebody has been pushing at the top of a garden stair. */ knock = 0;
+  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0, /** How long somebody has been pushing at the top of a garden stair. */ knock = 0, /** How long they have been on this landing. Who crosses it from one flight to the next is climbing, and not on their way down to the garden. */ stood = 0;
   /** Flights climbed, over the covering line of the stair, and the lowest and highest of them so far. */
   let lap = 0, low = 0, high = 0, lastS = null as number | null;
   /** Terraces that were reached from one another over the stair, and along the level. */
@@ -238,8 +242,12 @@ export function stairWorld(game: Game): World {
   const rims = [...tc.map((c) => [c, pad - .06] as const), ...ic.map((c) => [c, ir - .06] as const)];
   const bridgeA = tc.map((c) => c.clone().addScaledVector(c.clone().normalize(), -pad + .1)), cornerOut = (e: number, out = new THREE.Vector3()) => { const c = ring.at(nearCover(e)); return out.copy(c).addScaledVector(CORNER[e].clone().normalize(), W * .5 * ring.size(nearCover(e))); };
   /** The lift of corner e that is currently drawn. */
+  /** Which way somebody was going along the stair or a bridge, for when they lean on the railing. */
+  let bound = 1;
+  /** Speed along a way between two railings. Who pushes against one of them goes on along it, slower. */
+  const along2 = (k: Walker, wish: THREE.Vector3, d: THREE.Vector3, o: THREE.Vector3, v: number, lim: number) => { const w = wish.dot(d), sp = Math.hypot(k.vel.x, k.vel.z); if (Math.abs(w) > .15) bound = Math.sign(w); const leans = Math.abs(v) > lim - .03 && wish.dot(o) * v > .1; return leans && Math.abs(w) < .45 ? bound * .45 * sp : k.vel.dot(d); };
   const nearCover = (e: number) => { const lo = ring.seam - 4; return lo + mod(e - lo, 4); };
-  const bridgeP = (e: number, t: number, v: number, out = new THREE.Vector3()) => { const A = cornerOut(e), B = bridgeA[e], n = CORNER[e].clone().normalize(), sd = new THREE.Vector3(-n.z, 0, n.x); return out.lerpVectors(A, B, t).addScaledVector(sd, v).setY(A.y * (1 - t) * (1 - t) - Math.sin(t * Math.PI) * .55); };
+  const bridgeP = (e: number, t: number, v: number, out = new THREE.Vector3(), up = 0) => { const A = cornerOut(e), B = bridgeA[e], n = CORNER[e].clone().normalize(), sd = new THREE.Vector3(-n.z, 0, n.x); return out.lerpVectors(A, B, t).addScaledVector(sd, v).setY((A.y + up) * (1 - t) * (1 - t) - Math.sin(t * Math.PI) * .55); };
   /** A point on a flight, on top of the tread that is there. */
   const ringP = (s: number, v: number, out = new THREE.Vector3()) => { const f = Math.floor(s), u = (s - f) * SIDE; ring.at(s, out); out.addScaledVector(OUT[mod(f, 4)], v * ring.size(s)); if (u > W / 2 && u < SIDE - W / 2) { const c = climbed(s), fr = c - Math.floor(c); out.y += (THREE.MathUtils.smoothstep(fr, 0, .2) - fr) * RISE; } return out; };
 
@@ -258,18 +266,22 @@ export function stairWorld(game: Game): World {
   const M = new THREE.Matrix4(), TURN = new THREE.Matrix4(), X = new THREE.Vector3(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), Z = new THREE.Vector3(), U = new THREE.Vector3();
 
   /** Lay every moving block where the solver wants it. */
-  const lay = () => {
+  /** How high every piece was last, and how far it still is from where it belongs. The loose ends of the stair lie four flights apart: a piece that goes from the one to the other glides there. */
+  const last = new Float32Array(80).fill(NaN), lag = new Float32Array(80), from = new Float32Array(80), gone = new Float32Array(80); let settled = true; const GLIDE = 2.4;
+  const glide = (i: number, y: number, dt: number) => { const d = y - last[i]; last[i] = y; if (settled || Number.isNaN(d)) from[i] = 0; else if (Math.abs(d) > H / 2) { from[i] = lag[i] - d; gone[i] = 0; } gone[i] += dt; lag[i] = from[i] * (1 - THREE.MathUtils.smootherstep(gone[i], 0, GLIDE)) * (1 - ring.closure); return lag[i]; };
+  const lay = (dt = 0) => {
     const lo = ring.seam - 4; let ti = 0, ri = 0, bi = 0;
     for (let e = 0; e < 4; e++) for (let i = 0; i < N; i++) {
-      let s0 = stepS(e, i); s0 += Math.ceil((lo - s0 - TREAD / SIDE * .5) / 4) * 4; const s1 = s0 + TREAD / SIDE, k = ring.size(s0 + .5 * TREAD / SIDE); ring.at(s0 + 1e-6, p0); ring.at(s1 - 1e-6, p1); const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+      let s0 = stepS(e, i); s0 += Math.ceil((lo - s0 - TREAD / SIDE * .5) / 4) * 4; const s1 = s0 + TREAD / SIDE, k = ring.size(s0 + .5 * TREAD / SIDE); ring.at(s0 + 1e-6, p0); ring.at(s1 - 1e-6, p1); const len = Math.hypot(p1.x - p0.x, p1.z - p0.z), up = glide(e * N + i, p0.y, dt); p0.y += up; p1.y += up;
       X.copy(DIR[e]).multiplyScalar(len); Z.copy(OUT[e]).multiplyScalar(-k); U.set(0, k, 0); M.makeBasis(X, U, Z).setPosition(p0.x, p0.y + RISE, p0.z); treads.setMatrixAt(ti++, M);
-      X.y = p1.y - p0.y; const cutA = i === 0 && e !== LEAVES, cutB = i === N - 1 && (e + 1) % 4 !== LEAVES; for (const v of [1, -1]) { if (v < 0 && (cutA || cutB)) { if (cutA) p0.addScaledVector(X, .55); X.multiplyScalar(.45); } M.makeBasis(X, U, Z).setPosition(p0.x + OUT[e].x * v * (W / 2 - .16) * k, p0.y + RISE * .6, p0.z + OUT[e].z * v * (W / 2 - .16) * k); rails.setMatrixAt(ri++, M); }
+      X.y = p1.y - p0.y; const cutA = i === 0 && e !== LEAVES, cutB = i === N - 1 && (e + 1) % 4 !== LEAVES; for (const v of [1, -1]) { if (v < 0 && (cutA || cutB)) { if (cutA) p0.addScaledVector(X, .8); X.multiplyScalar(.2); } M.makeBasis(X, U, Z).setPosition(p0.x + OUT[e].x * v * (W / 2 - .16) * k, p0.y + RISE * .6, p0.z + OUT[e].z * v * (W / 2 - .16) * k); rails.setMatrixAt(ri++, M); }
     }
-    for (let e = 0; e < 4; e++) for (let i = 0; i < BAY; i++) { const a = stepS(e, i * N / BAY), ds = N * TREAD / BAY / SIDE, s0 = a + Math.ceil((lo - a - ds * .5) / 4) * 4, k = ring.size(s0 + ds / 2); ring.at(s0 + 1e-6, p0); ring.at(s0 + ds - 1e-6, p1); X.copy(DIR[e]).multiplyScalar(Math.hypot(p1.x - p0.x, p1.z - p0.z) / bw); X.y = (p1.y - p0.y) / bw; Z.copy(OUT[e]).multiplyScalar(-k); U.set(0, k, 0); M.makeBasis(X, U, Z).setPosition(p0.x, p0.y + .02, p0.z); bays.setMatrixAt(bi++, M); }
-    for (let e = 0; e < 4; e++) { const s = nearCover(e), k = ring.size(s); ring.at(s, p0); M.makeScale(k, k, k).setPosition(p0); posts.setMatrixAt(e, M); }
-    for (let i = 0; i < 3; i++) { const e = WINDS[i]; ring.at(nearCover(e), p0).sub(CORNER[e]); const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(i, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
-    let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0); bridgeP(e, t + .02, 0, p1); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); bridgeP(e, i / PL, 0, p0); Z.copy(bridgeP(e, (i + 1) / PL, 0, p1)).sub(p0); p0.lerp(p1, .5); for (const v of [-.8, .8]) { M.makeBasis(X, Y, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }   // from the end of one length to the end of the next, however steep it hangs
-    for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true;
+    for (let e = 0; e < 4; e++) for (let i = 0; i < BAY; i++) { const a = stepS(e, i * N / BAY), ds = N * TREAD / BAY / SIDE, s0 = a + Math.ceil((lo - a - ds * .5) / 4) * 4, k = ring.size(s0 + ds / 2); ring.at(s0 + 1e-6, p0); ring.at(s0 + ds - 1e-6, p1); { const up = glide(4 * N + e * BAY + i, p0.y, dt); p0.y += up; p1.y += up; } X.copy(DIR[e]).multiplyScalar(Math.hypot(p1.x - p0.x, p1.z - p0.z) / bw); X.y = (p1.y - p0.y) / bw; Z.copy(OUT[e]).multiplyScalar(-k); U.set(0, k, 0); M.makeBasis(X, U, Z).setPosition(p0.x, p0.y + .02, p0.z); bays.setMatrixAt(bi++, M); }
+    const ups = [0, 1, 2, 3].map((e) => glide(4 * N + 4 * BAY + e, ring.at(nearCover(e), p0).y, dt));   // a corner tower, with the winding stair that hangs from it and the bridge that leads to it
+    for (let e = 0; e < 4; e++) { const s = nearCover(e), k = ring.size(s); ring.at(s, p0); p0.y += ups[e]; M.makeScale(k, k, k).setPosition(p0); posts.setMatrixAt(e, M); }
+    for (let i = 0; i < 3; i++) { const e = WINDS[i]; ring.at(nearCover(e), p0).sub(CORNER[e]); p0.y += ups[e]; const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(i, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
+    let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0, ups[e]); bridgeP(e, t + .02, 0, p1, ups[e]); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); bridgeP(e, i / PL, 0, p0, ups[e]); Z.copy(bridgeP(e, (i + 1) / PL, 0, p1, ups[e])).sub(p0); p0.lerp(p1, .5); for (const v of [-.8, .8]) { M.makeBasis(X, Y, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }   // from the end of one length to the end of the next, however steep it hangs
+    for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true; settled = false;
   };
 
   // ---- a walk past everything, for tools/play.mjs -------------------------------------------------
@@ -348,22 +360,27 @@ export function stairWorld(game: Game): World {
       leap(gm, jump, dt);
       if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
-      const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
+      stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
       if (place.on === 'flight') {
-        const f = Math.floor(place.s), e = mod(f, 4); place.s += k.vel.dot(DIR[e]) * dt / SIDE * ring.pace(e); place.v = clamp(place.v + k.vel.dot(OUT[e]) * dt, lim); const u = (place.s - f) * SIDE;
+        const f = Math.floor(place.s), e = mod(f, 4); place.s += along2(k, wish, DIR[e], OUT[e], place.v, lim) * dt / SIDE * ring.pace(e); place.v = clamp(place.v + k.vel.dot(OUT[e]) * dt, lim); const u = (place.s - f) * SIDE;
         if (u < W / 2) place = { on: 'landing', base: f, q: DIR[e].clone().multiplyScalar(u).addScaledVector(OUT[e], place.v) };
         else if (u > SIDE - W / 2) place = { on: 'landing', base: f + 1, q: DIR[e].clone().multiplyScalar(u - SIDE).addScaledVector(OUT[e], place.v) };
       } else if (place.on === 'landing') {
-        const e = mod(place.base, 4), pe = mod(e + 3, 4), q = place.q.addScaledVector(k.vel, dt), n = CORNER[e].clone().normalize(), sd = side(e), an = q.dot(DIR[e]), ap = -q.dot(DIR[pe]);
+        const e = mod(place.base, 4), pe = mod(e + 3, 4), n = CORNER[e].clone().normalize(), sd = side(e), before = place.q.clone(), sp = Math.hypot(k.vel.x, k.vel.z);
+        // whoever means the winding stair is led into the middle of its mouth
+        const down = e !== LEAVES && wish.dot(n) < -.82 && stood > 1.5; if (down && place.q.dot(n) < -.5) { const s = place.q.dot(sd); place.q.addScaledVector(sd, -Math.sign(s) * Math.min(Math.abs(s), sp * .8 * dt)); }
+        const q = place.q.addScaledVector(k.vel, dt), an = q.dot(DIR[e]), ap = -q.dot(DIR[pe]);
         if (q.dot(n) > W * .5 - .1 && Math.abs(q.dot(sd)) < .85) place = { on: 'bridge', e, t: .015, v: q.dot(sd) };
-        else if (e !== LEAVES && q.dot(n) < -W * .5 && Math.abs(q.dot(sd)) < .6 && wish.dot(n) < -.82 && (knock += dt) > .3) {   // only who means it: cutting the corner on the way up is not going down to the garden
+        else if (down && q.dot(n) < -W * .47 && Math.abs(q.dot(sd)) < .7 && (knock += dt) > .15) {   // only who means it: cutting the corner on the way up is not going down to the garden
             knock = 0; place = { on: 'helix', e }; anchor = e; ring.solve(anchor, eye); k.pos.copy(CORNER[e]).add(q).setY(0); helixAt(e).board(k.pos, 0); return; }
         else if (an > W / 2 && Math.abs(q.dot(OUT[e])) < lim + .25) place = { on: 'flight', s: place.base + (an + 1e-3) / SIDE, v: clamp(q.dot(OUT[e]), lim) };
         else if (ap > W / 2 && Math.abs(q.dot(OUT[pe])) < lim + .25) place = { on: 'flight', s: place.base - (ap + 1e-3) / SIDE, v: clamp(q.dot(OUT[pe]), lim) };
         else { const m = W / 2 - .3, open = (d: number, o: number) => Math.abs(q.dot(OUT[d])) < lim + .1 ? W / 2 + .1 : o; // rails close every side that no flight leaves from
-          const x = DIR[e], y = DIR[pe]; const a = Math.max(-m, Math.min(open(e, m), an)), b = Math.max(-m, Math.min(open(pe, m), ap)); q.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, -b); }
+          const x = DIR[e], y = DIR[pe]; const a = Math.max(-m, Math.min(open(e, m), an)), b = Math.max(-m, Math.min(open(pe, m), ap)); q.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, -b);
+          // between two railings somebody is led to the way out that lies closest to where they are pushing
+          if (wish.lengthSq() > .1 && q.distanceTo(before) < .3 * sp * dt && sp > .3) { const outs = [DIR[e].clone().multiplyScalar(W / 2 + .3), DIR[pe].clone().multiplyScalar(-W / 2 - .3), n.clone().multiplyScalar(W / 2 + .2), ...(down && wish.dot(n) < -.93 ? [n.clone().multiplyScalar(-W / 2 - .2)] : [])], to = outs.sort((a, b) => b.clone().normalize().dot(wish) - a.clone().normalize().dot(wish))[0].sub(q); if (to.lengthSq() > .01) q.addScaledVector(to.normalize(), .5 * sp * dt); } }
       } else if (place.on === 'bridge') {
-        const n = CORNER[place.e].clone().normalize(), L = bridgeA[place.e].distanceTo(cornerOut(place.e)); place.t += k.vel.dot(n) * dt / L; place.v = clamp(place.v + k.vel.dot(side(place.e)) * dt, .6);
+        const n = CORNER[place.e].clone().normalize(), L = bridgeA[place.e].distanceTo(cornerOut(place.e)); place.t += along2(k, wish, n, side(place.e), place.v, .6) * dt / L; place.v = clamp(place.v + k.vel.dot(side(place.e)) * dt, .6);
         if (place.t > .995) { const e = place.e, v = place.v; place = { on: 'ground' }; anchor = e; ring.solve(anchor, eye); k.pos.copy(bridgeA[e]).addScaledVector(n, .25).addScaledVector(side(e), v).setY(.02); if (cameFrom >= 0 && cameFrom !== e) byStair.add(pair(cameFrom, e)); walked = [e]; joined(gm); return; }
         if (place.t < .005) { const e = place.e; enterLanding(e, n.clone().multiplyScalar(W * .5 - .3).addScaledVector(side(e), place.v)); }
       }
@@ -376,14 +393,14 @@ export function stairWorld(game: Game): World {
       k.speed = Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
 
-    placed(gm: Game) { place = { on: 'ground' }; rising = hop = hopV = 0; light.leave(); lastS = null; cameFrom = -1; walked = []; anchor = ring.nearest(gm.walker.pos); },
+    placed(gm: Game) { settled = true; place = { on: 'ground' }; rising = hop = hopV = 0; light.leave(); lastS = null; cameFrom = -1; walked = []; anchor = ring.nearest(gm.walker.pos); },
 
     sound(gm: Game) { const p = gm.walker.pos, low = THREE.MathUtils.smoothstep(-p.y, 1.5, 8), pool = 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - ic[2].x, p.z - ic[2].z), 4, 15); return { wind: 1 - .7 * low, leaves: .35 + .65 * low, birds: .45 + .55 * low, bells: 1 - .5 * low, water: pool }; },
     step: (gm: Game) => gm.walker.pos.y < GARDEN + .3 ? 'grass' : 'stone',
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
+      ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1 && !gm.got('turn')) { ways2 = [wholeLap]; tapes[0].lay(wholeLap(), 1, 11); gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } }   // it waits where it was left

@@ -11,7 +11,7 @@ const isPlate = (v: unknown): v is [string, string] => Array.isArray(v) && v.len
 export function parseSave(text: string | null): Save {
   let raw: unknown = null; try { raw = JSON.parse(text ?? 'null'); } catch { /* damaged: start again */ }
   const s = isRecord(raw) ? raw : {};
-  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), plates: Array.isArray(s.plates) ? s.plates.filter(isPlate) : [] };
+  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), plates: Array.isArray(s.plates) ? [...new Map(s.plates.filter(isPlate)).entries()].slice(0, 10) : [] };
 }
 // a private window may refuse storage altogether: the game then plays without memory
 export function readSave(): Save { try { const text = localStorage.getItem(KEY); movePrints(text); return parseSave(text); } catch { return parseSave(null); } }

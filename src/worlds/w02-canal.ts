@@ -188,7 +188,7 @@ export function canalWorld(game: Game): World {
 
   // ---- where the walker is -------------------------------------------------------------------
   type Place = { on: 'ground' } | { on: 'ring'; s: number; v: number } | { on: 'link'; i: number; t: number; w: number } | { on: 'boat'; b: number; push: THREE.Vector3 | null; off: number; side: number } | { on: 'hop'; from: { s: number; v: number; y: number }; b: number; board: boolean; v: number; t: number; push: THREE.Vector3 } | { on: 'well'; up: boolean; back: boolean; y: number; vy: number };
-  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], left = Infinity, gazing = 0, foamFade = 0, echo: Echo | null = null, springA = 0, stoneOn = -1, /** For how long yet the dry stretch lies at the gate for whoever turns to look. */ dry = 0, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, was = { pitch: 0, yaw: 0, still: 0 };
+  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], /** Which way somebody was going along the towpath. */ bound = 1, left = Infinity, gazing = 0, foamFade = 0, echo: Echo | null = null, springA = 0, stoneOn = -1, /** For how long yet the dry stretch lies at the gate for whoever turns to look. */ dry = 0, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, was = { pitch: 0, yaw: 0, still: 0 };
   /** The walk round: the furthest places up and down the stream since it began, and how much of it was on foot. */
   const lap = { lo: 0, hi: 0, foot: 0 }, /** The ride: how far in all, with which boat, and a hop of the walker's own. */ ride = { far: 0, b: 0 }, leap = { y: 0, v: 0 };
   const gapTo = (s: number, c: number) => mod(s - c + L / 2, L) - L / 2, /** Somebody who comes back to the bend where they left the ring, or steps out of a boat, is still on the same walk round it. */
@@ -272,6 +272,7 @@ export function canalWorld(game: Game): World {
         let along = k.vel.dot(T); const across = k.vel.dot(I), top = run ? k.runSpeed : k.walkSpeed;
         // leaning on a railing beside a bridge leads along it into the opening
         if (Math.abs(side) > BRIDGE - .2 && Math.abs(side) < 2.4 && Math.abs(wish.dot(I)) > .55) { const e = ring.corner.indexOf(near); if (inn > 0 && Math.abs(place.v) < PATH[0] + .12 || inn < 0 && Math.abs(place.v) > PATH[1] - .12 && links.some((l) => l.e === e && l.out === v0 < 0)) along = -Math.sign(side) * top * .8; }
+        if (inn < -.1 && Math.abs(place.v) > PATH[1] - .04 && Math.abs(wish.dot(T)) < .45 && Math.abs(along) < .4 * top) { if (Math.abs(wish.dot(T)) > .15) bound = Math.sign(wish.dot(T)); along = bound * .4 * top; }   // against the outer railing one goes on along it
         let s = place.s + along * dt / ring.stretch(place.s) / (1 - place.v * c), v = place.v + across * dt; const e = ring.corner.findIndex((q) => Math.abs(gapTo(s, q)) < BRIDGE);
         if (e >= 0 && Math.abs(gapTo(s, ring.corner[e])) < BRIDGE - .12 || Math.abs(place.v) < PATH[0]) { if (Math.abs(v) < PATH[0] - .05) { const g0 = gapTo(s, near), lim = BRIDGE - .16; s += clamp(g0, -lim, lim) - g0; } v = clamp(v, -PATH[1], PATH[1]); }
         else v = sg * clamp(Math.abs(v), PATH[0], PATH[1]);

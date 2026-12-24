@@ -52,9 +52,48 @@ export class Walker {
     q.setFromUnitVectors(this.up, n); this.turn.premultiply(q); this.vel.applyQuaternion(q); this.fwd.applyQuaternion(q);
     this.up.copy(n); this.fwd.addScaledVector(n, -this.fwd.dot(n)).normalize();
   }
+  /** Seconds somebody has been pushing at something without getting on, the way round it that was found for them, and on which side of it they are going. */
+  private held = 0; private round: { dir: THREE.Vector3; pace: number; t: number } | null = null; private hand = 1; /** The jump of this step was not asked for: they stood before something low. */ sprang = false;
+  /** Whether a body gets from p to a point `far` metres along d, and stands there. */
+  private clear(col: Collider, p: THREE.Vector3, d: THREE.Vector3, far: number) {
+    const s = this.scale, up = this.up; for (const y of WALK) { const h = col.cast(p.clone().addScaledVector(up, y * s), d, (far + .36) * s); if (h && h.n.dot(up) < .55) return null; }
+    const side = up.clone().cross(d).multiplyScalar(.25 * s); for (const q of [1, -1]) { const h = col.cast(p.clone().addScaledVector(up, .66 * s).addScaledVector(side, q), d, (far + .12) * s); if (h && h.n.dot(up) < .55) return null; }   // and their shoulders
+    const g = col.cast(p.clone().addScaledVector(d, far * s).addScaledVector(up, .62 * s), up.clone().negate(), 1.3 * s); return g && g.n.dot(up) > .5 ? g.p : null;
+  }
+  /** Feels its way along what stands before the walker, on one side of it, until the way they want to go is open. */
+  private feel(col: Collider, wish: THREE.Vector3, hand: number) {
+    let p = this.pos.clone(), off = 0, first: THREE.Vector3 | null = null, free = 0, n = 0; const STEP = .32;
+    for (; n < 13; n++) {
+      let to = null as THREE.Vector3 | null, d = wish; for (let a = Math.max(0, off - .8); a < 2.75 && !to; a += .26) { d = wish.clone().applyAxisAngle(this.up, hand * a); to = this.clear(col, p, d, STEP); if (to) off = a; }
+      if (!to) break; first ??= d.clone(); p = to; free = off < .27 ? free + 1 : 0; if (free > 2) return { dir: first, len: n - 2, out: true };
+    }
+    return first ? { dir: first, len: n, out: false } : null;
+  }
+  /** Something low stands before the walker, and there is ground on top of it and behind it that is no lower than here. */
+  private hurdle(col: Collider, wish: THREE.Vector3) {
+    const s = this.scale, up = this.up, down = up.clone().negate(), at = (m: number) => { const h = col.cast(this.pos.clone().addScaledVector(wish, m * s).addScaledVector(up, 1.7 * s), down, 2.05 * s); return h && h.n.dot(up) > .5 ? h.p.clone().sub(this.pos).dot(up) / s : null; };
+    const h = col.cast(this.pos.clone().addScaledVector(up, WALK[0] * s), wish, .8 * s); if (!h || h.n.dot(up) > .55 || col.cast(this.pos.clone().addScaledVector(up, 1.5 * s), wish, 1.6 * s)) return false;
+    const top = at(h.dist / s + .16), on = at(h.dist / s + 1.1); return top !== null && top > .3 && top < 1 && on !== null && on > -.3 && on < 1.3;
+  }
+  /** Nobody is held up for good by a railing, a post or the rim of a basin. Who keeps pushing is led round it, slower than they walk, and over it where a jump would do. Says which way they go instead, and whether they jump. */
+  private help(col: Collider, wish: THREE.Vector3, dt: number): { wish: THREE.Vector3; jump: boolean } {
+    const as = { wish, jump: false }; if (!this.grounded || wish.lengthSq() < .3) { this.held = Math.max(0, this.held - dt * 3); this.round = null; return as; }
+    const want = this.walkSpeed * wish.length(), d = wish.clone().normalize();
+    if (!this.round) { this.held = this.speed < .3 * want ? this.held + dt : Math.max(0, this.held - dt * 3); if (this.held < .14) return as; if (this.footing.mode === 'cling' && this.climbable(col, d)) return as; this.round = { dir: d, pace: 0, t: 0 }; }
+    const r = this.round; this.held += dt; if ((r.t -= dt) <= 0) {
+      r.t = .1; if (this.clear(col, this.pos, d, .55)) { this.round = null; this.held = 0; return as; }
+      // the side they have begun on is kept, unless the other is much shorter. Without a way round to be seen they go where they slide by themselves, and from straight before a wall to either side
+      const a = this.feel(col, d, this.hand), b = this.feel(col, d, -this.hand), len = (q: typeof a) => q?.out ? q.len : 99, on = (q: typeof a) => q ? q.dir.dot(d) : -1;
+      const other = len(a) < 99 || len(b) < 99 ? len(b) < len(a) * .5 : on(b) > on(a) + .04 && on(b) > .12, best = other ? b : a ?? b; if (best && best === b) this.hand = -this.hand; if (best) r.dir.copy(best.dir); r.pace = !best ? 0 : best.out ? .62 : .4;
+      if (this.held > .65 && !(best?.out && best.len < 4) && this.hurdle(col, d)) { this.held = 0; this.round = null; this.vel.copy(d).multiplyScalar(this.walkSpeed * this.scale); return { wish, jump: true }; }
+    }
+    return r.pace ? { wish: r.dir.clone().multiplyScalar(r.pace), jump: false } : as;
+  }
+  /** Whether what stands before the walker is something they walk up. */
+  private climbable(col: Collider, d: THREE.Vector3) { const h = col.cast(this.pos.clone().addScaledVector(this.up, WALK[0] * this.scale), d, .7 * this.scale); return !!h && (this.footing.climb?.(h.n, h.p) ?? true); }
   /** wish: unit-or-zero direction in the tangent plane. */
   step(col: Collider, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number) {
-    this.turn.identity();
+    this.turn.identity(); const led = this.help(col, wish, dt); this.sprang = led.jump && !jump; wish = led.wish; jump ||= led.jump;
     const s = this.scale;
     if (this.body) col.carry(this.body, this.pos);
     const top = (run ? this.runSpeed : this.walkSpeed) * s, k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));

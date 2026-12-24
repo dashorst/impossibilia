@@ -72,14 +72,15 @@ export class Game {
   /** Let the picture come up out of bare paper. */
   rise() { this.fadeT = 1; }
   /** Loads a place in pieces, between frames, so that the page can show how far it is. Off, everything happens in one go: the checks step the game themselves. */
-  staged = false; private job: Generator<number> | null = null;
+  staged = false; private failed = false; private job: Generator<number> | null = null;
   /** There is a place, and it can be walked in. */
   get ready() { return !!this.world && !this.job; }
   begin(i: number) { if (this.staged) this.job = this.loading(i); else this.load(i); }
   /** Goes on with loading for some ten milliseconds. True for as long as nothing else can be done. */
   working() {
     if (!this.job) return false; const t = performance.now();
-    for (;;) { const r = this.job.next(); if (r.done) { this.job = null; this.emit('loading', { part: 1 }); return false; } this.emit('loading', { part: Math.abs(r.value) }); if (r.value < 0 || performance.now() - t > 10) return true; }
+    for (;;) { let r; try { r = this.job.next(); } catch (e) { console.error(e); this.job = null; if (this.failed) throw e; this.failed = true; this.load(0); return false; }   // rather the first place in one go than bare paper for good
+      if (r.done) { this.job = null; this.emit('loading', { part: 1 }); return false; } this.emit('loading', { part: Math.abs(r.value) }); if (r.value < 0 || performance.now() - t > 10) return true; }
   }
   load(i: number) { this.job = null; for (const _ of this.loading(i, false)) void _; }
   /** How far it is, from nought to one. Below nought it is as far, but the page has to be drawn first, or something has to be waited for. */
@@ -214,9 +215,9 @@ export class Game {
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (jump && !k.grounded && this.spare > 0 && k.pos.distanceTo(this.sprung) < CEILING * k.scale) this.stepUp();
     // a world that moves the walker itself says nothing about how fast they went: that is measured here, and whoever does not walk is not walking on
-    const was = k.pos.clone(); k.went.set(0, 0, 0); if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
+    const was = k.pos.clone(); k.went.set(0, 0, 0); k.sprang = false; if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
     if (!k.went.lengthSq() && wish.lengthSq() > .01) k.went.copy(k.pos).sub(was).divideScalar(Math.max(dt, 1e-4) * k.scale);
-    if (wasG && !k.grounded && jump) { this.spare = +this.treads; this.sprung.copy(k.pos); this.emit('jump', {}); } else if (k.grounded) this.spare = 0; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
+    if (wasG && !k.grounded && (jump || k.sprang)) { this.spare = +this.treads; this.sprung.copy(k.pos); this.emit('jump', {}); } else if (k.grounded) this.spare = 0; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
     this.avatar.update(k, w.collider, this.time, dt);
