@@ -59,7 +59,7 @@ export class Orbit {
   arrive(from: number, hold = 2.4) { this.intro = 1; this.dist = from; this.pitch = Math.max(this.pitch, .62); this.fly = { from, steep: this.pitch, hold, t: 0, round: (this.spec.turn ?? .5) * (hold + DESCENT) / (2.4 + DESCENT), come: 0 }; this.dir.applyAxisAngle(this.up, -this.fly.round); }
   private fly = { from: 0, steep: 0, hold: 0, t: 0, round: 0, come: 0 };
   private descend(w: Walker, dt: number) {
-    const f = this.fly, off = w.speed > .5 * w.scale; f.t = off ? Math.max(f.t + dt * 2, f.hold) : f.t + dt; const k = smooth((f.t - f.hold) / DESCENT);
+    const f = this.fly, off = w.vel.length() > .5 * w.scale; f.t = off ? Math.max(f.t + dt * 2, f.hold) : f.t + dt; const k = smooth((f.t - f.hold) / DESCENT);
     this.dist = f.from * (this.want / f.from) ** k; this.pitch = f.steep + (this.spec.pitch - f.steep) * smooth((k - .55) / .45); const come = f.round * Math.sin(Math.PI / 2 * Math.min(1, f.t / (f.hold + DESCENT))); this.dir.applyAxisAngle(this.up, come - f.come); f.come = come; if (k >= 1) this.intro = 0;
   }
   /** How far the eye really is from the walker, walls included. */
