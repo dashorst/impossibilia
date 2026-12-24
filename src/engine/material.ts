@@ -43,6 +43,8 @@ export interface InkOptions {
   solid?: boolean;
   /** The leaves of a tree. Between eye and walker they give way over most of the picture, and not only round the walker. */
   crown?: boolean;
+  /** GLSL for the middle of a body, in the world before warping; `wp` is the vertex there. It stands or fades as one: by where its middle is, and not piece by piece. */
+  body?: string;
   castShadow?: boolean;
 }
 
@@ -108,16 +110,16 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     uniforms,
     side: o.side ?? THREE.FrontSide,
     vertexColors: true,
-    vertexShader: `${COMMON}${VERT}${warp}${o.common ?? ''}
-      void main(){ ${vertexBody} ${warpBody}
+    vertexShader: `${COMMON}${VERT}${o.body ? `VARY float vLeft;${STAYS}\n` : ''}${warp}${o.common ?? ''}
+      void main(){ ${vertexBody} ${o.body ? `vLeft = uCut.y > .5 ? stays(warp(${o.body}), vec3(0., 1., 0.), true, false) : 1.;` : ''} ${warpBody}
         vW = wp; vN = wn;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); gl_Position.z -= lead * gl_Position.w;
       }`,
-    fragmentShader: `${COMMON}${FRAG_HEAD}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
+    fragmentShader: `${COMMON}${FRAG_HEAD}${o.body ? 'VARY float vLeft;\n' : ''}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
-        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;
