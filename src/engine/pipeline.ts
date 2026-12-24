@@ -437,12 +437,30 @@ export class Pipeline {
     scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.noShadow && (m.material as InkMaterial).shadowTwin) { m.layers.enable(LAYER.shadow); this.casters.push(m); } });
   }
 
-  /** Draws everything there is in a scene once, seen or not, so that no program is built and no picture sent while someone walks. */
-  warm(scene: THREE.Scene, draw: (own: boolean) => void) {
-    const undo: (() => void)[] = []; scene.traverse((o) => { const m = o as THREE.InstancedMesh, { visible, frustumCulled, count, layers: { mask } } = m; undo.push(() => { m.visible = visible; m.frustumCulled = frustumCulled; m.layers.mask = mask; if (m.isInstancedMesh) m.count = count; }); });
-    for (const own of [true, false]) { scene.traverse((o) => { const m = o as THREE.InstancedMesh; m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh && !m.count) m.count = 1; }); for (const m of this.casters) m.layers.enable(LAYER.shadow); draw(own); }   // a world's own way of drawing hides things again
+  /** Draws everything there is in a scene once, seen or not, so that no program is built and no picture sent while someone walks. In pieces it says after each one how much of it the card has finished, below nought for "ask again next frame". */
+  *warm(scene: THREE.Scene, draw: (own: boolean) => void, pieces = 0): Generator<number> {
+    const undo: (() => void)[] = [], all: THREE.InstancedMesh[] = []; scene.traverse((o) => { const m = o as THREE.InstancedMesh, { visible, frustumCulled, count, layers: { mask } } = m; all.push(m); undo.push(() => { m.visible = visible; m.frustumCulled = frustumCulled; m.layers.mask = mask; if (m.isInstancedMesh) m.count = count; }); });
+    const show = () => { for (const m of all) { m.visible = true; m.frustumCulled = false; if (m.isInstancedMesh && !m.count) m.count = 1; } for (const m of this.casters) m.layers.enable(LAYER.shadow); };
+    if (pieces) {
+      const masks = all.map((m) => m.layers.mask), size = Math.ceil(all.length / pieces), waiting: (() => boolean)[] = []; let done = 0; const settled = () => { while (waiting.length && waiting[0]()) { waiting.shift(); done++; } return done / pieces; };
+      for (let at = 0; at < all.length; at += size) { show(); all.forEach((m, k) => { m.layers.mask = k >= at && k < at + size ? masks[k] : 0; }); draw(false); waiting.push(this.drawn()); for (let part = settled(); ; part = settled()) { if (waiting.length < 3) { yield part || -0; break; } yield -part; } }
+      while (waiting.length) yield -settled(); all.forEach((m, k) => { m.layers.mask = masks[k]; });
+    }
+    for (const own of [true, false]) { show(); draw(own); }   // a world's own way of drawing hides things again
     undo.forEach((f) => f());
   }
+  /** Where the driver compiles beside the game it is handed every program a scene needs at once, and asked every frame how many are ready. Elsewhere there is nothing to be gained by that, and each is built when it is first drawn with. */
+  *programs(scene: THREE.Scene, cam: THREE.Camera): Generator<number> {
+    const gl = this.gl, ctx = gl.getContext() as WebGL2RenderingContext, beside = ctx.getExtension('KHR_parallel_shader_compile'); if (!beside) return;
+    gl.setRenderTarget(this.g); gl.compile(scene, cam);
+    for (const k of this.casters) { k.userData.main = k.material; k.material = (k.material as InkMaterial).shadowTwin!; }
+    gl.setRenderTarget(this.sh0); gl.compile(scene, this.shCam); for (const k of this.casters) k.material = k.userData.main;
+    for (const name in this.m) { this.tri.material = this.m[name]; gl.setRenderTarget(name === 'fxaa' ? null : this.ldr); gl.compile(this.fsScene, this.fsCam); } gl.setRenderTarget(null);
+    const all = (gl.info.programs ?? []).map((p) => (p as unknown as { program: WebGLProgram }).program), ready = () => ctx.isContextLost() ? all.length : all.filter((p) => ctx.getProgramParameter(p, beside.COMPLETION_STATUS_KHR)).length;
+    for (let n = ready(); n < all.length; n = ready()) yield -n / all.length;
+  }
+  /** Whether the card has drawn everything it was given up to now. */
+  drawn() { const ctx = this.gl.getContext() as WebGL2RenderingContext, s = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); return () => { if (!s) return true; const q = ctx.clientWaitSync(s, 0, 0); if (q === ctx.TIMEOUT_EXPIRED) return false; ctx.deleteSync(s); return true; }; }
 
   /** `drawOpaque` lets a world add stencil portals; default draws the scene once. */
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadowCenter: THREE.Vector3, drawOpaque?: (gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) => void) {

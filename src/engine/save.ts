@@ -17,6 +17,9 @@ export function parseSave(text: string | null): Save {
 export function readSave(): Save { try { const text = localStorage.getItem(KEY); movePrints(text); return parseSave(text); } catch { return parseSave(null); } }
 export function writeSave(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* see readSave */ } }
 
+/** Everything this game ever put away here, and nothing of anybody else's. */
+export function forget() { try { for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) localStorage.removeItem(k); } catch { /* there was nothing then */ } }
+
 /** Saves from before 23 December 2026 hold the pictures as well. */
 function movePrints(text: string | null) { if (!text?.includes('"prints"')) return; const old = (JSON.parse(text) as { prints?: unknown }).prints; if (isRecord(old)) for (const [k, v] of Object.entries(old)) if (isText(v)) try { localStorage.setItem(PRINT + k, v); } catch { /* a full disk costs a picture, never the progress */ } }
 

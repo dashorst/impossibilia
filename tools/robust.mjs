@@ -38,7 +38,7 @@ say(await page.evaluate(() => { const g = window.game; g.resize(900, 0); g.resiz
 
 // the page writes its save when it closes, so what it should find is laid ready as the next one opens
 await page.addInitScript(() => { const p = sessionStorage.getItem('plant'); if (!p) return; sessionStorage.removeItem('plant'); const { save, setup } = JSON.parse(p); localStorage.clear(); if (save !== null) localStorage.setItem('impossibilia.v1', save); new Function(setup)(); });
-const real = async (save, setup = '') => { await page.evaluate((p) => sessionStorage.setItem('plant', p), JSON.stringify({ save, setup })); errors.length = 0; await page.goto(BASE); await page.waitForFunction(() => window.game?.world, null, { timeout: 60000 }); await page.waitForTimeout(1200); };
+const real = async (save, setup = '') => { await page.evaluate((p) => sessionStorage.setItem('plant', p), JSON.stringify({ save, setup })); errors.length = 0; await page.goto(BASE); await page.waitForFunction(() => window.game?.ready, null, { timeout: 60000 }); await page.waitForTimeout(1200); };
 for (const [what, save] of Object.entries({ 'not JSON': '{oops', 'null fields': '{"found":null,"tiles":null,"plates":null,"last":null,"seconds":null,"prints":null}', 'wrong types': '{"found":{"stair":"up","canal":[1,"down"]},"tiles":[1],"plates":[1,["stair"],["stair","#e2703a"]],"last":"x","seconds":"long"}', 'a list': '[1,2]', 'a world that is not there': '{"last":77}' })) {
   await real(save); const r = await page.evaluate(() => ({ save: window.game.save, t: window.game.time })); say(!errors.length && r.t > .3, `a save with ${what}`, errors[0]?.slice(0, 200) ?? JSON.stringify(r.save).slice(0, 150));
 }

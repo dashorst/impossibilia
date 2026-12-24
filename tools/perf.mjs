@@ -4,7 +4,7 @@ import { BASE } from './harness.mjs';
 const list = process.argv.slice(2).length ? process.argv.slice(2) : ['1'];
 const b = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' }, channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const w of list) {
-  const p = await b.newPage({ viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 }); await p.goto(`${BASE}?manual&fresh&w=${w}`); await p.waitForFunction(() => window.game?.world);
+  const p = await b.newPage({ viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 }); await p.goto(`${BASE}?manual&fresh&w=${w}`); await p.waitForFunction(() => window.game?.ready);
   console.log('world', w, JSON.stringify(await p.evaluate(async () => {
     const g = window.game, out = {}; g.pipe.adaptive = false;
     const run = async (n) => { const cpu = []; for (let i = 0; i < n; i++) { const t = performance.now(); g.update(1 / 60); g.draw(); cpu.push(performance.now() - t); await new Promise((r) => requestAnimationFrame(r)); } cpu.sort((a, b) => a - b); return cpu[n >> 1]; };

@@ -1,7 +1,7 @@
 // Plays the real-time build for a few seconds with real key events. Reports frame pacing, sound state and level.
 import { open, BASE } from './harness.mjs';
 const [w = '1', secs = '8'] = process.argv.slice(2);
-const { browser, page, errors } = await open({ w }); await page.goto(`${BASE}?fresh&w=${w}`); await page.waitForFunction(() => window.game?.world);
+const { browser, page, errors } = await open({ w }); await page.goto(`${BASE}?fresh&w=${w}`); await page.waitForFunction(() => window.game?.ready);
 await page.evaluate(() => { const c = AudioContext.prototype, d = AudioNode.prototype.connect; window.__peak = 0; AudioNode.prototype.connect = function (n, ...a) { if (n instanceof AudioDestinationNode && !this.__tap) { this.__tap = true; const an = this.context.createAnalyser(); d.call(this, an); const b = new Float32Array(an.fftSize); setInterval(() => { an.getFloatTimeDomainData(b); let m = 0; for (const x of b) m = Math.max(m, Math.abs(x)); window.__peak = Math.max(window.__peak, m); }, 50); } return d.call(this, n, ...a); }; void c; });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(secs * 1000); await page.keyboard.up('KeyW');
 console.log(JSON.stringify(await page.evaluate(async () => { const f = []; let l = performance.now(); await new Promise((r) => { const k = (t) => { f.push(t - l); l = t; f.length < 180 ? requestAnimationFrame(k) : r(); }; requestAnimationFrame(k); }); f.sort((a, b) => a - b); return { medianMs: f[90].toFixed(1), p95Ms: f[171].toFixed(1), gpuMs: game.pipe.gpuMs.toFixed(2), scale: game.pipe.scale, audio: audio.c?.state, peak: window.__peak.toFixed(3), walked: game.walker.travelled.toFixed(1) }; })));

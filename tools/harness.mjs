@@ -9,6 +9,6 @@ export async function open({ w = 1, width = 1600, height = 900, query = '' } = {
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 3000)); });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.stack));
   await page.goto(`${BASE}?manual&fresh&w=${w}${query}`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.game?.world, null, { timeout: 60000 }).catch(() => errors.push('game never loaded'));
+  await page.waitForFunction(() => window.game?.ready, null, { timeout: 60000 }).catch(() => errors.push('game never loaded'));
   return { browser, page, errors };
 }

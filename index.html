@@ -8,10 +8,24 @@
 <style>
 html,body{margin:0;height:100%;background:#efe6d2;overflow:hidden;overscroll-behavior:none}
 canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none}
+/* the name and the tape stand here, and not with the rest of the type, so that they are there before the game has come in */
+#ttl{position:fixed;pointer-events:none;user-select:none;left:0;right:0;top:38vh;text-align:center;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;color:#fff8ea;text-shadow:0 0 30px #1a1020aa,0 1px 4px #1a1020;opacity:0;transition:opacity 1.6s,color .9s,text-shadow .9s}
+#ttl.paper{color:#1f1a17;text-shadow:none;transition:opacity .4s}
+#ttl b{display:block;font-weight:400;font-size:clamp(34px,4.6vw,76px);letter-spacing:.01em}#ttl i{display:block;margin-top:14px;font-size:clamp(17px,1.35vw,22px)}
+#tape{position:fixed;pointer-events:none;top:calc(38vh + 1.2*clamp(34px,4.6vw,76px) + 68px);left:50%;width:min(424px,84vw);margin-left:calc(min(424px,84vw)/-2);display:flex;align-items:center;opacity:0;transition:opacity .35s}
+#tape.on{opacity:1}#tape>svg{flex:none;width:44px;height:44px;margin-right:-7px;position:relative;z-index:1}#tape>svg g{transform-origin:22px 22px}#tape.on>svg g{animation:reel 1.9s linear infinite}
+#tape div{flex:1;overflow:hidden;height:22px}#tape div svg{display:block;float:right;width:380px;height:22px}
+#tape div p{margin:0;height:22px;transform:translateX(calc((var(--p,0) - 1)*100%));transition:transform var(--d,.3s) cubic-bezier(.2,.6,.35,1);will-change:transform}#tape.boot p{animation:out 9s cubic-bezier(.1,.7,.2,1) both}
+@keyframes reel{to{transform:rotate(-360deg)}}@keyframes out{from{transform:translateX(-100%)}to{transform:translateX(-78%)}}
+@media (prefers-reduced-motion:reduce){#tape.on>svg g{animation:none}}
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0"></canvas>
+<div id="ttl" class="paper" style="opacity:1"><b>Impossibilia</b></div>
+<div id="tape" class="on boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+<svg viewBox="0 0 44 44" fill="none" stroke="#1f1a17" stroke-width="1.3"><circle cx="22" cy="22" r="20" fill="#8a4a2e"/><circle cx="22" cy="22" r="15.5" fill="#efe6d2"/><g><path d="M22 22 22 7.5M22 22 34.6 29.3M22 22 9.4 29.3"/><circle cx="22" cy="22" r="10.5" stroke="#e0a02c" stroke-width="2.6" stroke-dasharray="17 5"/></g><circle cx="22" cy="22" r="4" fill="#e0a02c"/></svg>
+<div><p><svg viewBox="0 0 380 22"><defs><pattern id="m" width="7.6" height="22" patternUnits="userSpaceOnUse"><path d="M7.1 22v-6" stroke="#1f1a17"/></pattern><pattern id="d" width="38" height="22" patternUnits="userSpaceOnUse"><path d="M37.5 22v-11" stroke="#1f1a17" stroke-width="1.3"/></pattern></defs><path fill="#e0a02c" d="M0 0h380v22H0z"/><path fill="url(#m)" d="M0 0h380v22H0z"/><path fill="url(#d)" d="M0 0h380v22H0z"/><path d="M0 .6h380M0 21.4h380" stroke="#1f1a17" stroke-width="1.2"/><g font-family="Hoefler Text,Iowan Old Style,Palatino,Georgia,serif" font-size="10.5" font-style="italic" fill="#1f1a17" text-anchor="middle"><text x="342" y="9.6">10</text><text x="304" y="9.6">20</text><text x="266" y="9.6">30</text><text x="228" y="9.6">40</text><text x="190" y="9.6">50</text><text x="152" y="9.6">60</text><text x="114" y="9.6">70</text><text x="76" y="9.6">80</text><text x="38" y="9.6">90</text></g><path fill="#b4552d" stroke="#1f1a17" stroke-width="1.2" d="M366 .6h13.4v20.8H366z"/></svg></p></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

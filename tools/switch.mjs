@@ -1,6 +1,6 @@
 // node tools/switch.mjs : plays the real-time build, goes through all ten worlds with the number keys and prints how long each switch froze the picture and the longest frames after it.
 import { open, BASE } from './harness.mjs';
-const { browser, page, errors } = await open({ w: 1 }); await page.goto(`${BASE}?fresh&w=0`); await page.waitForFunction(() => window.game?.world); await page.waitForTimeout(3000);
+const { browser, page, errors } = await open({ w: 1 }); await page.goto(`${BASE}?fresh&w=0`); await page.waitForFunction(() => window.game?.ready); await page.waitForTimeout(3000);
 await page.evaluate(() => { window.F = []; let l = performance.now(); const f = (t) => { F.push([t, t - l]); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
 for (const k of '1234567890') {
   await page.evaluate(() => { F.length = 0; }); await page.keyboard.press(`Digit${k}`); await page.waitForTimeout(1500); await page.keyboard.down('KeyW'); await page.waitForTimeout(8500); await page.keyboard.up('KeyW');

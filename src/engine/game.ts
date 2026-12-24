@@ -7,20 +7,22 @@ import { ALONE, Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { CLUES } from '../worlds/clues';
-import { Prints, parseSave, readSave, writeSave, type Save } from './save';
+import { forget, Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
 import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
+export interface GameEvents { /** How far the next place is, from nought to one. */ loading: { part: number }; wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
 
+/** How far along loading is once a place has been built, and once its programs are ready where those are made beforehand. The rest is drawing everything once, in this many pieces. */
+const BUILT = .25, READY = .6, PIECES = 24;
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
   world!: World; index = -1; avatar!: Avatar; time = 0; paused = false;
-  readonly save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
+  save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   /** The tiles somebody has just stepped on in the air, and whether the walker has a step left in this jump. */
@@ -44,11 +46,13 @@ export class Game {
   on<K extends keyof GameEvents>(k: K, f: (e: GameEvents[K]) => void) { ((this.handlers[k] ??= []) as any[]).push(f); }
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
   persist() { writeSave(this.save); }
+  /** Everything found, carried and printed goes, and the game opens again as it did the first time. The save in hand goes too, for it is written once more when the page closes. */
+  startOver() { forget(); this.save = parseSave(null); history.replaceState(null, '', location.pathname); location.reload(); }
 
   /** Whether the way to world i is open. */
   open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
   /** Back to the door of this place, for whoever has had enough of where they are. */
-  home() { if (this.pending !== null || !this.world) return; this.homing = true; this.pending = this.index; }
+  home() { if (this.pending !== null || !this.ready) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   go(i: number) { if (!this.open(i)) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
   /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
@@ -67,7 +71,20 @@ export class Game {
   }
   /** Let the picture come up out of bare paper. */
   rise() { this.fadeT = 1; }
-  load(i: number) {
+  /** Loads a place in pieces, between frames, so that the page can show how far it is. Off, everything happens in one go: the checks step the game themselves. */
+  staged = false; private job: Generator<number> | null = null;
+  /** There is a place, and it can be walked in. */
+  get ready() { return !!this.world && !this.job; }
+  begin(i: number) { if (this.staged) this.job = this.loading(i); else this.load(i); }
+  /** Goes on with loading for some ten milliseconds. True for as long as nothing else can be done. */
+  working() {
+    if (!this.job) return false; const t = performance.now();
+    for (;;) { const r = this.job.next(); if (r.done) { this.job = null; this.emit('loading', { part: 1 }); return false; } this.emit('loading', { part: Math.abs(r.value) }); if (r.value < 0 || performance.now() - t > 10) return true; }
+  }
+  load(i: number) { this.job = null; for (const _ of this.loading(i, false)) void _; }
+  /** How far it is, from nought to one. Below nought it is as far, but the page has to be drawn first, or something has to be waited for. */
+  private *loading(i: number, staged = true): Generator<number> {
+    if (staged) { yield -BUILT; yield -BUILT; }   // the tape has to be on its way there before the building holds everything up
     this.world?.dispose?.(); this.pipe.clearSky(); if (this.world) disposeScene(this.world.scene);
     this.index = i; this.lampBus.length = 0; this.script = null;
     U.uW.value.set(0, 0, 0, 0); U.uW2.value.set(0, 0, 0, 0); U.uUnit.value = 1;
@@ -76,8 +93,10 @@ export class Game {
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
-    this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
-    this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
+    this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist();
+    let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield -far; } else this.emit('enter', { world: w, index: i });
+    this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
+    if (staged) this.emit('enter', { world: w, index: i });
   }
   /** Put the walker somewhere, camera and cloth included. */
   put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
@@ -182,7 +201,7 @@ export class Game {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
     // the next world is built only once a frame of bare paper is on the screen
     if (this.pending !== null) {
-      const i = this.pending, back = i === this.index; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; if (back) this.dropIn(); else this.load(i); }
+      const i = this.pending, back = i === this.index; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; if (back) this.dropIn(); else { this.begin(i); if (this.job) return; } }
       if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }

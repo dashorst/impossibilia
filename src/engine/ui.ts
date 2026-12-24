@@ -11,33 +11,33 @@ const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'sevent
 const PLAIN = 180;
 const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
 const CSS = `
-#cap,#ttl,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
+#cap,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
 #cap{left:0;right:0;bottom:6vh;text-align:center;font-size:clamp(17px,1.55vw,25px);font-style:italic;color:#fff8ea;text-shadow:0 0 14px #1a1020cc,0 1px 3px #1a1020;opacity:0;transition:opacity 1.1s}
 #cap span{display:inline-block;max-width:80vw;padding:1.1em 3.4em;background:radial-gradient(closest-side,#1a1020a8,#1a102070 55%,#1a102000)}
-#ttl{left:0;right:0;top:38vh;text-align:center;color:#fff8ea;text-shadow:0 0 30px #1a1020aa,0 1px 4px #1a1020;opacity:0;transition:opacity 1.6s,color .9s,text-shadow .9s}#ttl.paper{color:#1f1a17;text-shadow:none;transition:opacity .4s}
 #ttl.end{top:auto;bottom:7vh}#ttl.end b{font-size:clamp(24px,2.7vw,46px)}
-#ttl b{display:block;font-weight:400;font-size:clamp(34px,4.6vw,76px);letter-spacing:.01em}#ttl i{display:block;margin-top:14px;font-size:clamp(17px,1.35vw,22px)}
-#folio{--u:min(1vw,1.74vh);inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:center;justify-items:center;gap:calc(1.8*var(--u))}
+#folio{--u:min(1vw,1.74vh);inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:center;justify-items:center;gap:calc(1.12*var(--u))}
 #folio.on{opacity:1;pointer-events:auto}#folio .p{display:grid;grid-template-columns:repeat(5,calc(16.6*var(--u)));gap:calc(1.8*var(--u)) calc(1.7*var(--u))}
 #folio button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:calc(.5*var(--u));font-size:clamp(12.5px,calc(1.24*var(--u)),24px);line-height:1.2}
 #folio .im{position:relative;aspect-ratio:16/9;border:1px solid #1f1a17;box-sizing:border-box;overflow:hidden;background:#e6dbc2}#folio .im i{position:absolute;inset:0;background:center/cover}#folio .im .far{filter:grayscale(1) brightness(1.7) contrast(1.15);opacity:.36;mix-blend-mode:multiply;transition:opacity .3s,filter .3s}#folio .im .far.deep{opacity:.17}#folio .im .far.all{filter:none;opacity:1;mix-blend-mode:normal}#folio button:hover .far:not(.all),#folio button:focus-visible .far:not(.all){opacity:.8}
 #folio .im .pr{-webkit-mask:linear-gradient(#000 var(--f),#0000 calc(var(--f) + 9%));mask:linear-gradient(#000 var(--f),#0000 calc(var(--f) + 9%));transition:opacity .3s}#folio button:hover .pr,#folio button:focus-visible .pr{opacity:0}#folio .im .fr{background-size:100% 100%}#folio .im:has(.fr) .far{inset:12.6% 7.1%}
 #folio button.here .im{outline:2px solid #1f1a17;outline-offset:3px}#folio button:focus-visible .im{outline:2px solid #1f1a17}#folio .n{flex:1}#folio .n b{font-weight:400;font-style:italic;opacity:.6;margin-right:.5em}
 #folio .pip{display:flex;align-items:center;gap:calc(.42*var(--u))}#folio .pip u{width:calc(.72*var(--u));height:calc(.72*var(--u));border-radius:50%;border:1px solid #1f1a17;box-sizing:border-box}#folio .pip u.y{background:#1f1a17}#folio .pip s{width:1px;height:calc(.72*var(--u));background:#1f1a1740}#folio .pip u+s{margin-left:calc(.7*var(--u))}#folio .pip s.y{background:#b4552d;box-shadow:0 0 0 1px #b4552d}
-#folio button.on{flex-direction:row;align-items:center;gap:18px}#folio button.shut{cursor:default;font-style:italic;color:#6d5c4a}#folio .shut .im{border-style:dashed;background:none}#folio .on .im{width:calc(8*var(--u))}
-#folio p{margin:0;text-align:center;font-style:italic;font-size:clamp(12.5px,calc(1.12*var(--u)),20px);max-width:calc(86*var(--u));line-height:1.45}#folio .end{font-size:clamp(17px,calc(1.7*var(--u)),30px)}
+#folio button.on{flex-direction:row;align-items:center;gap:18px}#folio button.shut{cursor:default;font-style:italic;color:#6d5c4a}#folio .shut .im{border-style:dashed;background:none}#folio .on .im{width:calc(6.6*var(--u))}
+#folio p{margin:0;text-align:center;font-style:italic;font-size:clamp(12.5px,calc(1.12*var(--u)),20px);max-width:calc(86*var(--u));line-height:1.36}#folio .end{font-size:clamp(17px,calc(1.7*var(--u)),30px)}
 #folio ul{list-style:none;margin:0;padding:0;width:calc(86*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em calc(3*var(--u));font-size:clamp(11.5px,calc(1.3*var(--u)),25px);line-height:1.28}#folio li.no{font-style:italic;color:#6d5c4a}#folio li.tape{padding-bottom:.28em;background:repeating-linear-gradient(90deg,#1f1a17 0 1px,#0000 1px .62em) 0 100%/var(--t) .2em no-repeat,linear-gradient(#e0a02c,#e0a02c) 0 100%/var(--t) .2em no-repeat}
+#folio .again{display:flex;gap:1.6em;align-items:baseline;justify-content:center}#folio .again button{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;color:#6d5c4a}#folio .again button:hover,#folio .again button:focus-visible{color:#1f1a17}#folio .again button.sure{color:#a03c17}
 body.print #ttl,body.print #cap{opacity:0!important;transition:opacity .3s}
 #mat{position:fixed;inset:0;pointer-events:none}#mat canvas{display:block;width:100%;height:100%}#mat.negative{filter:invert(1) hue-rotate(180deg)}`;
 
 interface Line { s: string; wonder: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
+  private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
-    document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.inert = true;
+    document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.folio = mk('folio'); this.folio.inert = true;
+    g.on('loading', (e) => this.measure(e.part));
     g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `It is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'It is stitched on your cloak now.' }; });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Keep walking into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`); });
@@ -51,6 +51,15 @@ export class Ui {
     g.on('leave', (e) => { this.owed = this.later; this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
     g.on('enter', (e) => { this.told.delete('more'); if (this.owed && e.index < PLATES) this.say(`${this.owed.a}. ${this.owed.b}`); this.owed = null; this.title(nameOf(e.index), g.save.seconds < 20 ? 'W A S D to walk, Shift to run, Space to jump. Drag to look, or turn with Q and E. Scroll to step back and see it whole. Tab opens the folio.' : ''); });
   }
+  /** Without the name and the tape of the opening, for whoever steps the game themselves. */
+  bare() { this.ttl.replaceChildren(); this.ttl.style.opacity = '0'; this.ttl.classList.remove('paper'); this.tape.classList.remove('on', 'boot'); }
+  /** The tape is out as far as the place is loaded. While a place is being built the page stands still, so for that part it is sent on its way beforehand, slowly. */
+  private measure(part: number) {
+    const e = this.tape, p = part.toFixed(3); if (part >= 1) { e.style.setProperty('--p', '1'); e.setAttribute('aria-valuenow', '100'); e.classList.remove('on', 'boot'); this.out = ''; return; } if (p === this.out) return;
+    if (!this.out && !e.classList.contains('boot')) { e.style.setProperty('--d', '0s'); e.style.setProperty('--p', '0'); void e.offsetWidth; }
+    e.style.setProperty('--d', this.out ? '.3s' : '1.6s'); e.style.setProperty('--p', p); e.classList.add('on'); e.classList.remove('boot'); e.setAttribute('aria-valuenow', String(Math.round(part * 100))); this.out = p;
+  }
+  private out = '';
   say(s: string) { this.queue.push({ s, wonder: false }); }
   /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
   private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .5); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
@@ -77,7 +86,13 @@ export class Ui {
     const end = document.createElement('p'); end.className = 'end'; const tiles = this.g.carried; end.textContent = `Ten plates, sixty impossibilities, ${tiles < 120 ? `${tiles} of 120` : 'all 120'} tiles. None of it can be built.`;
     // the last sheet lies there from the beginning, blank for as long as the plates are not all finished
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)).length, on = mk('button', `on${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`); on.append(open ? picture(PLATES, 'coda', g.save.found.coda ? 1 : 0) : mk('div', 'im'), mk('span', '', open ? LAST : `An eleventh sheet, still blank. ${left === PLATES ? 'It belongs to whoever finishes all ten.' : `${COUNT[left]} ${left > 1 ? 'plates' : 'plate'} to go.`}`)); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else (on as HTMLButtonElement).disabled = true;
-    this.folio.replaceChildren(p, l, ...(this.g.save.found.coda ? [end] : []), on, q);
+    this.folio.replaceChildren(p, l, ...(this.g.save.found.coda ? [end] : []), on, q, this.again());
+  }
+  /** The way back to the beginning. It asks once, and what it offers first is to leave everything as it is. */
+  private again() {
+    const p = document.createElement('p'), line = (text: string, f: () => void, c = '') => Object.assign(document.createElement('button'), { textContent: text, onclick: f, className: c }); p.className = 'again';
+    const ask = () => { const keep = line('Keep everything', rest); p.replaceChildren('Everything you found, every tile and every print would be gone for good.', keep, line('Start over', () => this.g.startOver(), 'sure')); keep.focus(); }, rest = () => p.replaceChildren(line('Start over', ask));
+    rest(); return p;
   }
   /** Only a finished plate can be printed, and the place behind the last one. */
   print() { const g = this.g; if (g.printable) g.print = !g.print ? 'ink' : g.print === 'ink' && g.framed ? 'negative' : ''; }

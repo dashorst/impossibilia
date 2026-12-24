@@ -19,7 +19,7 @@ final class Bench: NSObject, NSApplicationDelegate {
     DispatchQueue.main.asyncAfter(deadline: .now() + 75) { if self.turn == mine { self.finish(["error": "no answer in 75 s: is the display asleep or the screen locked?"]) } }
   }
   func measure(_ mine: Int) {
-    let js = "const NEAR = 12, WIDE = 8; while (!window.game?.world) await new Promise((r) => setTimeout(r, 100));\n" + source
+    let js = "const NEAR = 12, WIDE = 8; while (!window.game?.ready) await new Promise((r) => setTimeout(r, 100));\n" + source
     view.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
       guard self.turn == mine else { return }
       switch result {

@@ -39,7 +39,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | --- | --- |
 | `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
-| `tools/folio.mjs` | Does the folio let go of the keys when it closes? |
+| `tools/folio.mjs` | Does the folio let go of the keys when it closes, and does Start over ask first and then forget everything? |
+| `tools/loading.mjs` | Does the page show how far it is while a place is loaded? |
 | `tools/all.sh <outdir>` | All of the checks below that give a yes or a no, over one build. |
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
 | `tools/eye.mjs [worlds] [--route] [--player l\|k]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens or over half the picture, a view that swings? The keys are those of one of two players. |

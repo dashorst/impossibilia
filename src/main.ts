@@ -11,15 +11,16 @@ const ui = new Ui(game), audio = new Audio(game);
 Object.assign(window, { game, ui, audio });
 const asked = (Number(q.get('w')) || 10) - 1, first = q.has('w') ? (worlds[asked] ? asked : 0) : game.open(game.save.last) ? game.save.last : 0;
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
-const start = () => game.load(first);
-if (q.has('manual')) start(); else {
+if (q.has('manual')) { ui.bare(); game.load(first); } else {
   let last = 0;
   const frame = (t: number) => {
     const dt = Math.max(0, t - last); last = t;   // a frame can carry a time from before the world was loaded
     for (const k of game.input.take()) { const i = DIGITS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(ORDER[i]); } if (k === 'KeyM') audio.mute(); if (k === 'KeyP') ui.print(); if (k === 'KeyH' && !ui.open) game.home(); if (k === 'Tab') ui.toggle(); if (k === 'Escape') ui.toggle(false); }
+    if (game.working()) { requestAnimationFrame(frame); return; }
     ui.update(Math.min(dt, 100) / 1000); audio.update(Math.min(dt, 100) / 1000); if (!ui.open) { game.pipe.adapt(dt); game.update(dt / 1000); game.draw(); } requestAnimationFrame(frame);
   };
-  // the name stands on bare paper while the first world is built
-  canvas.style.visibility = 'hidden'; ui.card('Impossibilia');
-  setTimeout(() => { start(); game.rise(); last = performance.now(); frame(last); canvas.style.visibility = ''; }, 900);
+  // the name stands on bare paper while the first place is loaded, and in a tab that nobody looks at that goes on as well
+  const next = (f: () => void) => { if (document.hidden) setTimeout(f, 16); else requestAnimationFrame(f); };
+  const boot = () => { if (game.working()) return next(boot); game.input.take(); game.rise(); last = performance.now(); frame(last); canvas.style.visibility = ''; };
+  canvas.style.visibility = 'hidden'; game.staged = true; game.begin(first); next(boot);
 }
