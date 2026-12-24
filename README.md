@@ -44,6 +44,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
 | `tools/eye.mjs [worlds] [--route] [--player l\|k]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens or over half the picture, a view that swings? The keys are those of one of two players. |
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
+| `tools/ends.mjs [worlds]` | Does anybody running along an edge end up inside the wall that stands on it? |
 | `tools/climb.mjs` | How many laps of the first stair does it take somebody who climbs it untidily before it pays off? |
 | `tools/stair.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the first world in more than one way? |
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |

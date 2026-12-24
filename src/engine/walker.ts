@@ -123,8 +123,12 @@ export class Walker {
     if (this.footing.edge === 'fall') { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     // whatever a jump gets onto, a step gets off again
     const low = col.cast(a.copy(this.pos).add(mv).addScaledVector(up, .62 * s), b.copy(up).negate(), (.62 + DROP) * s); if (low && low.n.dot(up) > .5) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
-    // edge holds: try sliding along it
-    for (const sgn of [1, -1]) for (const ang of [.5, 1, 1.35]) { const m = e.copy(mv).applyAxisAngle(up, sgn * ang).multiplyScalar(Math.cos(ang)); if (this.ground(col, m)) return; }
+    // edge holds: try sliding along it, but not into the end of a wall that stands on it
+    for (const sgn of [1, -1]) for (const ang of [.5, 1, 1.35]) {
+      const m = e.copy(mv).applyAxisAngle(up, sgn * ang).multiplyScalar(Math.cos(ang)), l = m.length(), to = c.copy(m).normalize();
+      if (l > 1e-6 && WALK.some((y) => { const t = col.cast(a.copy(this.pos).addScaledVector(up, y * s), to, R + l); return t && Math.abs(t.n.dot(up)) < .55 && (t.dist < .1 * s + l || Math.abs(t.n.dot(to)) > .35); })) continue;
+      if (this.ground(col, m)) return;
+    }
   }
   private ground(col: Collider, mv: THREE.Vector3): boolean {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
