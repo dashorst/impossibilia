@@ -7,6 +7,7 @@ import { ALONE, Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { CLUES } from '../worlds/clues';
+import { Watch } from './watch';
 import { forget, Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
 import { Walker } from './walker';
@@ -22,15 +23,15 @@ interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
   world!: World; index = -1; avatar!: Avatar; time = 0; paused = false;
-  save: Save; readonly prints: Prints; readonly lampBus: Lamp[] = [];
+  save: Save; prints: Prints; readonly watch: Watch; readonly lampBus: Lamp[] = [];
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   /** The tiles somebody has just stepped on in the air, and whether the walker has a step left in this jump. */
   /** Seconds since a tile was picked up: the tiles of this plate go once round whoever carries them. */ private tally = 9;
   private tread = { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: 9, s: 1 }; /** Steps in the air that are left in this jump, and how high it started. */ private spare = 0; private sprung = new THREE.Vector3();
-  private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
+  private pending: number | null = null; private fresh = false; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
-  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; /** How far the tape has been out for each wonder at best, by world and wonder. */ private best = new Map<string, number>(); /** What the tape is out for now: how far it has been, how far it is and for how many seconds it has been less than half of that. */ private counts = new Map<string, { peak: number; now: number; gone: number }>(); private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; private sheet!: Sheet;
+  print: '' | 'ink' | 'negative' = ''; /** Seconds since the last wonder in this place. */ stuck = 0; private gauge = 0; /** How far the tape has been out for each wonder at best, by world and wonder. */ private best = new Map<string, number>(); /** What the tape is out for now: how far it has been, how far it is and for how many seconds it has been less than half of that. */ private counts = new Map<string, { peak: number; now: number; gone: number }>(); private paid = 0; private tried = 0; private from = new THREE.Vector3(); private went = 0; sheet!: Sheet;
   private ringSpeed = 34; private ringEnd = 520; private ringWide = 1; private fallen = 0; private returning = false; private homing = false; /** Where the walker stood last, and where they stood a step or two before that. */ private steps: Place[] = []; private door!: Place;
   /** Tests and captures drive input through here. */
   script: ((g: Game, dt: number) => { wish?: THREE.Vector3; run?: boolean; jump?: boolean } | null) | null = null;
@@ -39,19 +40,21 @@ export class Game {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
     this.save = o.fresh ? parseSave(null) : readSave();
     for (const k in this.save.found) if (CLUES[k]) this.save.found[k] = this.save.found[k].filter((id) => id in CLUES[k]);   // an older save may name wonders that are no longer there
-    this.prints = new Prints(!o.fresh);
+    this.prints = new Prints(!o.fresh); this.watch = new Watch(this); this.input.aside = this.save.aside;
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
   resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
   on<K extends keyof GameEvents>(k: K, f: (e: GameEvents[K]) => void) { ((this.handlers[k] ??= []) as any[]).push(f); }
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
-  persist() { writeSave(this.save); }
+  persist() { if (!this.watch?.on) writeSave(this.save); }
   /** Everything found, carried and printed goes, and the game opens again as it did the first time. The save in hand goes too, for it is written once more when the page closes. */
   startOver() { forget(); this.save = parseSave(null); history.replaceState(null, '', location.pathname); location.reload(); }
 
   /** Whether the way to world i is open. */
   open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
   /** Back to the door of this place, for whoever has had enough of where they are. */
+  /** Opens place i from its door, also when it is the one they are in. */
+  anew(i: number) { this.pending = i; this.fresh = true; }
   home() { if (this.pending !== null || !this.ready) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   go(i: number) { if (!this.open(i)) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
@@ -202,7 +205,7 @@ export class Game {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
     // the next world is built only once a frame of bare paper is on the screen
     if (this.pending !== null) {
-      const i = this.pending, back = i === this.index; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; if (back) this.dropIn(); else { this.begin(i); if (this.job) return; } }
+      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { this.begin(i); if (this.job) return; } }
       if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
@@ -210,7 +213,7 @@ export class Game {
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); this.pipe.negative += ((this.print === 'negative' && this.pending === null ? 1 : 0) - this.pipe.negative) * (1 - Math.exp(-dt * 9)); if (this.pipe.negative < .004) this.pipe.negative = 0; this.stuck += dt;
     const w = this.world, k = this.walker, o = this.orbit, inp = this.input, sc = this.script?.(this, dt);
     let wish: THREE.Vector3;
-    if (sc?.wish) wish = sc.wish; else { const [x, y] = inp.move, f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
+    if (sc?.wish) wish = sc.wish; else { let [x, y] = inp.move; const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } const f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
     if (this.returning) wish.set(0, 0, 0);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (jump && !k.grounded && this.spare > 0 && k.pos.distanceTo(this.sprung) < CEILING * k.scale) this.stepUp();

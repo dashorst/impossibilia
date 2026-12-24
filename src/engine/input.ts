@@ -3,6 +3,7 @@ export class Input {
   private down = new Set<string>();
   yaw = 0; pitch = 0; zoom = 0;
   jump = false;
+  /** The walker goes by itself: the mouse only lets the sound start. */ quiet = false;
   private pressed: string[] = [];
   private drag = false;
   /** Called for every press of a key or a button. A browser only lets sound start, or start again, from inside one. */
@@ -15,14 +16,14 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.clear());
-    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); this.drag = true; if (e.pointerType === 'mouse') this.lock(); });
+    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); if (this.quiet) return; this.drag = true; if (e.pointerType === 'mouse') this.lock(); });
     addEventListener('pointerup', () => { this.drag = false; });
-    addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
+    addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; this.looked += Math.abs(e.movementX) * .0028; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
     addEventListener('wheel', (e) => {
-      e.preventDefault(); const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
+      e.preventDefault(); if (this.quiet) return; const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.yaw -= e.deltaX * u * .0022;   // sideways only when meant: a trackpad never scrolls quite straight
     }, { passive: false });
-    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch
+    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); if (this.quiet) return; const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, pinched);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -36,8 +37,14 @@ export class Input {
   held(...c: string[]) { return c.some((k) => this.down.has(k)); }
   /** Key codes pressed since the last call. */
   take() { const p = this.pressed; this.pressed = []; return p; }
+  /** What A and D do: step aside, or turn. Unsaid they turn until somebody has looked round with the mouse, for with the keyboard alone there is no other way to. */
+  aside: boolean | null = null; private looked = 0;
+  get steps() { return this.aside ?? this.looked > .6; }
+  private rate = 0;
+  /** How far the walker and the view behind them turn together in dt seconds: with the arrow keys always, as if the eye were on a pole. */
+  turn(dt: number) { const s = this.steps, to = (this.held('ArrowRight') || !s && this.held('KeyD') ? 1 : 0) - (this.held('ArrowLeft') || !s && this.held('KeyA') ? 1 : 0); this.rate += (to * 1.9 - this.rate) * (1 - Math.exp(-dt * (to ? 7 : 14))); if (!to && Math.abs(this.rate) < .02) this.rate = 0; return this.rate * dt; }
   get move(): [number, number] {
-    const x = (this.held('KeyD', 'ArrowRight') ? 1 : 0) - (this.held('KeyA', 'ArrowLeft') ? 1 : 0), y = (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0);
+    const s = this.steps, x = (s && this.held('KeyD') ? 1 : 0) - (s && this.held('KeyA') ? 1 : 0), y = (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0);
     const l = Math.hypot(x, y) || 1; return [x / l, y / l];
   }
   get run() { return this.held('ShiftLeft', 'ShiftRight'); }

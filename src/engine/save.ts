@@ -1,5 +1,5 @@
 /** What the game remembers between visits. */
-export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
+export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** Whether A and D step aside, once somebody has said so. */ aside: boolean | null; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
 const KEY = 'impossibilia.v1', PRINT = `${KEY}.print.`;
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -11,7 +11,7 @@ const isPlate = (v: unknown): v is [string, string] => Array.isArray(v) && v.len
 export function parseSave(text: string | null): Save {
   let raw: unknown = null; try { raw = JSON.parse(text ?? 'null'); } catch { /* damaged: start again */ }
   const s = isRecord(raw) ? raw : {};
-  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), plates: Array.isArray(s.plates) ? [...new Map(s.plates.filter(isPlate)).entries()].slice(0, 10) : [] };
+  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), aside: typeof s.aside === 'boolean' ? s.aside : null, plates: Array.isArray(s.plates) ? [...new Map(s.plates.filter(isPlate)).entries()].slice(0, 10) : [] };
 }
 // a private window may refuse storage altogether: the game then plays without memory
 export function readSave(): Save { try { const text = localStorage.getItem(KEY); movePrints(text); return parseSave(text); } catch { return parseSave(null); } }
