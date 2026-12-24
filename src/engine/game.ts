@@ -8,7 +8,7 @@ import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { CLUES } from '../worlds/clues';
 import { Watch } from './watch';
-import { forget, Prints, parseSave, readSave, writeSave, type Save } from './save';
+import { bringBack, forget, Prints, parseSave, putAway, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
 import { Ways } from './ways';
 import { Rest, seats } from './seat';
@@ -50,9 +50,14 @@ export class Game {
   resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
   on<K extends keyof GameEvents>(k: K, f: (e: GameEvents[K]) => void) { ((this.handlers[k] ??= []) as any[]).push(f); }
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
-  persist() { if (!this.watch?.on) writeSave(this.save); }
+  persist() { if (!this.watch?.on && !this.gone) writeSave(this.save); }
   /** Everything found, carried and printed goes, and the game opens again as it did the first time. The save in hand goes too, for it is written once more when the page closes. */
-  startOver() { forget(); this.save = parseSave(null); history.replaceState(null, '', location.pathname); location.reload(); }
+  startOver() { putAway(); forget(); this.again(); }
+  /** Back to the game they had before they began again. That one and this one change places. */
+  bringBack() { bringBack(); this.again(); }
+  /** Opens the page anew. What this one still holds in its memory may not be written over what lies there now. */
+  private again() { this.gone = true; history.replaceState(null, '', location.pathname); location.reload(); }
+  private gone = false;
 
   /** Whether the way to world i is open. */
   open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }

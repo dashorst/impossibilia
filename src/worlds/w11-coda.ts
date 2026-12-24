@@ -18,7 +18,7 @@ import { printUniforms } from './paper/print';
 import { along, bearing, collision, EDGE, frame, L, locate, mod, point, SHEETS, sheetAt, TAPE_UNIFORMS, tapeMeshes, upAt } from './coda/tape';
 
 const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), smooth = THREE.MathUtils.smoothstep;
-const ORDER = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'], TILE = ['#e2703a', '#2fa58c', '#b8432e', '#ff7a5c', '#e2703a', '#2f7fd0', '#2f9aa8', '#d2452a', '#f08a7a', '#d98a3a'];
+export const ORDER = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'], TILE = ['#e2703a', '#2fa58c', '#b8432e', '#ff7a5c', '#e2703a', '#2f7fd0', '#2f9aa8', '#d2452a', '#f08a7a', '#d98a3a'];
 
 const SPAWN = 2.2, FAR = 178;
 /** Turn a towards b about n, by k of what is left. */

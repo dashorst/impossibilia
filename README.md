@@ -42,7 +42,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | --- | --- |
 | `tools/play.mjs <world>` | Can a walker find everything, and how long does it take? |
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
-| `tools/folio.mjs` | Does the folio let go of the keys when it closes, and does Start over ask first and then forget everything? |
+| `tools/folio.mjs` | Does the folio let go of the keys when it closes, and does Start over ask first and then begin with nothing? |
+| `tools/lost-game.mjs` | Can anybody lose what they found, by starting over, by `?fresh` or by a second tab, and does `?have=stair,canal` give places back? |
 | `tools/keys.mjs` | Do the arrow keys alone get somebody round, and can they sit back, watch and take over? |
 | `tools/watch.mjs [worlds] [fps]` | Does the walker find everything by itself for somebody who watches, and is their own save left alone? |
 | `tools/loading.mjs` | Does the page show how far it is while a place is loaded? |

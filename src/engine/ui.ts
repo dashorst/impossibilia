@@ -1,6 +1,7 @@
 import { DOZEN, frame, KEYS, type Game } from './game';
 import { ORDER, PLATES } from './world';
 import { CLUES } from '../worlds/clues';
+import { before } from './save';
 import { plateOf } from './sheet';
 import { Keyboard } from './keyboard';
 import { Tally } from './tally';
@@ -121,7 +122,7 @@ export class Ui {
   /** To watch instead of walk, what A and D do, and the way back to the beginning. That asks once, and what it offers first is to leave everything as it is. */
   private again() {
     const p = document.createElement('p'), line = (text: string, f: () => void, c = '') => Object.assign(document.createElement('button'), { textContent: text, onclick: f, className: c }); p.className = 'again';
-    const ask = () => { const keep = line('Keep everything', rest); p.replaceChildren('Everything you found, every tile and every print would be gone for good.', keep, line('Start over', () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, rest = () => p.replaceChildren(line(g.watch.on ? 'Walk yourself' : 'Sit back and watch', () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), line(g.input.steps ? 'A and D step aside' : 'A and D turn the view', () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), line('What the keys do', () => this.help()), ...(g.watch.on ? [] : [line('Start over', ask)]));
+    const ask = () => { const keep = line('Keep everything', rest); p.replaceChildren('You would begin with nothing. What you found is put away, and can be brought back from here.', keep, line('Start over', () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, old = before(), rest = () => p.replaceChildren(line(g.watch.on ? 'Walk yourself' : 'Sit back and watch', () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), line(g.input.steps ? 'A and D step aside' : 'A and D turn the view', () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), line('What the keys do', () => this.help()), ...(g.watch.on ? [] : [line('Start over', ask), ...(old ? [line(`Back to the game before${old.plates.length ? `, ${old.plates.length} ${old.plates.length > 1 ? 'plates' : 'plate'}` : ''}`, () => g.bringBack())] : [])]));
     rest(); return p;
   }
   /** Only a finished plate can be printed, and the place behind the last one. */

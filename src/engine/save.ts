@@ -1,6 +1,6 @@
 /** What the game remembers between visits. */
 export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** They have walked by themselves, and need not be shown how. */ walks: boolean; /** Whether A and D step aside, once somebody has said so. */ aside: boolean | null; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
-const KEY = 'impossibilia.v1', PRINT = `${KEY}.print.`;
+const KEY = 'impossibilia.v1', PRINT = `${KEY}.print.`, /** Where the game before this one is put away. */ BEFORE = 'impossibilia.before';
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const lists = <T>(x: unknown, ok: (v: unknown) => v is T) => Object.fromEntries(Object.entries(isRecord(x) ? x : {}).filter((e): e is [string, unknown[]] => Array.isArray(e[1])).map(([k, v]) => [k, [...new Set(v.filter(ok))]]));
@@ -15,10 +15,26 @@ export function parseSave(text: string | null): Save {
 }
 // a private window may refuse storage altogether: the game then plays without memory
 export function readSave(): Save { try { const text = localStorage.getItem(KEY); movePrints(text); return parseSave(text); } catch { return parseSave(null); } }
-export function writeSave(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* see readSave */ } }
+/** A second tab that knows less than what lies there already does not write over it. */
+export function writeSave(s: Save) { try { if (much(parseSave(localStorage.getItem(KEY))) <= much(s)) localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* see readSave */ } }
 
 /** Everything this game ever put away here, and nothing of anybody else's. */
 export function forget() { try { for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) localStorage.removeItem(k); } catch { /* there was nothing then */ } }
+
+const much = (s: Save) => s.plates.length * 100 + Object.values(s.found).flat().length + Object.values(s.tiles).flat().length;
+const under = (root: string) => Object.keys(localStorage).filter((k) => k === root || k.startsWith(`${root}.`));
+const move = (from: string, to: string) => { for (const k of under(from)) { const v = localStorage.getItem(k)!; localStorage.removeItem(k); try { localStorage.setItem(to + k.slice(from.length), v); } catch { /* a full disk costs a picture, never the progress: that goes first */ } } };
+/** Nobody loses what they found by beginning again: it is put away, pictures and all, unless more than that lies there already. */
+export function putAway() { try { const now = parseSave(localStorage.getItem(KEY)), old = before(); if (!much(now) || old && much(old) > much(now)) return; for (const k of under(BEFORE)) localStorage.removeItem(k); move(KEY, BEFORE); } catch { /* see readSave */ } }
+/** The game that was put away, if there is one. */
+export function before(): Save | null { try { const s = parseSave(localStorage.getItem(BEFORE)); return much(s) ? s : null; } catch { return null; } }
+/** The game that was put away and this one change places. */
+export function bringBack() { try { const held = 'impossibilia.held'; move(KEY, held); move(BEFORE, KEY); move(held, BEFORE); } catch { /* see readSave */ } }
+/** For whoever lost their game: these places count as finished, with everything found in them. Tiles only where the frame of twelve is still among the pictures. */
+export function grant(places: { key: string; color: string; finds: string[] }[], last: number) {
+  const s = readSave(); for (const { key, color, finds } of places) { s.found[key] = [...finds]; if (!s.plates.some((p) => p[0] === key)) s.plates.push([key, color]); try { if (localStorage.getItem(`${PRINT}${key}.frame`)) s.tiles[key] = Array.from({ length: 12 }, (_, i) => i); } catch { /* see readSave */ } }
+  s.plates.sort((a, b) => { const at = (k: string) => { const i = places.findIndex((p) => p.key === k); return i < 0 ? 99 : i; }; return at(a[0]) - at(b[0]); }); s.walks = true; s.last = last; writeSave(s);
+}
 
 /** Saves from before 23 December 2026 hold the pictures as well. */
 function movePrints(text: string | null) { if (!text?.includes('"prints"')) return; const old = (JSON.parse(text) as { prints?: unknown }).prints; if (isRecord(old)) for (const [k, v] of Object.entries(old)) if (isText(v)) try { localStorage.setItem(PRINT + k, v); } catch { /* a full disk costs a picture, never the progress */ } }
