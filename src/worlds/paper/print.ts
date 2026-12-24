@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Geo, type Paint } from '../../engine/geo';
 import { inkMaterial, type InkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
+import { GAP, layers } from './layers';
 import { rng } from '../../engine/noise';
 
 /** The printing press of the paper world: geometry that knows its own edges, and one shader that turns light into line work. */
@@ -21,8 +22,11 @@ interface MeshOpts { collide?: boolean; flex?: ArrayLike<number>; colors?: Array
  */
 export class Ink extends Geo {
   private ed: number[] = [];
+  /** The first vertex of every shape. What a shape is made of, its outline as well, keeps together when a drawing is pressed. */
+  private shapes: number[] = []; private inside = false;
+  private shape(f: () => void) { if (this.inside) f(); else { this.shapes.push(this.pos.length / 3); this.inside = true; f(); this.inside = false; } return this; }
   override mesh(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, o: MeshOpts = {}) {
-    super.mesh(pos, nor, idx, o); const n = pos.length / 3 * 4; for (let i = 0; i < n; i++) this.ed.push(o.edge ? o.edge[i] : 0); return this;
+    if (!this.inside) this.shapes.push(this.pos.length / 3); super.mesh(pos, nor, idx, o); const n = pos.length / 3 * 4; for (let i = 0; i < n; i++) this.ed.push(o.edge ? o.edge[i] : 0); return this;
   }
   /** Flat quad, corners counter-clockwise seen from outside. */
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, o: { eu?: boolean; ev?: boolean; collide?: boolean } = {}) {
@@ -50,7 +54,8 @@ export class Ink extends Geo {
     this.mesh(P, N, I, { edge: E }); if ((o.collide ?? true) && this.solid) this.hullCyl(R, profile[profile.length - 1][1] - profile[0][1], profile[0][1]); return this;
   }
   /** Extruded outline with a pen line round both faces. */
-  override extrude(outline: Pt[], depth: number, o: { holes?: Pt[][]; collide?: boolean; smooth?: number; line?: number } = {}) {
+  override extrude(outline: Pt[], depth: number, o: { holes?: Pt[][]; collide?: boolean; smooth?: number; line?: number } = {}) { return this.shape(() => this.cut(outline, depth, o)); }
+  private cut(outline: Pt[], depth: number, o: { holes?: Pt[][]; collide?: boolean; smooth?: number; line?: number }) {
     const hz = depth / 2, rings = [outline, ...(o.holes ?? [])].map((r, i) => { const A = r.reduce((s, q, k) => { const b = r[(k + 1) % r.length]; return s + q[0] * b[1] - b[0] * q[1]; }, 0); return (A > 0) === (i === 0) ? r : [...r].reverse(); }), flat = rings.flat();
     const tri = THREE.ShapeUtils.triangulateShape(rings[0].map((p) => new THREE.Vector2(...p)), rings.slice(1).map((h) => h.map((p) => new THREE.Vector2(...p))));
     for (const s of [1, -1]) this.mesh(flat.flatMap((q) => [q[0], q[1], s * hz]), flat.flatMap(() => [0, 0, s]), tri.flatMap((t) => { const [a, b, c] = t.map((i) => flat[i]), up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0; return up === s > 0 ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]]; }));
@@ -61,7 +66,7 @@ export class Ink extends Geo {
       r.forEach((q, i) => { const j = (i + 1) % n, b = r[j], u = e[i], pv = e[(i + n - 1) % n], nx = e[j], j0 = u[0] * pv[0] + u[1] * pv[1] > (o.smooth ?? .8), j1 = u[0] * nx[0] + u[1] * nx[1] > (o.smooth ?? .8), m = (v: number[], y: boolean) => { if (!y) return [u[0], u[1]]; const l = Math.hypot(u[0] + v[0], u[1] + v[1]); return [(u[0] + v[0]) / l, (u[1] + v[1]) / l]; }, a = m(pv, j0), c = m(nx, j1), k = P.length / 3, u0 = j0 ? BIG : 0, W = u0 + u[2] + (j1 ? BIG : 0);
         P.push(q[0], q[1], hz, q[0], q[1], -hz, b[0], b[1], -hz, b[0], b[1], hz); N.push(a[0], a[1], 0, a[0], a[1], 0, c[0], c[1], 0, c[0], c[1], 0); E.push(u0, 0, W, depth, u0, depth, W, depth, u0 + u[2], depth, W, depth, u0 + u[2], 0, W, depth); I.push(k, k + 1, k + 2, k, k + 2, k + 3); });
       this.mesh(P, N, I, { edge: E });
-      if (lw > 0) this.with({ pattern: ST.ink, color: INK, glow: 0 }, () => { for (const s of [1, -1]) r.forEach((q, i) => { const j = (i + 1) % n, z = s * (hz + .006), a = [q[0], q[1], z], b = [r[j][0], r[j][1], z], c = [rim[j][0], rim[j][1], z], d = [rim[i][0], rim[i][1], z]; this.mesh([...a, ...b, ...c, ...d], [0, 0, s, 0, 0, s, 0, 0, s, 0, 0, s], s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); }); });
+      if (lw > 0) this.with({ pattern: ST.ink, color: INK, glow: 0 }, () => { for (const s of [1, -1]) r.forEach((q, i) => { const j = (i + 1) % n, z = s * (hz + (this.flat ? GAP : .006)), a = [q[0], q[1], z], b = [r[j][0], r[j][1], z], c = [rim[j][0], rim[j][1], z], d = [rim[i][0], rim[i][1], z]; this.mesh([...a, ...b, ...c, ...d], [0, 0, s, 0, 0, s, 0, 0, s, 0, 0, s], s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); }); });
     }
     if (o.collide && this.solid) { const xs = outline.map((q) => q[0]), ys = outline.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); this.hull(x1 - x0, y1 - y0, depth, (x0 + x1) / 2, y0, 0); }
     return this;
@@ -80,7 +85,8 @@ export class Ink extends Geo {
     this.mesh(P, N, I, { edge: E, collide: o.collide }); if (o.both) { for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } this.mesh(P.map((x, i) => x - N[i] * .004), N.map((x) => -x), I, { edge: E }); } return this;
   }
   style(st: number, f: () => void, p: Paint = {}) { return this.with({ pattern: st, ...p }, f); }
-  override build() { const g = super.build(); g.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(this.ed), 4)); return g; }
+  /** A drawing on a page, for pagePrint: it is pressed flat, and what covers something else has to lie clear of it. */ flat = false;
+  override build() { const g = super.build(); g.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(this.ed), 4)); if (this.flat) { const l = layers(this.pos, this.idx, this.shapes); g.setAttribute('aLay', new THREE.BufferAttribute(l, 1));  } return g; }
 }
 
 /** Sixty-four letters of a script nobody can read, as distance fields. Each is one stem, one or two bows and sometimes a point. */
@@ -226,14 +232,14 @@ const CUT = /* glsl */ `left = uCut.y > .5 && vW.y > uFocus.y - .75 && (vN.y < .
 const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);
-/** What is `z` deep in the source keeps its order when it is pressed flat, from any distance: a door is only a third of a millimetre in front of its wall then. */
-const ORDER = (z: string) => `lead = (clamp(${z}, -8., 1.) + 8.5 + (aMat.w == ${ST.ink}. ? .15 : 0.)) * 1e-5;`;
-/** The deeper, the closer together, so that everything lies before the paper of a night page, which is 7.4 deep. */
-const DEEP = 'if (p.z < -6. && abs(p.z + 7.4) > 1e-3) p.z = -7.3 + 1.3 * exp((p.z + 6.) * .5);';
+/** What is `z` deep in the source keeps its order when it is pressed flat, from any distance. */
+const ORDER = (z: string) => `lead = (clamp(${z}, -8., 3.) + 8.5 + (aMat.w == ${ST.ink}. ? .15 : 0.)) * 1e-5;`;
 /** Nobody sees a drawing from behind its page. It lies closer to the drawing on the other side than the lead reaches. */
 const FACE = 'if (dot(uEye - (M * vec4(p.xy, 0., 1.)).xyz, mat3(M) * vec3(0., 0., 1.)) < 0.) lead = -4.;';
+/** The deeper, the closer together, so that everything lies before the paper of a night page, which is 7.4 deep. */
+const DEEP = 'if (p.z < -6. && abs(p.z + 7.4) > 1e-3) p.z = -7.3 + 1.3 * exp((p.z + 6.) * .5);';
 /** Drawings on a page: full depth in the source, pressed flat along local z. */
-export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, vertex: `vFlat = 1.; ${DEEP} ${ORDER('p.z')} ${FACE} p.z = p.z * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
+export const pagePrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, { castShadow: false, translucency: .8, ...o, common: `#ifdef attribute\nin float aLay;\n#endif\n${o.common ?? ''}`, vertex: `vFlat = 1.; ${DEEP} p.z += aLay; ${ORDER('p.z')} ${FACE} p.z = p.z * .006 + .052 + (aMat.w == ${ST.ink}. ? .0015 : 0.); nrm = vec3(0., 0., 1.);${o.vertex ?? ''}` });
 /** The same press on the other face of a sheet, where it is night: midnight blue paper, white line, lamps behind the windows. */
 export const nightPrint = (ws: WorldShader, o: InkOptions = {}) => pagePrint(ws, { ...o, common: `#define NIGHT\n${o.common ?? ''}` });
 /** Fold-outs: instanced, hinged on the line y = 0, z = 0. `aUp` says how far each of them stands. */
