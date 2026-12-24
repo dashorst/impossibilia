@@ -385,12 +385,13 @@ export function meadowWorld(game: Game): World {
       const o = gm.orbit.overview, ex = (.86 + (1 - day) * .34) * (1 - o) + (.92 + (1 - day) * .4) * o; gm.pipe.passUniforms.uGrade.value.x += (ex - gm.pipe.passUniforms.uGrade.value.x) * (dt ? Math.min(1, dt * 2) : 1); U.uFogColor.value.setRGB(.5 * day + .07, .42 * day + .08, .44 * day + .2);
       gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8);
       uPatch.value.x = mod(here.u * R + gm.orbit.dir.dot(frame(here.u).t) * 5, ALL * R);
-      // whoever waits at the rail sees the light go: the tape runs along the rim with it, a radian a second, away on one side and back on the other
-      if (!shown && uPulse.value.y > .35 && uPulse.value.y < 1 && k.speed < .4 && Math.abs(wrapU(here.u - pulseU)) < .85 && !gm.got('fence')) {
+      // whoever waits at the rail sees the light go: the tape runs along the rim with it, a radian a second, away on one side and back on the other. Whoever walked on, but not far, sees it come home
+      const lamp = uPulse.value.y, by = lamp >= 0 && Math.abs(wrapU(here.u - pulseU)) < .85, goes = lamp > .35 && lamp < 1 && k.speed < .4, comes = lamp > LAP - 2.4 && lamp < LAP - 1.6;
+      if (!shown && by && (goes || comes) && !gm.got('fence')) {
         shown = true; beside = false; const left = Math.sign(here.v), way = gm.orbit.dir.dot(frame(pulseU).t) < 0 ? 1 : -1, u = pulseU;
-        laid.lay(Array.from({ length: 241 }, (_, i): Lay => { const f = frame(u + way * LAP * i / 240); return { p: f.er.multiplyScalar(R).addScaledVector(f.a, left * (W + 1)), side: f.a.multiplyScalar(.6), m: LAP * R * i / 240 }; }), 10, LAP + 3.4, LAP); laid.update(uPulse.value.y); gm.orbit.show(64, .7, { stay: LAP });
+        laid.lay(Array.from({ length: 241 }, (_, i): Lay => { const f = frame(u + way * LAP * i / 240); return { p: f.er.multiplyScalar(R).addScaledVector(f.a, left * (W + 1)), side: f.a.multiplyScalar(.6), m: LAP * R * i / 240 }; }), 10, LAP + 3.4, LAP); laid.update(uPulse.value.y); gm.orbit.show(64, .7, { stay: goes ? LAP : 2.6 });
       }
-      if (uPulse.value.y >= 0) { const by = Math.abs(wrapU(here.u - pulseU)) < .85; uPulse.value.y += dt; if (by && uPulse.value.y < LAP + .4) gm.measure('fence', uPulse.value.y / LAP); if (uPulse.value.y > LAP && uPulse.value.y < LAP + 1.2 && by) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
+      if (uPulse.value.y >= 0) { uPulse.value.y += dt; if (by && uPulse.value.y < LAP + .4) gm.measure('fence', uPulse.value.y / LAP); if (uPulse.value.y > LAP && uPulse.value.y < LAP + 1.2 && by && shown) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; shown = false; } }
       sail.matrixAutoUpdate = false; sail.matrix.copy(hub).multiply(M.makeRotationZ(-t * .55)); sail.matrixWorldNeedsUpdate = true;
       for (const c of cells) c.cull(cam); lawn.instanceCount = gm.orbit.dist > 44 ? 0 : 70000;
       // the lamps on the fence stay lit where somebody has walked

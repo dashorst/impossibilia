@@ -13,7 +13,7 @@ import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string } }
+export interface GameEvents { wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
 
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 
@@ -214,7 +214,7 @@ export class Game {
     for (const [i, q] of [.25, .5, .75].entries()) if (was < q && this.paid >= q) this.emit('chime', { note: i, far: false, level: .3 });
     for (const [id, c] of this.counts) {
       c.gone = c.now < .5 * c.peak ? c.gone + dt : 0; c.now = 0; if (this.got(id) || c.gone > .9) this.counts.delete(id);
-      if (c.gone > .9 && c.peak > .5 && !this.got(id)) { this.emit('reeled', { id }); [2, 0].forEach((note, i) => this.emit('chime', { note, far: i > 0, level: .22 })); }
+      if (c.gone > .9 && c.peak > .5 && !this.got(id)) { this.emit('reeled', { id, peak: c.peak }); [2, 0].forEach((note, i) => this.emit('chime', { note, far: i > 0, level: .22 })); }
     }
   }
   private stepLamps() {

@@ -292,7 +292,7 @@ export function gyroidWorld(game: Game): World {
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
-      { id: 'home', line: 'Your own tape, and you never turned round.' },
+      { id: 'home', line: 'You walked away from it, and here is your own tape.' },
       { id: 'chime', line: 'You walk here. It rings there.' },
       { id: 'pool', line: 'It climbs from pool to pool, and pours into the first.' },
       { id: 'bloom', line: 'You planted this path from the other side of the wall.' },

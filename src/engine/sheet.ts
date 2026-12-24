@@ -66,6 +66,7 @@ export class Sheet {
   /** An open spot a few steps off that can be walked to, preferably one that is in the picture. Where there is no room for the whole sheet, a smaller one will do. */
   private room(g: Game, slides: boolean) {
     const k = g.walker, s = k.scale, up = k.up, col = g.world.collider, down = up.clone().negate(); if (!k.grounded || k.body || g.leaving || g.orbit.overview > .3) return null;
+    const need = g.finished(g.world.key) ? 1 : 2;   // whoever is still looking for the last wonder gets by on either side
     const over = (p: THREE.Vector3, h: number) => p.clone().addScaledVector(up, h * s);
     const seen = (p: THREE.Vector3, z: number) => g.sees(over(p, (H / 2 + .3) * z), .85, .4 * s);
     if (slides) { for (const sight of [true, false]) for (const far of AHEAD) for (const t of TURNS) { const d = k.fwd.clone().applyAxisAngle(up, t), p = k.pos.clone().addScaledVector(d, far * s); if (!sight || seen(p, 1)) return { p, up: up.clone(), n: d.negate(), s }; } return null; }
@@ -77,7 +78,7 @@ export class Sheet {
     for (const sight of [true, false]) for (const z of SIZES) for (const { p, d, side } of spots) {
       const w = W * z * s; if (sight && !seen(p, z)) continue; if ([-.42, .42].some((x) => !foot(p.clone().addScaledVector(side, x * w)))) continue;
       if ([-1, 1].some((x) => [.6, 1.6].some((h) => col.cast(over(p, h * z), side.clone().multiplyScalar(x), w * .5))) || col.cast(over(p, .3), up, (H * z + .4) * s)) continue;
-      if (![-1, 1].some((x) => { const past = side.clone().multiplyScalar(x); return foot(p.clone().addScaledVector(past, w * .5 + PASS * .6 * s)) && ![.6, 1.4].some((h) => col.cast(over(p, h), past, w * .5 + PASS * s)); })) continue;   // nobody has to go in who wants to go by
+      if ([-1, 1].filter((x) => { const past = side.clone().multiplyScalar(x); return foot(p.clone().addScaledVector(past, w * .5 + PASS * .6 * s)) && ![.6, 1.4].some((h) => col.cast(over(p, h), past, w * .5 + PASS * s)); }).length < need) continue;   // nobody has to go in who wants to go by
       if (g.world.tesserae.some((q: Tessera) => q.p.distanceTo(p) < 1.5 * s)) continue; return { p, up: up.clone(), n: d.clone().negate(), s: s * z };
     }
     return null;

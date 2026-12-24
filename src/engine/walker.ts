@@ -25,6 +25,8 @@ export interface Footing {
   round?: boolean;
   /** Cling mode: whether a wall met head-on may be walked up. Default yes. */
   climb?: (n: THREE.Vector3, p: THREE.Vector3) => boolean;
+  /** Cling mode: how squarely a wall has to be met before it is walked up, 1 head-on. Whoever meets it at a flatter angle goes along it. */
+  square?: number;
   /** Whether one walks off the edge here into the air, where edges elsewhere hold or turn the walker over. */
   off?: (p: THREE.Vector3) => boolean;
 }
@@ -105,7 +107,7 @@ export class Walker {
         let hit = null as ReturnType<Collider['cast']>, low = false;
         for (const y of this.grounded ? WALK : LEAP) { const o = a.copy(this.pos).addScaledVector(up, y * s); const t = col.cast(o, dir, R + L); if (t && t.n.dot(up) < .55 && (!hit || t.dist < hit.dist)) { hit = t; low = y < 1; } else if (t && hit && t.n.dot(up) < .55) low = false; }
         if (!hit) break;
-        if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true) && this.broad(col, hit.p, hit.n, up)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
+        if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -(this.footing.square ?? .35) && (this.footing.climb?.(hit.n, hit.p) ?? true) && this.broad(col, hit.p, hit.n, up)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
         const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
         if (this.footing.skirt && low && !it && into < 0 && mv.lengthSq() < L * L * .3) { const side = mv.dot(e.crossVectors(up, n)) < 0 ? -1 : 1; mv.copy(e).multiplyScalar(side * L * .55); }
         const off = Math.min(R - hit.dist, .06 * s) * Math.abs(dir.dot(n)); if (off > 0 && !col.cast(a.copy(this.pos).addScaledVector(up, .66 * s), n, off + .02 * s)) this.pos.addScaledVector(n, off);   // off one wall, but in a crack not through the other

@@ -13,7 +13,7 @@ import { U } from '../../engine/uniforms';
 export const CARD = { x: -62, z: 64, w: 15, h: 13, open: 6.6, top: 12, deep: 46 };
 /** The gate at the far end, and in the back of the sheet. */
 export const ARCH = { half: 2.5, spring: 3.4 };
-const FAR = CARD.x - CARD.deep, WALL = 4.5, ROOF = 21;
+const FAR = CARD.x - CARD.deep, WALL = 4.5, ROOF = 21, /** How far from the middle somebody can walk before the houses stop them. */ ROOM = 4.2;
 /** Beyond this distance the eye no longer walks along through the street but looks at the table. */
 const LOOSE = [18, 26] as const;
 
@@ -70,14 +70,15 @@ export class DeepCard {
   private leave(by: number) { this.inside = false; const deep = this.part > .7; this.through = deep && by !== this.cameBy; this.been = deep; }
   /** Keeps the walker on the right side of the paper after a step from `was`. Returns the metres that walker, camera and cloth have to be moved by. */
   step(was: THREE.Vector3, p: THREE.Vector3): number {
-    const d0 = was.x - CARD.x, d1 = p.x - CARD.x, dz = Math.abs(p.z - CARD.z);
+    const d0 = was.x - CARD.x, d1 = p.x - CARD.x, dz = Math.abs(p.z - CARD.z), over = dz - ROOM, mid = Math.sign(CARD.z - p.z);
     if (this.inside) {
+      if (over > .2) p.z += mid * over;   // nobody walks inside the walls
       this.span[0] = Math.min(this.span[0], -d1); this.span[1] = Math.max(this.span[1], -d1);
       if (d1 > .05) this.leave(0); else if (p.x < FAR) { this.leave(1); return CARD.deep; }
       return 0;
     }
     if (dz > CARD.w / 2 + .25 || p.y > CARD.h) return 0;
-    if (d0 >= 0 && d1 < .3) { if (dz > CARD.open - .35) p.x = CARD.x + .3; else if (d1 < 0) this.enter(0); }
+    if (d0 >= 0 && d1 < .3) { if (dz > CARD.open - .35) p.x = CARD.x + .3; else if (over > 0) { p.z += mid * Math.min(over, .3 - d1); p.x = CARD.x + .3; } else if (d1 < 0) this.enter(0); }
     else if (d0 < 0 && d1 > -.35) { if (dz > ARCH.half - .3) p.x = CARD.x - .35; else if (d1 > 0) { this.enter(CARD.deep); return -CARD.deep; } }
     return 0;
   }

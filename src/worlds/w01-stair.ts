@@ -228,7 +228,7 @@ export function stairWorld(game: Game): World {
   const upTo = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; return ringP(s, 0).add(new THREE.Vector3(0, .09, 0)); });
   const put = (gm: Game, want: number, pitch: number, dir: THREE.Vector3 | null, ...w: (() => Lay[])[]) => { ways2 = w; w.forEach((f, i) => tapes[i].lay(f(), 1, 7.5)); gm.orbit.show(want, pitch, { dir }); };
   /** All of it, from above: up, up, up and up, and shut. */
-  const showLap = (gm: Game) => put(gm, 58, .98, null, () => tape(rounded(upTo(ring.seam - 3.999, ring.seam - .001, 144)), .62));
+  const wholeLap = () => tape(rounded(upTo(ring.seam - 3.999, ring.seam - .001, 144)), .62), showLap = (gm: Game) => put(gm, 58, .98, null, wholeLap);
   /** The stair that climbs from one terrace to the next, and the level path between the same two. */
   const showLevel = (gm: Game, p: number) => {
     const a = p >> 2, b = p & 3, n = mod(b - a + 2, 4) - 2, k = Math.sign(n), es = Array.from({ length: Math.abs(n) + 1 }, (_, i) => mod(a + i * k, 4)), flat = es.map((e) => tc[e].clone().setY(.1)), over = (e: number, back: boolean) => Array.from({ length: 13 }, (_, i) => bridgeP(e, back ? i / 12 : 1 - i / 12, 0).add(new THREE.Vector3(0, .12, 0)));
@@ -386,7 +386,7 @@ export function stairWorld(game: Game): World {
       ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
-      if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1) gm.wonder('turn', new THREE.Vector3(0, 0, 0)); }   // it waits where it was left
+      if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1 && !gm.got('turn')) { ways2 = [wholeLap]; tapes[0].lay(wholeLap(), 1, 11); gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } }   // it waits where it was left
       // the ball always rolls down, whichever way that is
       const mine = onRing(), ahead = mine === null ? 9 : (mod(mine - ballS + 2, 4) - 2) * SIDE, pace = mine === null ? 0 : -k0(gm), near = mine !== null && Math.abs(ahead) < 6.5;   // metres the ball is further down than the walker
       const want = !near ? .085 : (pace > .4 ? THREE.MathUtils.clamp(pace + (1.7 - ahead) * 1.4, .5, 7.4) : pace < -.4 ? .7 : Math.abs(ahead) < 3 ? .12 : 1.1) / SIDE; ballV += (want - ballV) * (1 - Math.exp(-dt * 3)); ballS -= dt * ballV * (1 + .25 * Math.sin(gm.time * 3)); const lo = ring.seam - 4; const bs = lo + mod(ballS - lo, 4); ring.at(bs, p0); const e = mod(Math.floor(bs), 4), c = climbed(bs), u = (bs - Math.floor(bs)) * SIDE, onStep = u > W / 2 && u < SIDE - W / 2, fr = c - Math.floor(c);

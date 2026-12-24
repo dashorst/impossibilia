@@ -37,13 +37,13 @@ export class Ui {
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
-    document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.setAttribute('aria-hidden', 'true');
+    document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = mk('ttl'); this.folio = mk('folio'); this.folio.inert = true;
     g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `It is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'It is stitched on your cloak now.' }; });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Keep walking into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`); });
     g.on('tessera', (e) => { if (g.save.plates.length === 0) this.once('tile', `Twelve tiles lie in every plate. They will frame its print.`); void e; });
     g.on('wedged', () => this.say('H goes back to the door.'));
-    g.on('reeled', () => this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'));
+    g.on('reeled', (e) => { if (!this.told.has('reeled')) this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'); else if (e.peak > .8) this.say('Nearly. The tape has run back.'); });
     g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air, and your lamp leans towards the four that are left.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.');
       if (g.carried % DOZEN === 0) this.say(g.carried === DOZEN ? 'Twelve tiles in all. From now on they hold a step in the air wherever you go.' : 'Another twelve. That is one more step in the air, wherever you go.'); });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
@@ -59,7 +59,8 @@ export class Ui {
   card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
   private title(a: string, b: string, t = b ? 6.5 : 4, end = false) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.ttl.classList.toggle('end', end); this.t = t; }
   get open() { return this.folio.classList.contains('on'); }
-  toggle(on = !this.open) { const was = this.open; if (on && !was) this.held = this.g.input.locked; if (on) { this.told.add('folio').add('more'); this.fill(); } this.folio.classList.toggle('on', on); this.folio.setAttribute('aria-hidden', String(!on)); this.g.input.rest(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } else if (was && this.held) this.g.input.lock(); }
+  /** A closed folio takes nothing: a picture that kept the focus would answer to the next jump. */
+  toggle(on = !this.open) { const was = this.open; if (on && !was) this.held = this.g.input.locked; if (on) { this.told.add('folio').add('more'); this.fill(); } this.folio.classList.toggle('on', on); this.folio.inert = !on; if (!on) this.g.canvas.focus(); this.g.input.rest(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } else if (was && this.held) this.g.input.lock(); }
   private fill() {
     const mk = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
     const picture = (i: number, key: string, part: number) => { const im = mk('div', 'im'), put = (c: string, url: string) => { const e = mk('i', c); e.style.backgroundImage = `url(${url})`; im.append(e); return e; }, print = this.g.prints.get(key), frame = this.g.prints.get(`${key}.frame`); put(`far${part >= 1 ? ' all' : key === 'paper' ? ' deep' : ''}`, plateOf(i)); if (print && part && part < 1) put('pr', print).style.setProperty('--f', `${Math.round(part * 100)}%`); if (frame) put('fr', frame); return im; };

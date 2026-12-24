@@ -255,14 +255,14 @@ export function paperWorld(game: Game): World {
   /** Every face a solid walker can push against, with the lines that run over it. */
   const faces = [hello, helloBack, ...hung, ...hungBack, ...panels, ...backs].map((p) => ({ p, lines: strips.filter((q) => q.stops.some((x) => x.page === p)) })), dark = new Set<Page>([helloBack, ...hungBack, ...backs]);
 
-  /** `from` is how high the walker came in, `round` how far they have gone since they last turned an edge, or -1, `key` the way they hold on to while they follow the line, seen from the eye. */
-  type Drawn = { strip: Strip; s: number; dir: number; walked: number; from: number; round: number; key: number };
+  /** `from` is how high the walker came in, `left` the face from which they last went round an edge, `round` how far they have gone since, or -1, `key` the way they hold on to while they follow the line, seen from the eye. */
+  type Drawn = { strip: Strip; s: number; dir: number; walked: number; from: number; left: Page | null; round: number; key: number };
   type Frame = ReturnType<Strip['at']>;
   let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inked = 0, mapWalk = 0, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, woke = game.finished('paper') ? 1e4 : 0; const wokeAt = V();
   const flatInk = figureInk(ws), spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), flatInk); spare.visible = false; scene.add(spare); // nobody wears it yet, but it has to be ready
   const ownInk = new Map<THREE.Mesh, THREE.Material>(), ahead = V(0, 0, -1), footing: Footing = { mode: 'fixed', edge: 'hold' };
   const basis = (f: { X: THREE.Vector3; Y: THREE.Vector3; N: THREE.Vector3; p: THREE.Vector3 }) => new THREE.Matrix4().makeBasis(f.X, f.Y, f.N).setPosition(f.p), carry = (a: Frame, b: Frame) => basis(b).multiply(basis(a).invert());
-  const enter = (k: Game['walker'], strip: Strip, s: number, dir: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, walked: 0, from: f.p.y, round: -1, key: NaN }; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.8) slide.set(0, 0, 0); k.vy = 0; k.body = null; coolT = .5; };
+  const enter = (k: Game['walker'], strip: Strip, s: number, dir: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, walked: 0, from: f.p.y, left: null, round: -1, key: NaN }; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.8) slide.set(0, 0, 0); k.vy = 0; k.body = null; coolT = .5; };
   /** Back among the solid things, at p. */
   const leave = (gm: Game, p: THREE.Vector3, face: THREE.Vector3, up = 0, grounded = true) => {
     const k = gm.walker, d = drawn!; if (d.strip === climb && Math.abs(p.y - d.from) > 6) gm.wonder('climb', p); if (sinceDoor >= 0) { gm.wonder('door'); sinceDoor = -1; }
@@ -290,8 +290,8 @@ export function paperWorld(game: Game): World {
     const f = d.strip.at(d.s, d.dir || 1), edge = f.page instanceof EdgePage;
     if (edge && !edge0) gm.emit('flutter', { count: 1 });
     if (edge || edge0) { // the paper stays where it is and everything else goes round: the eye, the cloak and the tape turn with the walker
-      const T = carry(f0, f), q = new THREE.Quaternion().setFromRotationMatrix(T); gm.orbit.dir.applyQuaternion(q); gm.avatar.transform(T); k.fwd.applyQuaternion(q); if (edge) d.round = 0;
-    } else if (d.round >= 0 && (d.round += r.moved) > .8) { d.round = -1; gm.wonder('leaf'); }
+      const T = carry(f0, f), q = new THREE.Quaternion().setFromRotationMatrix(T); gm.orbit.dir.applyQuaternion(q); gm.avatar.transform(T); k.fwd.applyQuaternion(q); if (edge) { d.round = 0; if (!edge0) d.left = f0.page; }
+    } else if (d.round >= 0 && (d.round += r.moved) > 1.5) { d.round = -1; if (d.left && f.page !== d.left) gm.wonder('leaf'); }
     inked += r.moved; gm.measure('flat', inked / 6); if (inked > 6) gm.wonder('flat'); if (sinceDoor >= 0 && (sinceDoor += r.moved) > .5) { sinceDoor = -1; gm.wonder('door'); } if (d.strip === climb && f.p.y - d.from > .5) gm.measure('climb', (f.p.y - d.from) / 12);
     if (r.dir) k.fwd.lerp(f.t.clone().multiplyScalar(d.dir).addScaledVector(f.Y, -f.t.dot(f.Y) * d.dir), 1 - Math.exp(-dt * 14)); k.fwd.addScaledVector(f.Y, -k.fwd.dot(f.Y)).normalize(); k.up.copy(f.Y); k.vel.copy(f.t).multiplyScalar(d.dir * k.speed); k.grounded = true;
     slide.multiplyScalar(Math.exp(-dt * 9)); k.pos.copy(f.p).add(slide); lastPage = f;
