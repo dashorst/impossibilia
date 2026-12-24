@@ -30,13 +30,13 @@ const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2
 
 /** When a place is finished, or all but one thing in it is found, a sheet of paper unrolls in the air near the walker with a picture of the next one on it. Whoever keeps walking into it goes there: the paper gives way, and closes again behind whoever changes their mind. */
 export class Sheet {
-  readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 }, /** Where on the paper somebody leans, how far it gives and how much of the way in they are. */ uPush: { value: new THREE.Vector4() } };
+  readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 }, /** Whether it hangs between the eye and the walker. */ uHides: { value: 0 }, /** Where on the paper somebody leans, how far it gives and how much of the way in they are. */ uPush: { value: new THREE.Vector4() } };
   /** Where it hangs: the middle of its lower edge. */
   private at: { p: THREE.Vector3; up: THREE.Vector3; n: THREE.Vector3; s: number } | null = null; private to = -1; private wait = 0; private was = new THREE.Vector3(); private side = 0; private sunk = 0; private gone = 0;
   constructor(ws: WorldShader, private copies: THREE.Matrix4[] = [new THREE.Matrix4()]) {
     const g = new THREE.PlaneGeometry(W, H, 28, 14), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0), 4));
     this.u.tPlate.value = new THREE.DataTexture(new Uint8Array([255, 250, 235, 255]), 1, 1); this.u.tPlate.value.needsUpdate = true;
-    this.mesh = new THREE.InstancedMesh(g, inkMaterial(ws, { side: THREE.DoubleSide, grain: .5, uniforms: this.u, common: 'uniform sampler2D tPlate; uniform float uShown, uOpen; uniform vec4 uPush;',
+    this.mesh = new THREE.InstancedMesh(g, inkMaterial(ws, { side: THREE.DoubleSide, grain: .5, solid: true, /* whoever stands before it looks at it: only for somebody behind it does it give way */ left: 'mix(1., stays(vW, normalize(vN), true, false, false), uHides)', uniforms: this.u, common: 'uniform sampler2D tPlate; uniform float uShown, uOpen, uHides; uniform vec4 uPush;',
       vertex: `{ float d = (${(H / 2).toFixed(2)} - p.y) / ${H.toFixed(2)}, hang = min(d, uOpen), over = max(d - uOpen, 0.) * 26.; p.y = ${(H / 2).toFixed(2)} - hang * ${H.toFixed(2)} - sin(min(over, 9.)) * .09; p.z += (1. - cos(min(over, 9.))) * .09 + sin(p.x * 1.1 + uTime * .9) * .07 * (.3 + hang) + sin(uTime * .53 + hang * 2.) * .1 * hang; p.z += uPush.z * exp(-dot((p.xy - uPush.xy) * vec2(1., .55), (p.xy - uPush.xy) * vec2(1., .55)) * 1.5); }`, surface: PAPER }), copies.length);
     this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
@@ -73,6 +73,7 @@ export class Sheet {
     if (this.gone > ALONE) { this.at = null; this.mesh.visible = false; this.wait = 0; return; }
     const x = new THREE.Vector3().crossVectors(a.up, a.n), m = new THREE.Matrix4().makeBasis(x.clone().multiplyScalar(a.s), a.up.clone().multiplyScalar(a.s), a.n.clone().multiplyScalar(a.s)).setPosition(a.p.clone().addScaledVector(a.up, (H / 2 + .25 + Math.sin(g.time * .8) * .04) * a.s));
     this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
+    const eye = g.orbit.cam.position.clone().applyMatrix4(own.clone().invert()).sub(a.p); this.u.uHides.value += ((eye.dot(a.n) * near.dot(a.n) < 0 ? 1 : 0) - this.u.uHides.value) * (1 - Math.exp(-dt * 7));
     // into it: the paper gives way to whoever keeps walking, and pushes back whoever stops
     const h = near.dot(a.up), across = near.dot(x), d = near.dot(a.n); if (!this.side) this.side = Math.sign(d) || 1;
     const on = this.u.uOpen.value > .8 && Math.abs(across) < (W / 2 + .1) * a.s && Math.abs(h) < 2 * a.s, n = a.n.clone().transformDirection(own), v = k.vel.dot(n) * -this.side, gap = d * this.side, hold = SKIN + (DEEP - SKIN) * this.sunk;
