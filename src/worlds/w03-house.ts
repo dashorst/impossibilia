@@ -126,7 +126,7 @@ export function houseWorld(game: Game): World {
   const RN = rng(303), hp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), hc = Array.from({ length: LAMPS }, () => new THREE.Color()), hn = { value: 0 };
   const ws: WorldShader = { sky: SKY, light: OUTSIDE_LIGHT, uniforms: { uHP: { value: hp }, uHC: { value: hc }, uHN: hn } }, scene = new THREE.Scene(), room = new THREE.Group(); scene.add(room);
   const mat = (o: InkOptions = {}) => inkMaterial(ws, { ...o, common: HOUSE + (o.common ?? ''), finish: LIT + (o.finish ?? '') });
-  const base = mat({ surface: PATTERNS }), metal = mat({ surface: 's.metal = .8;', grain: .4 }), still = mat({ surface: 's.metal = .8;', grain: .4, castShadow: false }), leaf = mat({ side: THREE.DoubleSide, vertex: SWAY, translucency: .55, grain: .35, hatch: .5 });
+  const base = mat({ surface: PATTERNS }), metal = mat({ surface: 's.metal = .8;', grain: .4 }), still = mat({ surface: 's.metal = .8;', grain: .4, castShadow: false }), leaf = mat({ side: THREE.DoubleSide, crown: true, vertex: SWAY, translucency: .55, grain: .35, hatch: .5 });
   const add = (g: Geo, m: THREE.Material = base) => { const o = new THREE.Mesh(g.build(), m); room.add(o); return o; };
   const lamps: Lamp[] = [], full: { lamp: Lamp; c: THREE.Color; far: boolean }[] = [], light = (k: number, x: number, h: number, z: number, r: number, c: THREE.ColorRepresentation, p: number) => { const q = new THREE.Color(c).multiplyScalar(p); lamps.push({ p: on(k, x, h, z), r, c: q.clone() }); full.push({ lamp: lamps[lamps.length - 1], c: q, far: k >= 3 }); };
   const AMBER = '#ff9a3c', TEAL = '#6fc3ff', LEAFY = '#e6ff7a', WALNUT = '#6b3f28', OAK = '#8f5b35', DARK = '#3a2219', BRASS = '#c8913f', OX = '#7c2a20';

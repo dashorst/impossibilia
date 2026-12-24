@@ -76,7 +76,7 @@ class Ring {
 export function stairWorld(game: Game): World {
   const ws: WorldShader = {}, scene = new THREE.Scene(), R = rng(11), ring = new Ring();
   const STONE = '#cdb48c', PALE = '#e2d0ae', TERRA = '#bf5f3d', VERD = '#5b9187', DEEP = '#a98a68';
-  const stone = inkMaterial(ws), leaf = leafMaterial(ws), foliage = inkMaterial(ws, { side: THREE.DoubleSide, translucency: .25 });
+  const stone = inkMaterial(ws), leaf = leafMaterial(ws), foliage = inkMaterial(ws, { side: THREE.DoubleSide, crown: true, translucency: .25 });
   const add = (g: Geo, m: THREE.Material = stone) => { const o = new THREE.Mesh(g.build(), m); scene.add(o); return o; };
   const spread = (g: Geo, m: THREE.Material = stone) => { for (const q of pieces(g.build(), 46)) scene.add(new THREE.Mesh(q, m)); };
   const inst = (g: Geo, n: number, m: THREE.Material = stone) => { const o = new THREE.InstancedMesh(g.build(), m, n); o.frustumCulled = false; scene.add(o); return o; };

@@ -5,7 +5,7 @@ import { inkMaterial, type InkOptions, type WorldShader } from './material';
 /** Vertex sway driven by the `flex` paint channel. */
 export const SWAY = /* glsl */ `{ vec3 wq = (M * vec4(p, 1.)).xyz; float g = texture(uNoise, vec3(wq.xz * .012 + uTime * .02, uTime * .01)).r; float fl = aMat.z * (.35 + g * 1.3);
   p += fl * vec3(sin(uTime * 1.7 + wq.x * .7 + wq.y * .5), .35 * sin(uTime * 2.3 + wq.z * .9), cos(uTime * 1.4 + wq.z * .7)) * .07; }`;
-export const leafMaterial = (ws: WorldShader, o: InkOptions = {}) => inkMaterial(ws, { side: THREE.DoubleSide, vertex: SWAY, translucency: .75, grain: .35, hatch: .5, ...o });
+export const leafMaterial = (ws: WorldShader, o: InkOptions = {}) => inkMaterial(ws, { side: THREE.DoubleSide, vertex: SWAY, translucency: .75, grain: .35, hatch: .5, crown: !o.solid, ...o });
 
 /** Blades scattered at the given spots. One draw call. */
 export function grass(ws: WorldShader, spots: { p: THREE.Vector3; up?: THREE.Vector3; h?: number; c?: THREE.Color }[], o: { h?: number; w?: number; /** Light both faces of a blade alike, for lawns in full sun. */ even?: boolean; color?: THREE.ColorRepresentation; tip?: THREE.ColorRepresentation; seed?: number } = {}) {
