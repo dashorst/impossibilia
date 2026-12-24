@@ -449,15 +449,18 @@ export class Pipeline {
     for (const own of [true, false]) { show(); draw(own); }   // a world's own way of drawing hides things again
     undo.forEach((f) => f());
   }
-  /** Where the driver compiles beside the game it is handed every program a scene needs at once, and asked every frame how many are ready. Elsewhere there is nothing to be gained by that, and each is built when it is first drawn with. */
+  /** Where the driver compiles beside the game it is handed the programs a scene needs beforehand, a few at a time: all at once it would let no picture through until the last was done. Elsewhere there is nothing to be gained by that, and each is built when it is first drawn with. */
   *programs(scene: THREE.Scene, cam: THREE.Camera): Generator<number> {
     const gl = this.gl, ctx = gl.getContext() as WebGL2RenderingContext, beside = ctx.getExtension('KHR_parallel_shader_compile'); if (!beside) return;
-    gl.setRenderTarget(this.g); gl.compile(scene, cam);
-    for (const k of this.casters) { k.userData.main = k.material; k.material = (k.material as InkMaterial).shadowTwin!; }
-    gl.setRenderTarget(this.sh0); gl.compile(scene, this.shCam); for (const k of this.casters) k.material = k.userData.main;
-    for (const name in this.m) { this.tri.material = this.m[name]; gl.setRenderTarget(name === 'fxaa' ? null : this.ldr); gl.compile(this.fsScene, this.fsCam); } gl.setRenderTarget(null);
-    const all = (gl.info.programs ?? []).map((p) => (p as unknown as { program: WebGLProgram }).program), ready = () => ctx.isContextLost() ? all.length : all.filter((p) => ctx.getProgramParameter(p, beside.COMPLETION_STATUS_KHR)).length;
-    for (let n = ready(); n < all.length; n = ready()) yield -n / all.length;
+    const known = new Set<unknown>(), busy = new Set<WebGLProgram>(), first = new Set<THREE.Material>(), jobs: (() => void)[] = [];
+    for (const name in this.m) jobs.push(() => { this.tri.material = this.m[name]; gl.setRenderTarget(name === 'fxaa' ? null : this.ldr); gl.compile(this.fsScene, this.fsCam); });
+    const one = (m: THREE.Mesh, as: THREE.Material, target: THREE.WebGLRenderTarget, c: THREE.Camera) => { if (first.has(as)) return; first.add(as); jobs.push(() => { const own = m.material; m.material = as; gl.setRenderTarget(target); gl.compile(m, c, scene); m.material = own; }); };
+    scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material)) one(m, m.material, this.g, cam); }); for (const k of this.casters) one(k, (k.material as InkMaterial).shadowTwin!, this.sh0, this.shCam);
+    for (let n = 0; n < jobs.length;) {
+      for (const p of busy) if (ctx.isContextLost() || ctx.getProgramParameter(p, beside.COMPLETION_STATUS_KHR)) busy.delete(p); if (busy.size >= 6) { yield -n / jobs.length; continue; }
+      jobs[n++](); for (const p of gl.info.programs ?? []) if (!known.has(p)) { known.add(p); busy.add((p as unknown as { program: WebGLProgram }).program); } gl.setRenderTarget(null); yield n / jobs.length;
+    }
+    while (busy.size) { for (const p of busy) if (ctx.isContextLost() || ctx.getProgramParameter(p, beside.COMPLETION_STATUS_KHR)) busy.delete(p); if (busy.size) yield -1; }
   }
   /** Whether the card has drawn everything it was given up to now. */
   drawn() { const ctx = this.gl.getContext() as WebGL2RenderingContext, s = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); return () => { if (!s) return true; const q = ctx.clientWaitSync(s, 0, 0); if (q === ctx.TIMEOUT_EXPIRED) return false; ctx.deleteSync(s); return true; }; }

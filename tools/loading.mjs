@@ -1,8 +1,10 @@
-// node tools/loading.mjs : does the page show how far it is while a place is loaded, on a first visit and between two places, and does nothing go wrong for whoever presses keys meanwhile?
+// node tools/loading.mjs [vulkan] [gl-egl] : does the page show how far it is while a place is loaded, on a first visit and between two places, and does nothing go wrong for whoever presses keys meanwhile?
 // The driver starts with an empty shader cache, as on a first visit. What the eye gets is taken from the frames of the browser itself, for those go on while the page stands still.
+// Twice over: gl-egl is a driver that compiles beside the game, as browsers on a Mac have, and vulkan is one that does not.
 import { chromium } from 'playwright';
-const BASE = process.env.BASE ?? 'http://127.0.0.1:5260/', args = ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio']; let bad = 0;
-const say = (ok, what, r = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'BAD ', what, typeof r === 'string' ? r : JSON.stringify(r)); };
+const BASE = process.env.BASE ?? 'http://127.0.0.1:5260/', backends = process.argv.length > 2 ? process.argv.slice(2) : ['vulkan', 'gl-egl']; let bad = 0;
+await Promise.all(backends.map(async (angle) => {
+const args = [`--use-angle=${angle}`, ...(angle === 'vulkan' ? ['--enable-features=Vulkan'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], say = (ok, what, r = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'BAD ', angle.padEnd(6), what, typeof r === 'string' ? r : JSON.stringify(r)); };
 const browser = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:', MESA_SHADER_CACHE_DISABLE: 'true' }, channel: 'chromium', headless: true, args }), page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
 await page.addInitScript(() => { window.L = []; const f = (t) => { const e = document.getElementById('tape'), p = e?.querySelector('p'); if (p) L.push({ t, out: +(getComputedStyle(p).getPropertyValue('--p') || 0), on: e.classList.contains('on'), name: document.getElementById('ttl').textContent }); requestAnimationFrame(f); }; requestAnimationFrame(f); });
@@ -14,4 +16,5 @@ await page.goto(`${BASE}?fresh&w=10`); for (const k of ['Tab', '3', 'h', 'p', 'S
 say(await page.evaluate(() => game.world.key === 'tower' && !ui.open && !game.leaving), 'keys on bare paper have done nothing'); await page.waitForTimeout(2500); await page.evaluate(() => { L.length = 0; }); shown = [];
 await page.keyboard.press('7'); await page.waitForFunction(() => document.getElementById('tape').classList.contains('on')); await page.waitForFunction(() => game.ready && !game.leaving); await page.waitForTimeout(700); await judge('another place', 'The Twin Labyrinths'); say(await page.evaluate(() => game.world.key === 'gyroid'), 'and it is that place');
 await page.waitForTimeout(1500); await page.keyboard.press('1'); await page.waitForFunction(() => document.getElementById('tape').classList.contains('on')); await page.keyboard.press('Tab'); await page.waitForTimeout(100); await page.keyboard.press('Tab'); await page.keyboard.press('2'); await page.waitForFunction(() => game.ready && !game.leaving && game.world.key === 'canal', null, { timeout: 20000 }).catch(() => {}); say(await page.evaluate(() => game.world.key === 'canal' && !ui.open), 'another mind while a place is loading, with the folio opened and closed');
-say(!errors.length, 'no errors', errors[0] ?? ''); await browser.close(); process.exit(bad ? 1 : 0);
+say(await page.evaluate(() => !!game.pipe.gl.getContext().getExtension('KHR_parallel_shader_compile')) === (angle !== 'vulkan'), angle === 'vulkan' ? 'the driver compiles in turn' : 'the driver compiles beside the game'); say(!errors.length, 'no errors', errors[0] ?? ''); await browser.close();
+})); process.exit(bad ? 1 : 0);
