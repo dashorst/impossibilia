@@ -383,7 +383,7 @@ export function meadowWorld(game: Game): World {
       const lead = e > 0; shade += ((lead === sunLeads ? step(Math.abs(e), .02, .14) : 0) - shade) * Math.min(1, dt * 4); if (lead !== sunLeads && (shade < .06 || Math.abs(e) > .2)) sunLeads = lead;
       const day = step(e, -.25, .3); uDay.value.set(sunLeads ? 1 : 0, dt ? shade : step(Math.abs(e), .02, .14), day, 0); U.uSunDir.value.copy(SUN).multiplyScalar(sunLeads ? 1 : -1); U.uSunColor.value.setRGB(...(sunLeads ? [2.6, 1.9, 1.2] : [.3, .42, .8]) as [number, number, number]);
       const o = gm.orbit.overview, ex = (.86 + (1 - day) * .34) * (1 - o) + (.92 + (1 - day) * .4) * o; gm.pipe.passUniforms.uGrade.value.x += (ex - gm.pipe.passUniforms.uGrade.value.x) * (dt ? Math.min(1, dt * 2) : 1); U.uFogColor.value.setRGB(.5 * day + .07, .42 * day + .08, .44 * day + .2);
-      gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8);
+      gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8) * Math.min(uDay.value.y, step(Math.abs(e), .02, .36));   // gone by the time the moon takes over from the sun
       uPatch.value.x = mod(here.u * R + gm.orbit.dir.dot(frame(here.u).t) * 5, ALL * R);
       // whoever waits at the rail sees the light go: the tape runs along the rim with it, a radian a second, away on one side and back on the other. Whoever walked on, but not far, sees it come home
       const lamp = uPulse.value.y, by = lamp >= 0 && Math.abs(wrapU(here.u - pulseU)) < .85, goes = lamp > .35 && lamp < 1 && k.speed < .4, comes = lamp > LAP - 2.4 && lamp < LAP - 1.6;
