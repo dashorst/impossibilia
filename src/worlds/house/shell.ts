@@ -87,11 +87,11 @@ export const outside = (g: Gate, inwards = 0, off = 0) => g.side === 'x' ? { x: 
 
 /**
  * Can anything on the far side of floor k be seen from this eye, or is it all behind the slab? True as soon as one sight line to the box
- * of what stands there (up to `top` high) misses it.
+ * of what stands there (up to `top` high) misses it. The edges and the brim are round, and whoever is outside of the low ones may see all three.
  */
 export function overRim(eye: V3, k: number, top: number) {
-  const a = AXIS[k], [b, c] = (['x', 'y', 'z'] as const).filter((q) => q !== a); if (eye[a] <= -T) return true; const t = (eye[a] + T) / (eye[a] + T + top);
-  for (const u of [-T, W + 1]) for (const v of [-T, W + 1]) { const x = eye[b] + (u - eye[b]) * t, y = eye[c] + (v - eye[c]) * t; if (Math.min(x, y) < -T || Math.max(x, y) > W + 1.2) return true; } return false;
+  const a = AXIS[k], [b, c] = (['x', 'y', 'z'] as const).filter((q) => q !== a); if (lift(eye) <= -T) return true; const t = (eye[a] + T) / (eye[a] + T + top);
+  for (const u of [-T, W + 1]) for (const v of [-T, W + 1]) { const x = eye[b] + (u - eye[b]) * t, y = eye[c] + (v - eye[c]) * t; if (Math.min(x, y) < -T || Math.max(x, y) > W) return true; } return false;
 }
-/** Can the inside of the hall be seen from this eye? */
-export const overlooks = (e: V3) => Math.min(e.x, e.y, e.z) > -T || Math.max(e.x, e.y, e.z) > W;
+/** Can the inside of the hall be seen from this eye? Near the brim what stands on it on that side looks over. */
+export const overlooks = (e: V3) => lift(e) > -T || Math.max(e.x, e.y, e.z) > W - 4;
