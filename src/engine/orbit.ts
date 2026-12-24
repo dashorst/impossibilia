@@ -21,6 +21,8 @@ const LEAST = .5; export const ALONE = .85;
 const SLIGHT = .95;
 /** With less than this for longer than CAUGHT seconds, and open air on the far side of what is behind the walker, the eye goes and stands there. It comes back when there is at least FREE again. */
 const PINNED = 1.7, CAUGHT = .5, FREE = 3, /** How far to either side of the walker it has to be open for that, in metres. */ ROUND = 2;
+/** The eye goes back out once there has been room for so many seconds, slowly at first. Where one obstacle follows another it stays in instead of going to and fro. */
+const WAIT = [.35, 1.3] as const;
 /** Nobody has steered for this many seconds: the eye comes round behind whoever walks on. Quickly where a wall leads them another way than they push, in radians per second, and slowly where they push aside themselves. */
 const PATIENCE = 1.1, LED = .9, ASIDE = .35;
 /** A wall right beside the walker would fill half of the picture. The view turns this far away from it, in radians, once the other side is open for WIDE metres. */
@@ -37,7 +39,7 @@ const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
-  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; private past = false; private lens = 46; private lean = 0;
+  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; /** Seconds since something last pushed the eye in. */ private open = 9; private past = false; private lens = 46; private lean = 0;
   /** Set by a world while the walker is somewhere it knows better than walls can tell: how many metres the eye may go back along a direction. It neither climbs nor comes round then. */
   room: ((back: THREE.Vector3) => number) | null = null;
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
@@ -106,7 +108,7 @@ export class Orbit {
     } else { this.past = false; this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) far = this.dist * this.outside(col, v, D); }
     this.swing += (turn - this.swing) * (1 - Math.exp(-dt * 4)); this.dir.applyAxisAngle(this.up, this.swing * dt);
     if (s.sill !== undefined && this.overview < .02) far = Math.min(far, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise)));
-    const pull = Math.min(1, Math.max(still ? LEAST / this.dist : 0, far / this.dist)); this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 40 : this.past || before ? 16 : this.room ? 9 : 2.6)));
+    const pull = Math.min(1, Math.max(still ? LEAST / this.dist : 0, far / this.dist)); this.open = pull < this.pull - .02 ? 0 : this.open + dt; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 40 : this.past || before ? 16 : this.room ? 9 : 2.6 * THREE.MathUtils.smoothstep(this.open, ...WAIT))));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
     this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (this.dip > 1e-4) this.cam.rotateX(-this.dip);
