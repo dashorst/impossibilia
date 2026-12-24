@@ -53,6 +53,7 @@ float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   if (thin) a = max(a, smoothstep(.2, .35, t / fl));
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - (dot(n, uFeet.xyz) > .93 ? smoothstep(.75, 1.15, up / uUnit) : smoothstep(0., .3, up / uUnit)));   // the ground they stand on, and floors and treads they have just come down from: those hide no more than their legs
+  if (!leaf) a = max(a, (1. - smoothstep(.75, 1.15, up / uUnit)) * (1. - smoothstep(-.45, -.15, y)));   // and a low wall or a step before them, where it is only their feet that it hides
   return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
 }
 /** A crown between eye and walker opens up round the line from the one to the other: wide near the eye, and further on no wider than it takes to see them well. A tree beside that line keeps its leaves, or every tree one walks past would lose them. From far off the tree is what one looks at, and it stays whole, but for what hangs right before the lens. */
