@@ -17,18 +17,16 @@ export class Tome {
   state: 'rest' | 'stir' | 'fall' | 'down' = 'rest'; private t = 0; private beside = 0; private shed = 0; private n = 0;
   readonly p = DROP.clone(); private v = V(); private q = SEAT.clone(); private pages: Page[] = []; readonly lamp: Lamp = { p: this.p, r: 5.5, c: new THREE.Color(0) };
   readonly mesh: THREE.Mesh; private sheets: THREE.InstancedMesh;
-  constructor(room: THREE.Object3D, mat: (o?: InkOptions) => THREE.Material, private walls: Collider) {
+  constructor(room: THREE.Object3D, mat: (o?: InkOptions) => THREE.Material) {
     const b = new Geo(31); b.paint({ color: '#9c2f22', rough: .55, vary: 0, collide: false }); b.box(.52, .13, .7, 0, 0, 0, .02);
     b.with({ color: '#f4e6c4', glow: .7 }, () => b.box(.48, .1, .66, .03, .015, 0, .004)); b.with({ color: '#c8913f', rough: .3 }, () => b.box(.3, .012, .4, 0, .126, 0, .004)); this.mesh = new THREE.Mesh(b.build(), mat({ solid: true })); room.add(this.mesh);
     const g = new Geo(33); g.paint({ color: '#f6ead0', rough: .9, vary: .04, glow: .45, collide: false }); g.mesh([-.1, 0, -.14, 0, .025, -.14, .1, 0, -.14, -.1, 0, .14, 0, .025, .14, .1, 0, .14], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]);
     this.sheets = new THREE.InstancedMesh(g.build(), mat({ side: THREE.DoubleSide, solid: true, grain: .2, translucency: .7, castShadow: false }), PAGES); this.sheets.frustumCulled = false; this.sheets.count = 0; room.add(this.sheets);
   }
-  /** Whether it is well inside the picture and nothing stands before it. */
-  private seen(g: Game) { const c = g.orbit.cam, q = DROP.clone().project(c); if (Math.abs(q.x) > .8 || Math.abs(q.y) > .8 || q.z > 1) return false; const d = DROP.clone().sub(c.position), l = d.length(); return !this.walls.cast(c.position, d.divideScalar(l), l - .8); }
   /** `floor` is the floor the walker stands on. True in the frame in which the book lies still on the other floor. */
   update(g: Game, floor: number, dt: number) {
     const k = g.walker, d = k.pos.distanceTo(DROP); this.t += dt; let landed = false;
-    if (this.state === 'rest') { this.beside = floor === MAPS && d < 5.5 ? this.beside + dt : 0; if (this.beside && this.seen(g) || this.beside > 6 && d < 2) { this.state = 'stir'; this.t = 0; } }
+    if (this.state === 'rest') { this.beside = floor === MAPS && d < 5.5 ? this.beside + dt : 0; if (this.beside && g.sees(DROP, .8, .8) || this.beside > 6 && d < 2) { this.state = 'stir'; this.t = 0; } }
     else if (this.state === 'stir') { const a = Math.min(1, this.t / 1.3); this.q.copy(SEAT).multiply(Q.setFromAxisAngle(SPINE, Math.sin(this.t * 17) * .16 * a)); this.p.copy(DROP).addScaledVector(UPS[MAPS], Math.abs(Math.sin(this.t * 17)) * .05 * a); if (this.t > 1.3) { this.state = 'fall'; this.t = 0; this.v.set(1.6, 1.7, 0); this.shed = 0; } }
     else if (this.state === 'fall') landed = this.drop(dt);
     else if (this.t > 14 && d > 9 && k.pos.distanceTo(this.p) > 6) { this.state = 'rest'; this.beside = 0; this.p.copy(DROP); this.q.copy(SEAT); }

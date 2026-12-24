@@ -3,7 +3,7 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider, Hit } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean }
+export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean; /** The world moves the eye away from walls beside the walker itself. */ aside?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
@@ -18,9 +18,11 @@ const SOON: [number, number][] = [[.14, .9], [.3, 2.8]];
 /** Closest the eye comes to the walker, in metres, and below which distance the walker is no longer drawn. */
 const LEAST = .5; export const ALONE = .85;
 /** With less than this for longer than CAUGHT seconds, and open air on the far side of what is behind the walker, the eye goes and stands there. It comes back when there is at least FREE again. */
-const PINNED = 1.7, CAUGHT = .5, FREE = 3;
+const PINNED = 1.7, CAUGHT = .5, FREE = 3, /** How far to either side of the walker it has to be open for that, in metres. */ ROUND = 2;
 /** Nobody has steered for this many seconds: the eye comes round behind whoever walks on. Quickly where a wall leads them another way than they push, in radians per second, and slowly where they push aside themselves. */
 const PATIENCE = 1.1, LED = 1.3, ASIDE = .35;
+/** A wall right beside the walker would fill half of the picture. The view turns this far away from it, in radians, once the other side is open for WIDE metres. */
+const LEAN = .2, WIDE = 2.4;
 /** The middle and the corners of the picture. */
 const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
@@ -28,13 +30,13 @@ const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 export class Orbit {
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
-  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; private past = false; private lens = 46;
+  pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; private past = false; private lens = 46; private lean = 0;
   /** Set by a world while the walker is somewhere it knows better than walls can tell: how many metres the eye may go back along a direction. It neither climbs nor comes round then. */
   room: ((back: THREE.Vector3) => number) | null = null;
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
   follow = true;
   reset(w: Walker, spec: CamSpec) {
-    this.spec = spec; this.follow = true; this.come = this.swing = this.caught = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
+    this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = this.lens = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
@@ -63,7 +65,7 @@ export class Orbit {
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // a wall behind the walker holds the eye back. It climbs a little and comes round to where there is more room, and otherwise it is simply close by
-    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, turn = 0;
+    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, turn = 0, lean = 0;
     if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); v = this.view(this.pitch + this.raise); far = this.room(v.clone().negate()); }
     else if (still) {
       const need = Math.min(this.dist, ROOM); let up = 0, best = -9, room = 0;
@@ -72,6 +74,7 @@ export class Orbit {
       // right up against the walker nobody sees them any more: then it goes round at once, also for whoever is turning the view, and on in the way they turn it
       const shut = this.reach < ALONE + .3;
       if (room < need && (shut ? yaw || this.idle > .3 : this.idle > .5 && w.vel.length() > .6 * w.scale)) { let most = room + .6; for (const a of SIDES) { if (yaw * a < 0) continue; const f = Math.min(need, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, a))) - Math.abs(a) * .5 + (a * this.swing > .1 ? .6 : 0); if (f > most) { most = f; turn = Math.sign(a) * (shut ? 3 : 1.5) * (1 - room / need); } } }
+      if (!s.aside && this.up.dot(w.up) > .9) { const side = this.up.clone().cross(v).normalize(), [l, r] = [1, -1].map((m) => Math.min(WIDE, this.look(w, col, side.clone().multiplyScalar(m * WIDE * w.scale)))); if (Math.max(l, r) >= WIDE) lean = (l > r ? 1 : -1) * LEAN * (1 - THREE.MathUtils.smoothstep(Math.min(l, r), .5, 1.7)); }
       for (const [a, more] of SOON) for (const q of [a, -a]) far = Math.min(far, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, q), .45) + more);
       this.caught = far < PINNED ? this.caught + dt : 0; this.past = this.dist > FREE && far < FREE && (this.past || this.caught > CAUGHT) && this.beyond(w, col, v, D); if (this.past) far = this.dist;
     } else { this.past = false; this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) far = this.dist * this.outside(col, v, D); }
@@ -79,6 +82,7 @@ export class Orbit {
     if (s.sill !== undefined && this.overview < .02) far = Math.min(far, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise)));
     const pull = Math.min(1, Math.max(still ? LEAST / this.dist : 0, far / this.dist)); this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 40 : this.past || before ? 16 : this.room ? 9 : 2.6)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
+    this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
     // close by the lens is wider, so that there is still something to see beside the walker
     this.lens += (s.fov + 15 * (1 - THREE.MathUtils.smoothstep(this.reach, 1.2, 3.6)) - this.lens) * (1 - Math.exp(-dt * 5)); this.cam.fov = this.lens;
     // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
@@ -107,9 +111,10 @@ export class Orbit {
     for (const [x, y] of LENS) f = Math.min(f, this.look(w, col, v.clone().multiplyScalar(-D).addScaledVector(side, x * m).addScaledVector(rise, y * m)));
     return f;
   }
-  /** Whether the eye would stand in the open on the far side of what is behind the walker: a wall it would look through, not a floor, and nothing it would be inside of. */
+  /** Whether the eye would stand in the open on the far side of what is behind the walker: something one can walk round on both sides, like a pillar, no house wall, no floor, and nothing it would be inside of. */
   private beyond(w: Walker, col: Collider, v: THREE.Vector3, D: number) {
     const near = col.cast(this.target, v.clone().negate(), D, true); if (near && near.n.dot(this.up) > .55) return false;
+    const side = this.up.clone().cross(v).normalize(); for (const m of [ROUND, -ROUND]) if (this.look(w, col, side.clone().multiplyScalar(m * w.scale)) < 99 || col.cast(this.target.clone().addScaledVector(side, m * w.scale), v.clone().negate(), D, true)) return false;
     const h = col.cast(this.target.clone().addScaledVector(v, -D), v, D, true); return !!h && !h.out && h.dist > 1.2 * w.scale && h.n.dot(this.up) > -.3;
   }
   /** The same along one line, `back` from the walker. What moves does not count: it is gone again before the eye has got out of its way. With `across` only what stands that much across the line counts, not a wall that runs along it. */

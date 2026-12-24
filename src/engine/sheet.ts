@@ -67,7 +67,7 @@ export class Sheet {
   private room(g: Game, slides: boolean) {
     const k = g.walker, s = k.scale, up = k.up, col = g.world.collider, down = up.clone().negate(); if (!k.grounded || k.body || g.leaving || g.orbit.overview > .3) return null;
     const over = (p: THREE.Vector3, h: number) => p.clone().addScaledVector(up, h * s);
-    const cam = g.orbit.cam, seen = (p: THREE.Vector3, z: number) => { const m = over(p, (H / 2 + .3) * z), q = m.clone().project(cam), d = m.clone().sub(cam.position), l = d.length(); return q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .9 && !col.cast(cam.position, d.divideScalar(l), l - .4 * s); };
+    const seen = (p: THREE.Vector3, z: number) => g.sees(over(p, (H / 2 + .3) * z), .85, .4 * s);
     if (slides) { for (const sight of [true, false]) for (const far of AHEAD) for (const t of TURNS) { const d = k.fwd.clone().applyAxisAngle(up, t), p = k.pos.clone().addScaledVector(d, far * s); if (!sight || seen(p, 1)) return { p, up: up.clone(), n: d.negate(), s }; } return null; }
     // walks out in every direction over whatever floor there is, stairs too, and keeps the places it came to
     const spots: { p: THREE.Vector3; d: THREE.Vector3; side: THREE.Vector3; far: number }[] = [], foot = (p: THREE.Vector3) => { const h = col.cast(over(p, 1), down, 1.9 * s); return h && !h.body && h.n.dot(up) > .8 ? h.p : null; };

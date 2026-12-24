@@ -108,7 +108,7 @@ export class Walker {
         if (this.footing.mode === 'cling' && this.grounded && hit.n.dot(dir) < -.35 && (this.footing.climb?.(hit.n, hit.p) ?? true) && this.broad(col, hit.p, hit.n, up)) { this.pos.copy(hit.p); this.setUp(hit.n.clone().normalize()); this.snapNormal(); return; }
         const n = d.copy(hit.n).addScaledVector(up, -hit.n.dot(up)).normalize(); const into = mv.dot(n); if (into < 0) mv.addScaledVector(n, -into);
         if (this.footing.skirt && low && !it && into < 0 && mv.lengthSq() < L * L * .3) { const side = mv.dot(e.crossVectors(up, n)) < 0 ? -1 : 1; mv.copy(e).multiplyScalar(side * L * .55); }
-        const gap = hit.dist - R; if (gap < 0) this.pos.addScaledVector(n, Math.min(-gap, .06 * s) * Math.abs(dir.dot(n)));
+        const off = Math.min(R - hit.dist, .06 * s) * Math.abs(dir.dot(n)); if (off > 0 && !col.cast(a.copy(this.pos).addScaledVector(up, .66 * s), n, off + .02 * s)) this.pos.addScaledVector(n, off);   // off one wall, but in a crack not through the other
         const l = mv.length(); if (l < 1e-6) { mv.set(0, 0, 0); break; } dir.copy(mv).divideScalar(l);
       }
     }

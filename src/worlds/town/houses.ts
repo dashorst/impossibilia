@@ -7,7 +7,8 @@ import { rng, type Rng } from '../../engine/noise';
 export const T = { white: '#e6e4df', cream: '#eadfcb', blush: '#ecd2c4', sky: '#cfdfec', sand: '#d8c7a2', stone: '#9aa3ae', blue: '#1f5fb4', azure: '#2f86c8', teal: '#2a9aa6', ochre: '#dfa840', wood: '#7a5a42', pink: ['#e2307e', '#f0559a', '#c81f6a'], leaf: ['#5f8a48', '#4c7a40', '#7a9c52'], red: '#c8482f' };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export interface Face { side: 1 | -1; door?: boolean; from: number; to: number }
+/** `sill`: height of the ground before the wall, x metres from its middle as one faces it, where the street climbs. */
+export interface Face { side: 1 | -1; door?: boolean; from: number; to: number; sill?: (x: number) => number }
 export interface HouseSpec { w: number; d: number; y0: number; y1: number; z: number; color: string; trim: string; faces: Face[]; roof: 'flat' | 'dome' | 'vault' | 'loft'; seed: number }
 /** One whitewashed block. Level 0 has frames, shutters and steps, level 1 has painted openings, level 2 is a box with a hint of blue. */
 export function house(g: Geo, lod: number, o: HouseSpec, R: Rng) {
@@ -26,7 +27,7 @@ export function house(g: Geo, lod: number, o: HouseSpec, R: Rng) {
     for (const f of o.faces) g.at(0, 0, f.side * d / 2, () => {
       const hh = f.to - f.from, floors = Math.max(1, Math.round(hh / 2.7)), cols = Math.max(1, Math.round(w / 2.3));
       for (let r = 0; r < floors; r++) for (let c = 0; c < cols; c++) {
-        const x = ((c + .5) / cols - .5) * w * .92, y = f.from + r * (hh / floors) + .75, door = f.door && r === 0 && c === (o.seed % cols), k = Q(); if (door) { doorway(g, lod, x, f.from, o.trim, k); continue; } if (k < .16 || y + 1.2 > f.to) continue;
+        const x = ((c + .5) / cols - .5) * w * .92, y = f.from + r * (hh / floors) + .75, door = f.door && r === 0 && c === (o.seed % cols), k = Q(); if (door) { doorway(g, lod, x, f.sill?.(x) ?? f.from, o.trim, k); continue; } if (k < .16 || y + 1.2 > f.to) continue;
         if (lod === 0) g.at(x, y, 0, () => windowBay(g, .68, 1.05, { pane: '#2b4a6c', frame: '#f1efea', shutters: o.trim, arched: k > .8 })); else if (lod === 1) g.with({ color: '#2b4a6c', collide: false }, () => { g.box(.68, 1.05, .08, x, y, 0, 0); g.with({ color: o.trim }, () => { for (const s of [-1, 1]) g.box(.32, 1.05, .12, x + s * .54, y, 0, 0); }); }); else if (k < .75) g.with({ color: o.trim, collide: false }, () => g.box(1.3, 1.05, .1, x, y, 0, 0));
       }
     }, f.side < 0 ? Math.PI : 0);
@@ -44,7 +45,7 @@ export function climber(g: Geo, lod: number, R: Rng, w: number, h: number) {
   g.with({ color: '#6b5640', collide: false }, () => g.tube([[-.66, 0, .1], [-.6, .3, .12], [-.63, .6, .1]].map(([x, y, z]) => new THREE.Vector3(x * w * side, y * h, z)), .035, 5));
   for (const [x, y, a, b] of spots) { if (lod && R() < .3) continue; g.at((x + (R() - .5) * .08) * w * side, (y + (R() - .5) * .05) * h, .02, () => bush(g, R, a * w * (.85 + R() * .3), .22 + R() * .14, b * h * .62, [...T.leaf, T.leaf[0], T.pink[0]], T.pink, lod ? .6 : 1.7), 0, 1, Math.PI / 2); }
 }
-export function pots(g: Geo, lod: number, R: Rng, x: number, y: number, z: number, n: number) { for (let i = 0; i < n; i++) { const r = .17 + R() * .13; g.at(x + i * .55, y, z + R() * .15, () => { if (lod) g.with({ color: '#c06a45', collide: false }, () => g.box(r * 1.8, r * 1.6, r * 1.8, 0, 0, 0, 0)); else pot(g, r, R.pick(['#c06a45', '#d98a5a', T.azure, '#e6e4df'])); }); } }
+export function pots(g: Geo, lod: number, R: Rng, x: number, y: number | ((x: number) => number), z: number, n: number) { for (let i = 0; i < n; i++) { const r = .17 + R() * .13; g.at(x + i * .55, typeof y === 'number' ? y : y(x + i * .55), z + R() * .15, () => { if (lod) g.with({ color: '#c06a45', collide: false }, () => g.box(r * 1.8, r * 1.6, r * 1.8, 0, 0, 0, 0)); else pot(g, r, R.pick(['#c06a45', '#d98a5a', T.azure, '#e6e4df'])); }); } }
 
 export function windmill(g: Geo, lod: number) { const s = lod ? 10 : 24; g.with({ color: T.white }, () => { g.lathe([[2.1, 0], [1.72, 5.4], [1.8, 5.5], [1.8, 5.7], [1.5, 5.7]], s); }); g.with({ color: '#a98d62', rough: 1, vary: .1, collide: false }, () => g.at(0, 5.65, 0, () => g.lathe([[2, 0], [1.1, 1.1], [0, 1.9]], s))); if (lod < 2) { g.at(0, 0, 2.1, () => doorway(g, lod, 0, .02, T.blue, .2)); for (const [a, y] of [[1.6, 2.6], [-1.6, 3.4], [.4, 3.8]]) g.with({ color: '#2b4a6c', collide: false }, () => g.at(Math.sin(a) * 1.86, y, Math.cos(a) * 1.86, () => g.box(.45, .6, .16, 0, 0, 0, .02), a)); } }
 /** The turning part of a mill, hub at the origin, facing +z. */

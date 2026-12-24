@@ -45,7 +45,7 @@ float stays(vec3 w, bool leaf, bool inner){
   vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), up = dot(w, uFeet.xyz) - uFeet.w;
   // where it is seen, measured beside the walker and in outlines of the walker
   vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); u /= max(length(u), .2); float y = dot(o, u);
-  float a = smoothstep(1., 1.75, length(vec2(length(o - u * y) / .6, y / 1.05)));
+  float a = smoothstep(1., 1.45, length(vec2(length(o - u * y) / .6, y / 1.05)));
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3 * uUnit, up));   // the ground they stand on
   return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));

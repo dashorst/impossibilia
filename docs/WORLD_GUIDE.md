@@ -21,6 +21,7 @@ film or book. If someone could name the picture your scene comes from, change th
   dry, under 60 characters.
 - Something that has to be kept up (a lap, a ride, standing still) reports how far it is with `game.measure(id, 0..1)`
   every frame. The tape on the walker's back pays out and glows with it.
+- What has to be looked at counts only while `game.sees(point)` is true.
 - Two hints per wonder in `src/worlds/clues.ts`: one that teases, and a plain one that says where to go and what to do,
   which the folio shows after four minutes without a find.
 - Twelve tesserae that lead the walker through the whole structure. All reachable on foot.

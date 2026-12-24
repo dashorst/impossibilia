@@ -133,7 +133,7 @@ export class Pipeline {
     this.pass('ao', /* glsl */ `
       layout(location=0) out vec4 o; uniform float uAoR;
       void main(){
-        float R0 = uAoR * uUnit; float d = texture(tDepth, vUv).r; if (d >= 1.) { o = vec4(1., 0., 0., 1.); return; }
+        float R0 = uAoR * uUnit; float d = texture(tDepth, vUv).r; if (d >= 1.) { o = vec4(1., linZ(d), 0., 1.); return; }
         vec3 P = viewPos(vUv, d); vec3 N = octDec(texture(tGeo, vUv).rg);
         vec3 V = normalize(-P);
         float rpx = R0 * uProj[1][1] * .5 / -P.z;           // radius in uv units of height
@@ -235,9 +235,16 @@ export class Pipeline {
       void main(){
         float d = texture(tDepth, vUv).r; gl_FragDepth = d;
         vec3 c = texture(tColor, vUv).rgb;
-        if (d < 1.) { float a = texture(tAo, vUv).r; a = mix(1., a, exp(-linZ(d) / uUnit * .006));
+        float a = texture(tAo, vUv).r, z = linZ(d); vec4 v = texture(tVol, vUv);
+        // both are half as fine as the picture. Where something fades, near and far take turns from pixel to pixel, and each looks for its own among the nearest nine
+        vec2 e = .5 / vec2(textureSize(tColor, 0));
+        if (min(min(texture(tColor, vUv + e).a, texture(tColor, vUv - e).a), min(texture(tColor, vUv + e * vec2(1., -1.)).a, texture(tColor, vUv + e * vec2(-1., 1.)).a)) < .999) {
+          ivec2 most = textureSize(tAo, 0) - 1, at = ivec2(vUv * vec2(most + 1)); float w = 0.; a = 0.; v = vec4(0.);
+          for (int i = 0; i < 9; i++) { ivec2 o2 = ivec2(i % 3 - 1, i / 3 - 1), q = clamp(at + o2, ivec2(0), most); vec2 s = texelFetch(tAo, q, 0).rg; float k = exp(-.4 * float(o2.x * o2.x + o2.y * o2.y)) * (exp(-abs(s.g - z) / (z * .03 + .05 * uUnit)) + 1e-4); a += s.r * k; v += texelFetch(tVol, q, 0) * k; w += k; }
+          a /= w; v /= w; }
+        if (d < 1.) { a = mix(1., a, exp(-z / uUnit * .006));
           c *= mix(mix(uAoTint, vec3(1.), .25), vec3(1.), pow(a, 1.35)); }
-        vec4 v = texture(tVol, vUv); c = c * v.a + v.rgb;
+        c = c * v.a + v.rgb;
         o = vec4(c, 1.);
       }`, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
     this.pass('down', /* glsl */ `
@@ -253,7 +260,7 @@ export class Pipeline {
         s += texture(tSrc, vUv + t * vec2(-1., 0.)).rgb + texture(tSrc, vUv + t * vec2(1., 0.)).rgb + texture(tSrc, vUv + t * vec2(0., 1.)).rgb + texture(tSrc, vUv + t * vec2(0., -1.)).rgb;
         s = s * 2. + texture(tSrc, vUv + t * vec2(-1., 1.)).rgb + texture(tSrc, vUv + t).rgb + texture(tSrc, vUv - t).rgb + texture(tSrc, vUv + t * vec2(1., -1.)).rgb;
         o = vec4((s + texture(tSrc, vUv).rgb * 4.) / 16. * uDir.x, 1.); }`, { blending: THREE.AdditiveBlending, transparent: true });
-    this.pass('final', /* glsl */ `uniform vec4 uCut; uniform sampler2D tRaw;
+    this.pass('final', /* glsl */ `uniform sampler2D tRaw;
       layout(location=0) out vec4 o;
       uniform vec4 uGrade; uniform vec3 uShadowTint, uHighTint, uPaper, uInkC; uniform vec4 uPrint; uniform vec4 uRing, uWho; uniform float uRingW, uInkBase, uNeg, uBloomK; uniform vec4 uFade;
       vec3 curve(vec3 x){ return x * (2.2 * x + .1) / (x * (2.1 * x + .72) + .17); }
@@ -274,11 +281,14 @@ export class Pipeline {
           nd = max(nd, 1. - dot(n0, octDec(texture(tGeo, vUv + vec2(0., t.y)).rg)));
           e = max(smoothstep(.02, .09, cr), smoothstep(.25, .75, nd) * .8);
         }
-        // what fades has no contour, and the grain it fades by is spread over the five by five pixels round it. Between two pixels one look sees both, so nine are enough
-        if (uCut.y > .5) {
-          float a = 1.; for (int i = 0; i < 9; i++) a = min(a, texture(tRaw, vUv + t * vec2(i % 3 - 1, i / 3 - 1) * 1.5).a);
-          if (a < .9995) { e *= smoothstep(.97, 1., a); c = vec3(0.); g.ba = vec2(0.); for (int i = 0; i < 9; i++) { vec2 u = vUv + t * vec2(i % 3 - 1, i / 3 - 1) * 1.5; vec3 q = texture(tColor, u).rgb; c += q / (9. + 9. * luma(q)); g.ba += texture(tGeo, u).ba / 9.; } c /= 1. - luma(c); if (wet) g.a = 0.; }   // weighed as they will look: a glowing point would spread over all of them
-        }
+        // what fades is a grain in the picture and carries how much of it is left. Among the nine pixels round this one are some of it and some of what is behind it. Both are averaged over twenty-five and mixed by that number, so no grain is left, and no contour either
+        ivec2 at = ivec2(gl_FragCoord.xy), most = textureSize(tRaw, 0) - 1; float a = 1.; for (int i = 0; i < 9; i++) a = min(a, texelFetch(tRaw, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), most), 0).a);
+        if (a < .998) { float al[25]; for (int i = 0; i < 25; i++) { al[i] = texelFetch(tRaw, clamp(at + ivec2(i % 5 - 2, i / 5 - 2), ivec2(0), most), 0).a; a = min(a, al[i]); }
+          vec3 front = vec3(0.), back = front; vec2 gf = vec2(0.), gb = gf; float wf = 0., wb = 0., own = 1. + 12. * pow(2. * a - 1., 6.);   // barely there or barely gone, a pixel can speak for itself and the hatching stays sharp
+          for (int i = 0; i < 25; i++) { ivec2 o2 = ivec2(i % 5 - 2, i / 5 - 2), q = clamp(at + o2, ivec2(0), most); vec3 s = texelFetch(tColor, q, 0).rgb; s /= 1. + luma(s); vec2 h = texelFetch(tGeo, q, 0).ba;   // weighed as they will look: a glowing point would spread over all of them
+            float w = i == 12 ? own : exp(-.3 * float(o2.x * o2.x + o2.y * o2.y)), f = w * (1. - al[i]) / (1. - a); w -= f; front += s * f; gf += h * f; wf += f; back += s * w; gb += h * w; wb += w; }
+          float k = wb > .01 ? a * mix(sat(2. * wf / (wf + wb) / mix(.14, .86, a)), 1., smoothstep(.9, .98, a)) : 1.; c = mix(back / max(wb, .01), front / wf, k); c /= 1. - luma(c); g.ba = mix(gb / max(wb, .01), gf / wf, k); if (wet) g.a = 0.; e = 0.;
+          float z0 = z, z1 = z; for (int i = 0; i < 9; i++) { float q = linZ(texelFetch(tDepth, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), most), 0).r); z0 = min(z0, q); z1 = max(z1, q); } z = mix(z1, z0, a); }
         float far = exp(-z / uUnit * .009);
         c += texture(tBloom, vUv).rgb * uBloomK;
         c *= uGrade.x;

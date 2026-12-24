@@ -123,9 +123,9 @@ export class Game {
     if (this.got(id)) return; this.stuck = 0; (this.save.found[w.key] ??= []).push(id); this.persist(); this.keep();
     this.ripple(at ?? this.walker.pos); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
   }
-  /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. Safe to call every frame. */
-  measure(id: string, part: number) {
-    if (this.got(id)) return; if (part > this.gauge) this.gauge = part; if (part > .4) this.close(id);
+  /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. It stays in where it would hang before what there is to see. Safe to call every frame. */
+  measure(id: string, part: number, tape = true) {
+    if (this.got(id)) return; if (tape && part > this.gauge) this.gauge = part; if (part > .4) this.close(id);
     const c = this.counts.get(id) ?? { peak: 0, now: 0, gone: 0 }, k = `${this.world.key}.${id}`; c.now = Math.max(c.now, part); c.peak = Math.max(c.peak, part); this.counts.set(id, c); this.best.set(k, Math.min(1, Math.max(this.best.get(k) ?? 0, part)));
   }
   /** How far the tape has been out for a wonder of this place, 0 to 1. */
@@ -137,6 +137,8 @@ export class Game {
   /** Keep the next picture as the print of this world. */
   keep() { this.proof = true; }
   ripple(at: THREE.Vector3) { this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 34; this.ringEnd = 520; this.ringWide = 1; }
+  /** Whether a point is well inside the picture with nothing before it. `edge` is how far out it may be, 1 at the frame, and `short` how many metres before it the look may end. */
+  sees(p: THREE.Vector3, edge = .85, short = .5) { const c = this.orbit.cam, q = p.clone().project(c); if (Math.abs(q.x) > edge || Math.abs(q.y) > edge || q.z > 1) return false; const d = p.clone().sub(c.position), l = d.length(); return !this.world.collider.cast(c.position, d.divideScalar(l), l - short); }
   /** The small one a tile makes. It never runs over the ring of a wonder. */
   private drop(at: THREE.Vector3) { if (this.pipe.ring.w > 0) return; const s = this.walker.scale; this.pipe.ring.set(at.x, at.y, at.z, .01); this.ringSpeed = 17 * s; this.ringEnd = 7 * s; this.ringWide = .16 * s; }
   /** Whether plate i is finished. Its name in the save is only known once it has been drawn. */
@@ -198,7 +200,7 @@ export class Game {
   }
   /** The tape follows what is being measured. It goes out with it and comes back in quickly when the count is lost. */
   private stepTape(dt: number) {
-    const part = Math.min(1, this.gauge), was = this.paid; this.gauge = 0; this.paid += (part - was) * (1 - Math.exp(-dt * (part > was ? 5 : 3))); this.avatar.pay = this.paid;
+    const part = Math.min(1, this.gauge), was = this.paid; this.gauge = 0; this.paid += (part - was) * (1 - Math.exp(-dt * (part > was ? 5 : 3))); this.avatar.pay = Math.min(this.paid, Math.max(0, (this.orbit.reach - 1.6) * .4));   // close by, a long one would hang before the lens
     for (const [i, q] of [.25, .5, .75].entries()) if (was < q && this.paid >= q) this.emit('chime', { note: i, far: false, level: .3 });
     for (const [id, c] of this.counts) {
       c.gone = c.now < .5 * c.peak ? c.gone + dt : 0; c.now = 0; if (this.got(id) || c.gone > .9) this.counts.delete(id);

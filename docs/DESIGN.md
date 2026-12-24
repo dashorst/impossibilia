@@ -53,13 +53,21 @@ left, and all twelve hold as many as one likes, up to sixty metres from where th
 The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
 walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. Up close it never
 goes through a wall. It comes nearer instead, climbs a little and moves to the side with more room, and the lens gets wider. By
-itself it never climbs to where one looks down on the hat, because from there nobody knows which way is on. Behind something with
-open air on its far side, a pillar or a big ball, it steps out to that far side. What moves never pushes it. Of what still
-stands before the walker only their own outline fades (`STAYS` in `glsl.ts`), never a whole house or tree. From further out the
+itself it never climbs to where one looks down on the hat, because from there nobody knows which way is on. Behind something one
+can walk round on both sides, a pillar or a big ball, it steps out to the far side, but never out through the wall of a room. Along
+a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`STAYS` in `glsl.ts`), never a whole house or tree. From further out the
 eye passes through walls, and with `cam.hollow` it stays out of the empty houses.
 
-A wonder counts when it is seen, not when it is passed: the lock has to be in the picture when the water comes, the lamp in the City
-wants somebody to stand still under it, and over a window in the Twin Labyrinths the eye comes near by itself to show who hangs below.
+Whatever is half there, a fading wall, smoke, a glass globe, a far block, says how much of it is `left` in its surface code. The
+material draws that as a grain that is never thinner than 14 percent or denser than 86, so every three by three pixels hold some
+of the thing and some of what is behind it. The last pass averages the two apart and mixes them by `left`. Nothing is sorted or
+blended, and no raster shows. Code that throws pixels away by a noise of its own brings the raster back.
+
+A wonder counts when it is seen, not when it is passed. `game.sees(point)` says whether it is in the picture with nothing before it:
+the ball on the stair is company only then, and the large ball in the Town counts once it has been looked at. Where the thing itself is
+easily missed the eye helps for a moment, and whoever turns the view or zooms has it back at once. Over a window in the Twin Labyrinths
+it comes near to show who hangs below, in the City it leans towards the red umbrella a block ahead, and once round the Town it goes up
+over the roofs, where the way that was walked lies in light: a round that does not close, three times as wide at one end.
 
 ## The ending
 

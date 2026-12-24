@@ -12,13 +12,17 @@ export type Put = (x: number, coarsest: number, f: (g: Geo, lod: number) => void
 export const COVE = { x0: 44.5, x1: 74.5, x: 59, z: 19.2 };
 const SAND: [number, number][] = [[14.6, .67], [16, .52], [18.5, .34], [21, .1], [23.4, -.2], [26, -.75], [30, -2.4]];
 const bay = (x: number) => ss(x, COVE.x0, COVE.x0 + 6) * (1 - ss(x, COVE.x1 - 6, COVE.x1));
-const profile = (x: number) => { const w = bay(x); return SAND.map(([z, y]): [number, number] => [14.6 + (z - 14.6) * (.55 + .45 * w), mix(-1.9, y, Math.min(1, w * 1.25))]); };
+/** At either end the sea takes the sand from the outside in. Against the quay it lies high until there is none left to stand on, so that nobody ends up in a pit below the edge. */
+const HEAP = [4, 3, 2];
+const profile = (x: number) => { const w = bay(x); return SAND.map(([z, y], i): [number, number] => [14.6 + (z - 14.6) * (.55 + .45 * w), mix(-1.9, y, Math.min(1, w * (HEAP[i] ?? 1.25)))]); };
 export const sandAt = (x: number, z: number) => { const p = profile(x); for (let i = 1; i < p.length; i++) if (z <= p[i][0]) { const [a, b] = [p[i - 1], p[i]]; return mix(a[1], b[1], Math.max(0, (z - a[0]) / (b[0] - a[0]))); } return -3; };
 
 /** How deep somebody may wade before the sand stops carrying them. */
 const WADE = -.42;
+/** How high the sand has to lie against the quay, so that one can step up from it. */
+const REACH = .36;
 /** The sand to walk on, as quads of [x, y, z], down to where the water comes to the knees. */
-export function strand(quad: (a: [number, number, number][]) => void) { for (let x = COVE.x0; x < COVE.x1; x += .75) for (let z = 14.6; z < 26; z += .4) { const q = [[x, z], [x, z + .4], [x + .75, z + .4], [x + .75, z]].map(([a, b]): [number, number, number] => [a, sandAt(a, b), b]); if (q.every((v) => v[1] > WADE)) quad(q); } }
+export function strand(quad: (a: [number, number, number][]) => void) { for (let x = COVE.x0; x < COVE.x1; x += .75) for (let z = 14.6; z < 26; z += .4) { const q = [[x, z], [x, z + .4], [x + .75, z + .4], [x + .75, z]].map(([a, b]): [number, number, number] => [a, sandAt(a, b), b]); if (q.every((v) => v[1] > WADE) && Math.min(sandAt(x, 14.6), sandAt(x + .75, 14.6)) > REACH) quad(q); } }
 export function cove(p: Period) {
   p.sweep(COVE.x0, COVE.x1, profile, '#ecdcb2', { step: 1 }); const R = rng(515);
   // two heads of rock hold the sand

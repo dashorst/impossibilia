@@ -30,6 +30,8 @@ export class Ball {
   }
   /** Where it lies in the first town, for whoever wants to walk there. */
   get place() { return this.rest.clone(); }
+  /** The middle of the ball, on the ground or in the air. */
+  get middle() { return this.now.clone().addScaledVector(Y, this.r); }
   get flying() { return this.t >= 0; }
   /** Seconds since it last came down. */
   get rested() { return this.t >= 0 ? 0 : this.since; }

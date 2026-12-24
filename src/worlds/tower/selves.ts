@@ -82,7 +82,7 @@ export class Selves {
     this.lead(gm, L, inside, dt); this.follow(gm, L, inside, dt); this.older.show(gm, there(this.older), dt); this.younger.show(gm, there(this.younger), dt);
     const near = [this.older, this.younger].filter((s) => s.seen && s.k.pos.distanceTo(k.pos) < 7).sort((a, b) => a.k.pos.distanceToSquared(k.pos) - b.k.pos.distanceToSquared(k.pos))[0]; gm.avatar.gaze = near ? near.avatar.tip : null;
   }
-  private inView(gm: Game, p: V3) { const c = gm.orbit.cam, q = p.clone().addScaledVector(UP, 1), n = q.clone().project(c); if (Math.abs(n.x) > .96 || Math.abs(n.y) > .96 || n.z > 1) return false; const d = q.sub(c.position), l = d.length(); return !gm.world.collider.cast(c.position, d.divideScalar(l), l - .5); }
+  private inView(gm: Game, p: V3) { return gm.sees(p.clone().addScaledVector(UP, 1), .96); }
 
   /** The older self keeps ahead by as much as the walker leaves them, and waits for whoever dawdles. */
   private lead(gm: Game, L: number, inside: boolean, dt: number) {
