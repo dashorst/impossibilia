@@ -55,10 +55,10 @@ float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - (dot(n, uFeet.xyz) > .93 ? smoothstep(.75, 1.15, up / uUnit) : smoothstep(0., .3, up / uUnit)));   // the ground they stand on, and floors and treads they have just come down from: those hide no more than their legs
   return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
 }
-/** Of a crown between eye and walker most of the picture opens up: what is near the eye goes altogether, further on the leaves stay round the edges. From far off the tree is what one looks at, and it stays whole, but for what hangs right before the lens. */
+/** A crown between eye and walker opens up round the line from the one to the other: wide near the eye, and further on no wider than it takes to see them well. A tree beside that line keeps its leaves, or every tree one walks past would lose them. From far off the tree is what one looks at, and it stays whole, but for what hangs right before the lens. */
 float parts(vec3 w){
   vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), k = t / fl;
-  return max(max(smoothstep(.72, .95, k), smoothstep(.3, .55, length(d - f * t) / max(t, .02 * uUnit)) * smoothstep(.3, .55, k)), smoothstep(19., 29., fl / uUnit) * smoothstep(9., 17., length(d) / uUnit));
+  float r = mix(.42, .1, smoothstep(.08, .7, k)); return max(max(smoothstep(.78, .96, k), smoothstep(r, r * 1.5 + .04, length(d - f * t) / max(t, .02 * uUnit)) * smoothstep(1.4, 3., t / uUnit)), smoothstep(19., 29., fl / uUnit) * smoothstep(9., 17., length(d) / uUnit));
 }
 `;
 

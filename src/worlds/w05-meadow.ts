@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Foldwings, Wickstilt, type Ground } from '../creatures/creatures';
 import { Cells } from '../engine/cells';
 import { Collider } from '../engine/collider';
-import { leafMaterial } from '../engine/flora';
+import { leafMaterial, SWAY } from '../engine/flora';
 import { Geo, arc } from '../engine/geo';
 import { bench, cypress, lantern, leafFold, rock, tree, windowBay, type TreeOpts } from '../engine/kit';
 import { Laid, type Lay } from '../engine/laid';
@@ -172,16 +172,19 @@ export function meadowWorld(game: Game): World {
   const tMap = new THREE.DataTexture(map, MU, MV, THREE.RGBAFormat, THREE.HalfFloatType); tMap.wrapS = THREE.RepeatWrapping; tMap.minFilter = tMap.magFilter = THREE.LinearFilter; tMap.needsUpdate = true;
   const uDay = { value: new THREE.Vector4(1, 1, 1, 0) }, ws: WorldShader = { common: BAND, light: LIGHT, sky: SKY, uniforms: { tMap: { value: tMap }, uSunD: { value: SUN }, uDay } };
   const scene = new THREE.Scene(), solid = inkMaterial(ws, { surface: STRAW }), leaf = leafMaterial(ws), foliage = inkMaterial(ws, { crown: true, translucency: .25, surface: 'float ang = atan(vP.z, vP.x); float fa = texture(uNoise, vec3(ang * 1.1, vP.y * .55, .2)).b, fb = texture(uNoise, vec3(ang * 2.9, vP.y * 1.5, .6)).b; s.albedo *= .35 + fa * .8 + fb * .7; s.N = normalize(s.N + (vec3(fa, fb, texture(uNoise, vP * 1.9).b) - .5) * 1.1);' });
-  const barkNear = inkMaterial(ws, { castShadow: false, grain: 1.5 }), leafNear = leafMaterial(ws, { castShadow: false });
+  const barkNear = inkMaterial(ws, { castShadow: false, grain: 1.5 }), /* The leaves of a crown up close, or those for further off, which take their place over the last few metres before `swap`. How far off is measured as Cells does it. */
+    leaves = (swap: number, radius: number, c: THREE.Vector3, close: boolean) => leafMaterial(ws, { castShadow: false, common: 'VARY float vClose;\n', vertex: `${SWAY} vClose = smoothstep(${(swap + BLEND).toFixed(2)}, ${(swap - BLEND).toFixed(2)}, distance((M * vec4(${c.toArray().map((x) => x.toFixed(2))}, 1.)).xyz, uEye) - ${(radius * 1.25).toFixed(2)} * length(M[1].xyz));`, left: close ? 'vClose' : '(1. - vClose)' });
   const add = (g: Geo, m: THREE.Material = solid) => { const o = new THREE.Mesh(g.build(), m); o.frustumCulled = false; scene.add(o); return o; };
   const lamps: Lamp[] = [], warm = (u: number, v: number, h: number, rad = 8, k = 2.4) => lamps.push({ p: point(u, v, h), r: rad, c: new THREE.Color('#ff9440').multiplyScalar(k), flicker: .15 });
   const col = new Geo(1); const cells: Cells[] = [];
   const grown = (parts: ConstructorParameters<typeof Cells>[0], at: THREE.Matrix4[], radius: number, centre = new V3()) => { const c = new Cells(parts, at, radius, centre).addTo(scene); cells.push(c); return c; };
 
+  /** Over so many metres to both sides of it, one crown takes the place of the other. */
+  const BLEND = 2.2;
   /** Trees in three parts: every leaf when close, folded leaves further off, and only the folded ones throw shadows. */
   const crowns3 = (o: TreeOpts, at: THREE.Matrix4[], radius: number, centre: THREE.Vector3, swap: number, near: [number, number], far: [number, number], extra?: (l: Geo) => void) => {
     const w = new Geo(1), l = new Geo(2), w2 = new Geo(1), l2 = new Geo(2); tree(w, l, { ...o, density: near[0], leafSize: near[1] }); tree(w2, l2, { ...o, density: far[0], leafSize: far[1], lite: true }); extra?.(l); extra?.(l2); const lite = l2.build(), bare = w2.build();
-    const c = grown([{ geometry: w.build(), material: barkNear, maxDist: swap }, { geometry: l.build(), material: leafNear, maxDist: swap }, { geometry: bare, material: barkNear, minDist: swap }, { geometry: lite, material: leafNear, minDist: swap }, { geometry: bare, material: solid, maxDist: 105 }, { geometry: lite, material: leaf, maxDist: 105 }], at, radius, centre); for (const m of c.meshes.slice(4)) m.layers.set(1); return { w, l };
+    const c = grown([{ geometry: w.build(), material: barkNear, maxDist: swap }, { geometry: l.build(), material: leaves(swap, radius, centre, true), maxDist: swap + BLEND }, { geometry: bare, material: barkNear, minDist: swap }, { geometry: lite, material: leaves(swap, radius, centre, false), minDist: swap - BLEND }, { geometry: bare, material: solid, maxDist: 105 }, { geometry: lite, material: leaf, maxDist: 105 }], at, radius, centre); for (const m of c.meshes.slice(4)) m.layers.set(1); return { w, l };
   };
   // ---- the ground: one sheet of 4 pi, one rim of 4 pi --------------------------------------------------------
   const wellC = frame(0).er.multiplyScalar(R).addScaledVector(frame(0).a, WELL.v);
