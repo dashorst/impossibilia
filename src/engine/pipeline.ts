@@ -283,11 +283,11 @@ export class Pipeline {
         }
         // what fades is a grain in the picture and carries how much of it is left. Among the nine pixels round this one are some of it and some of what is behind it. Both are averaged over twenty-five and mixed by that number, so no grain is left, and no contour either
         ivec2 at = ivec2(gl_FragCoord.xy), most = textureSize(tRaw, 0) - 1; float a = 1.; for (int i = 0; i < 9; i++) a = min(a, texelFetch(tRaw, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), most), 0).a);
-        if (a < .998) { float al[25]; for (int i = 0; i < 25; i++) { al[i] = texelFetch(tRaw, clamp(at + ivec2(i % 5 - 2, i / 5 - 2), ivec2(0), most), 0).a; a = min(a, al[i]); }
-          vec3 front = vec3(0.), back = front; vec2 gf = vec2(0.), gb = gf; float wf = 0., wb = 0., own = 1. + 12. * pow(2. * a - 1., 6.);   // barely there or barely gone, a pixel can speak for itself and the hatching stays sharp
+        if (a < .998) { float al[25], top = 0.; for (int i = 0; i < 25; i++) { al[i] = texelFetch(tRaw, clamp(at + ivec2(i % 5 - 2, i / 5 - 2), ivec2(0), most), 0).a; a = min(a, al[i]); if (al[i] < .998) top = max(top, al[i]); }
+          vec3 front = vec3(0.), back = front; vec2 gf = vec2(0.), gb = gf; float wf = 0., wb = 0., near = 0., mine = 0., own = a > .5 ? 2. * a - 1. : max(0., 1. - 2. * top); own = 12. * pow(own, 6.);   // where all of it is barely there or barely gone, a pixel can speak for itself and the hatching stays sharp. How much of the thing is about is counted without that
           for (int i = 0; i < 25; i++) { ivec2 o2 = ivec2(i % 5 - 2, i / 5 - 2), q = clamp(at + o2, ivec2(0), most); vec3 s = texelFetch(tColor, q, 0).rgb; s /= 1. + luma(s); vec2 h = texelFetch(tGeo, q, 0).ba;   // weighed as they will look: a glowing point would spread over all of them
-            float w = i == 12 ? own : exp(-.3 * float(o2.x * o2.x + o2.y * o2.y)), f = w * (1. - al[i]) / (1. - a); w -= f; front += s * f; gf += h * f; wf += f; back += s * w; gb += h * w; wb += w; }
-          float k = wb > .01 ? a * mix(sat(2. * wf / (wf + wb) / mix(.14, .86, a)), 1., smoothstep(.9, .98, a)) : 1.; c = mix(back / max(wb, .01), front / wf, k); c /= 1. - luma(c); g.ba = mix(gb / max(wb, .01), gf / wf, k); if (wet) g.a = 0.; e = 0.;
+            float w = exp(-.3 * float(o2.x * o2.x + o2.y * o2.y)), f = (1. - al[i]) / (1. - a); near += w; if (al[i] < .998) mine += w; if (i == 12) w += own; f *= w; w -= f; front += s * f; gf += h * f; wf += f; back += s * w; gb += h * w; wb += w; }
+          float k = wb > .01 ? a * mix(sat(2. * mine / near / mix(.14, .86, a)), 1., smoothstep(.9, .98, a)) : 1.; c = mix(back / max(wb, .01), front / wf, k); c /= 1. - luma(c); g.ba = mix(gb / max(wb, .01), gf / wf, k); if (wet) g.a = 0.; e = 0.;
           float z0 = z, z1 = z; for (int i = 0; i < 9; i++) { float q = linZ(texelFetch(tDepth, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), most), 0).r); z0 = min(z0, q); z1 = max(z1, q); } z = mix(z1, z0, a); }
         float far = exp(-z / uUnit * .009);
         c += texture(tBloom, vUv).rgb * uBloomK;
