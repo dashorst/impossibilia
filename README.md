@@ -10,7 +10,8 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 
 | Key | |
 | --- | --- |
-| W A S D | walk |
+| arrow keys | walk, and turn walker and view together: enough to play with |
+| W A S D | walk; A and D turn as well until the view has been turned with the mouse, and then step aside (the folio settles it) |
 | Shift | run |
 | Space | jump |
 | Drag, or Q E R F | look around |

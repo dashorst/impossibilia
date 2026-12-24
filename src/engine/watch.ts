@@ -18,7 +18,7 @@ export class Watch {
   }
   /** `now`: before the first place has been loaded, for an address that asks for it. */
   begin(now = false) {
-    const g = this.g; if (this.on || !now && !g.ready) return; this.on = g.input.quiet = true; document.exitPointerLock?.(); this.seen.clear(); this.mine = { save: g.save, prints: g.prints }; g.save = { ...parseSave(null), seconds: 1e3, last: g.index }; g.prints = new Prints(false); if (!now) g.anew(g.index);
+    const g = this.g; if (this.on || !now && !g.ready) return; this.on = g.input.quiet = true; document.exitPointerLock?.(); this.seen.clear(); this.mine = { save: g.save, prints: g.prints }; g.save = { ...parseSave(null), seconds: 1e3, walks: true, last: g.index }; g.prints = new Prints(false); if (!now) g.anew(g.index);
   }
   /** Hands the walker over, at the door of the place they were in, with everything as it was before. */
   end() {
