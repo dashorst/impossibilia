@@ -11,6 +11,7 @@ import { Collider } from '../engine/collider';
 import { drift, grass, leafMaterial } from '../engine/flora';
 import { Geo, pieces } from '../engine/geo';
 import { archBay, bench, column, cornice, cypress, dome, flight, lantern, pot, railing, rock, tree, windowBay } from '../engine/kit';
+import { Laid, type Lay } from '../engine/laid';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { waterDisc, waterMaterial } from '../engine/water';
@@ -221,7 +222,19 @@ export function stairWorld(game: Game): World {
   const byStair = new Set<number>(), byLevel = new Set<number>(), pair = (a: number, b: number) => Math.min(a, b) * 4 + Math.max(a, b); let cameFrom = -1, walked: number[] = [];
   const side = (e: number) => { const n = CORNER[e].clone().normalize(); return new THREE.Vector3(-n.z, 0, n.x); }, clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
   const enterLanding = (e: number, q: THREE.Vector3) => { place = { on: 'landing', base: e, q: q.clone().setY(0) }; anchor = cameFrom = e; walked = []; };
-  const joined = (gm: Game) => { for (const p of byStair) if (byLevel.has(p)) gm.wonder('level'); };
+  // ---- the tape along what was walked: all four flights, or the stair and the level path between the same two terraces ----------------
+  const tapes = [new Laid(scene, ws), new Laid(scene, ws)]; let ways2: (() => Lay[])[] = [];
+  const tape = (pts: THREE.Vector3[], half = .5): Lay[] => { let m = 0; return pts.map((p, i) => { const d = pts[Math.min(pts.length - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).setY(0).normalize(); if (i) m += p.distanceTo(pts[i - 1]); return { p, side: new THREE.Vector3(d.z * half, 0, -d.x * half), m }; }); };
+  const upTo = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; return ringP(s, 0).add(new THREE.Vector3(0, .09, 0)); });
+  const put = (gm: Game, want: number, pitch: number, dir: THREE.Vector3 | null, ...w: (() => Lay[])[]) => { ways2 = w; w.forEach((f, i) => tapes[i].lay(f(), 1, 7.5)); gm.orbit.show(want, pitch, { dir }); };
+  /** All of it, from above: up, up, up and up, and shut. */
+  const showLap = (gm: Game) => put(gm, 58, .98, null, () => tape(upTo(ring.seam - 3.999, ring.seam - .001, 144), .62));
+  /** The stair that climbs from one terrace to the next, and the level path between the same two. */
+  const showLevel = (gm: Game, p: number) => {
+    const a = p >> 2, b = p & 3, n = mod(b - a + 2, 4) - 2, k = Math.sign(n), es = Array.from({ length: Math.abs(n) + 1 }, (_, i) => mod(a + i * k, 4)), flat = es.map((e) => tc[e].clone().setY(.1)), over = (e: number, back: boolean) => Array.from({ length: 13 }, (_, i) => bridgeP(e, back ? i / 12 : 1 - i / 12, 0).add(new THREE.Vector3(0, .12, 0)));
+    put(gm, 44, .5, flat[0].clone().add(flat[flat.length - 1]).setY(0).normalize().negate(), () => { const s = nearCover(a); return tape([flat[0], ...over(a, false), ...upTo(s, s + n, 36 * Math.abs(n)), ...over(b, true), flat[flat.length - 1]], .55); }, () => tape(flat, .55));
+  };
+  const joined = (gm: Game) => { for (const p of byStair) if (byLevel.has(p) && !gm.got('level')) { showLevel(gm, p); gm.wonder('level'); } };
   const rims = [...tc.map((c) => [c, pad - .06] as const), ...ic.map((c) => [c, ir - .06] as const)];
   const bridgeA = tc.map((c) => c.clone().addScaledVector(c.clone().normalize(), -pad + .1)), cornerOut = (e: number, out = new THREE.Vector3()) => { const c = ring.at(nearCover(e)); return out.copy(c).addScaledVector(CORNER[e].clone().normalize(), W * .5 * ring.size(nearCover(e))); };
   /** The lift of corner e that is currently drawn. */
@@ -291,7 +304,7 @@ export function stairWorld(game: Game): World {
   const laps = (gm: Game) => {
     const s = onRing(); if (s === null) { lastS = null; return; } const step = lastS === null ? mod(s - lap + 2, 4) - 2 : s - lastS; lap += step; if (lastS === null) { const by = Math.max(0, lap - high) + Math.min(0, lap - low); low += by; high += by; } lastS = s; low = Math.min(low, lap); high = Math.max(high, lap);
     const from = cameFrom < 0 ? 0 : mod(s - cameFrom + 2, 4) - 2, next = mod(cameFrom + Math.sign(from), 4); if (from && byLevel.has(pair(cameFrom, next))) gm.measure('level', .4 + .6 * Math.min(1, Math.abs(from)));   // up or down to where the level led as well
-    const part = (high - low) / 4; if (part > .15 && (high - lap < .7 || lap - low < .7)) gm.measure('up', part); if (part > .985) { gm.wonder('up'); low = high = lap; }
+    const part = (high - low) / 4; if (part > .15 && (high - lap < .7 || lap - low < .7)) gm.measure('up', part); if (part > .985) { if (!gm.got('up')) showLap(gm); gm.wonder('up'); low = high = lap; }
   };
   /** A jump on the parts that carry the walker themselves. */
   const leap = (gm: Game, jump: boolean, dt: number) => { const k = gm.walker; k.up.copy(Y); if (jump && !hop) { hopV = k.jumpSpeed; hop = 1e-4; } if (hop) { hopV -= k.gravity * dt; hop = Math.max(0, hop + hopV * dt); } k.grounded = !hop; k.vy = hop ? hopV : 0; };
@@ -370,7 +383,7 @@ export function stairWorld(game: Game): World {
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm);
+      ring.solve(anchor, eye); lay(); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1) gm.wonder('turn', new THREE.Vector3(0, 0, 0)); }   // it waits where it was left

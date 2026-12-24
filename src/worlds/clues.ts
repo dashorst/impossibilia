@@ -27,7 +27,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   city: {
     return: ['Pick a street and stay on it.', 'Forty metres in one straight line along one street, without turning off it.'],
     fall: ['Near the place where you began a springboard sticks out over the edge. It is there to be used.', 'Look for the green neon arrow that points down, at the edge of the street where you began. The plank beside it sticks out over nothing. Walk off the end.'],
-    round: ['Walk over the edge of the street, and over the next.', 'Walk across a street, over its edge, across the next, and so on, the same way every time. Go round what stands in the way. Over the fourth edge you are back.'],
+    round: ['Over the edge of the street lies another street. It takes four to come round.', 'Walk across a street, over its edge, across the next, and so on, the same way every time. Go round what stands in the way. Over the fourth edge you are back.'],
     back: ['Look down a long street: somebody far ahead carries your umbrella. Keep up.', 'Walk along the middle of a street, look straight down it over your umbrella, and keep walking. That is you, one block on.'],
     tram: ['Take the tram, and stay on past the last stop.', 'Get on a tram at its stop, and do not get off before that stop comes round again.'],
     lamp: ['One street lamp shines straight up. Find the place where its light lands.', 'Stand still at the lamp whose beam goes straight up. Then go and stand in the light, on the street above it.'],
@@ -36,7 +36,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     under: ['Follow the path once round.', 'Walk along the path in one direction for a whole round. You end up under the place where you began.'],
     well: ['Look into the well, along the light.', 'Stand at a well and turn the view until you look steeply down into it, and see the sky at the other end.'],
     through: ['Something comes up out of the well that does not belong on this side.', 'Walk up the steps of the well, by day or by night, and jump in.'],
-    fence: ['Lean on the fence, and wait for the light to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
+    fence: ['Lean on the fence, send a light along it, and wait for it to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
     twin: ['There is a tree with a tree beneath it. Meet both.', 'Walk up to the giant tree near the day well, and to the giant tree near the night well.'],
     edge: ['Follow the fence. Its lamps light up where you have been.', 'Walk along the fence until half of its lamps are lit, and the rest follow. That is once round. You may leave it and come back: a lamp stays lit.'],
   },
@@ -69,7 +69,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     cross: ['Follow the thread to where it ends, and go on.', 'The bright thread beside the first window ends at a round hole. Walk over its edge, or jump in.'],
     home: ['Hook your tape to a milestone, and never turn back.', 'Walk past a round milestone, then follow the row of stones. Go on until you find your own yellow tape.'],
     chime: ['The round plates about a window ring somewhere else. Step on all of them.', 'Round plates lie about a round window. Step on every plate of one window, and wait for the bells behind the glass.'],
-    pool: ['The water here falls up. See where it lands.', 'Step into a pool. Its water rises to the next one. Walk to that one too. After the third the water finds the last one by itself.'],
+    pool: ['The water here falls up. Go after it, from pool to pool.', 'Step into a pool. Its water rises to the next one. Walk to that one too. After the third the water finds the last one by itself.'],
     bloom: ['Something grows where you walk, on the other side.', 'Go through the hole in the wall. Follow the flowers there: they stand under the way you came.'],
   },
   tower: {
@@ -78,7 +78,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
     door: ['The year is shortest near the middle.', 'Go in at the door of the tower, walk once round the pillar and go out again.'],
     prints: ['Snow remembers who walked in it.', 'Walk about in the snow in front of the tower. Go round four times, until it is that winter again, and step in your own footprints. Round the pillar indoors counts too.'],
     seed: ['A seed lies in a round bed of bare earth beside the path.', 'Step on the seed in the round bed beside the path. Two times round the tower later, come back and look.'],
-    rooms: ['One door. Count the rooms behind it.', 'Go into the tower and walk round the pillar, through the arch, until you have seen all four rooms.'],
+    rooms: ['The tower has one door. Count the rooms behind it.', 'Go into the tower and walk round the pillar, through the arch, until you have seen all four rooms.'],
   },
   coda: {
     zero: ['Follow the tape until there is no more of it to measure.'],

@@ -21,7 +21,8 @@ film or book. If someone could name the picture your scene comes from, change th
   dry, under 60 characters.
 - Something that has to be kept up (a lap, a ride, standing still) reports how far it is with `game.measure(id, 0..1)`
   every frame. The tape on the walker's back pays out and glows with it.
-- What has to be looked at counts only while `game.sees(point)` is true.
+- What has to be looked at counts only while `game.sees(point)` is true. What is too large for that is shown at the moment it counts:
+  `game.orbit.show(distance, pitch, { dir, stay })` steps back and returns, and `Laid` rolls the tape out along the way that was walked.
 - Two hints per wonder in `src/worlds/clues.ts`: one that teases, and a plain one that says where to go and what to do,
   which the folio shows after four minutes without a find.
 - Twelve tesserae that lead the walker through the whole structure. All reachable on foot.
@@ -38,6 +39,7 @@ film or book. If someone could name the picture your scene comes from, change th
 - `walker.ts` `footing.mode`: `fixed` (one up) or `cling` (up follows the surface). `edge`: `hold` or `fall`.
 - `world.ts` hooks: `update`, `wrap` (return a symmetry of the world and walker, camera and cloth go through it unseen),
   `move` (own the walking), `camera`, `draw` (portals), `placed`.
+- `orbit.ts` the eye. `laid.ts` the tape on the ground: `lay` it once, `update` it every frame, `move` it where the ground moves.
 - `cells.ts` one mesh drawn once per group element, culled. `water.ts` flowing water. `flora.ts` grass, leaves, drift.
 - `pipeline.ts` `Look` holds all light and print settings.
 

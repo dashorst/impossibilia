@@ -24,6 +24,7 @@ export class Game {
   private handlers: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
   tiles!: THREE.InstancedMesh; tileCore!: THREE.InstancedMesh; private tileState: { got: boolean; t: number }[] = [];
   /** The tiles somebody has just stepped on in the air, and whether the walker has a step left in this jump. */
+  /** Seconds since a tile was picked up: the tiles of this plate go once round whoever carries them. */ private tally = 9;
   private tread = { p: new THREE.Vector3(), q: new THREE.Quaternion(), t: 9, s: 1 }; /** Steps in the air that are left in this jump, and how high it started. */ private spare = 0; private sprung = new THREE.Vector3();
   private pending: number | null = null; /** Whose name stands on the paper. */ private named: number | null = null; private fadeT = 0; private quiet = 0; private look = 0; private inked = 0; private proof = false;
   /** Shows a finished world as a bare print, black on paper, or white on black. */
@@ -84,7 +85,7 @@ export class Game {
   private makeTiles(w: World) {
     const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
     const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .085, { smooth: .7 });
-    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length; this.tread.t = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
+    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length + w.tesserae.length; this.tread.t = this.tally = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { solid: true, rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
     for (const m of [this.tiles, this.tileCore]) { m.frustumCulled = false; w.scene.add(m); }
     const got = this.save.tiles[w.key] ?? []; this.tileState = w.tesserae.map((_, i) => ({ got: got.includes(i), t: got.includes(i) ? 1 : 0 }));
   }
@@ -92,7 +93,7 @@ export class Game {
     const w = this.world, p = this.walker.pos, m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Vector3(), s = this.walker.scale, copies = w.copies ?? [ID], heart = p.clone().addScaledVector(this.walker.up, .9 * s);
     w.tesserae.forEach((t, i) => {
       const st = this.tileState[i], up = t.up ?? Y, z = t.s ?? 1, c = t.p.clone().addScaledVector(up, (1.05 + Math.sin(this.time * 1.4 + i) * .08) * z);
-      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; if (l.length === w.tesserae.length) { this.file(`${w.key}.frame`, frame(w.tile, new THREE.Color(w.tileColor)), 'image/png'); this.emit('framed', { world: w }); } }
+      if (!st.got && copies.some((C) => c.clone().applyMatrix4(C).distanceTo(heart) < 1.35 * s)) { st.got = true; this.drop(p); const l = this.save.tiles[w.key] ??= []; if (!l.includes(i)) l.push(i); this.persist(); this.emit('tessera', { world: w, index: i, count: l.length, total: w.tesserae.length }); this.quiet = 0; this.tally = -.55; if (l.length === w.tesserae.length) { this.file(`${w.key}.frame`, frame(w.tile, w.tileColor), 'image/png'); this.emit('framed', { world: w }); } }
       if (st.got && st.t < 1) st.t = Math.min(1, st.t + dt * 1.1);
       const e = st.t; const k = e >= 1 ? 0 : (1 - e) * (1 + Math.sin(e * Math.PI) * .9) * z; if (e > 0 && e < 1 && !w.copies) c.lerp(p.clone().addScaledVector(this.walker.up, 1.3 * s), e * e);
       q.setFromUnitVectors(Y, up).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.time * .9 + i + e * 9)); m.compose(c, q, new THREE.Vector3(k, k, k));
@@ -104,10 +105,17 @@ export class Game {
       q.setFromAxisAngle(Y, r + gone * (i % 2 ? .9 : -.9)); c.set(x, -gone * gone * 1.4, z).multiplyScalar(a.s * (1 + .12 * on)).applyQuaternion(a.q).add(a.p); m.compose(c, q.premultiply(a.q).multiply(FLAT), S3.setScalar(k));
       this.tiles.setMatrixAt(first + i, m); this.tileCore.setMatrixAt(first + i, m);
     });
+    // what there is of the plate goes round with it, and stars stand where the others belong
+    const t = this.tally += dt, all = w.tesserae.length, have = this.save.tiles[w.key]?.length ?? 0, last = first + TREAD.length, up = this.walker.up; q.setFromUnitVectors(Y, up); const lie = q.clone();
+    for (let i = 0; i < all; i++) {
+      const come = smooth(t * 3 - i * .07), go = smooth((t - TALLY) * 2.2), a0 = i / all * Math.PI * 2 + t * .7, k = t > TALLY + .6 ? 0 : come * (1 - go) * s, r = 1.3 * (1 - .8 * go) * (.7 + .3 * come); m.compose(c.set(Math.cos(a0) * r, .95 + .25 * go, -Math.sin(a0) * r).multiplyScalar(s).applyQuaternion(lie).add(p), q.copy(lie).multiply(TURN.setFromAxisAngle(Y, a0 + Math.PI / 2)), S3.setScalar(k * (i < have ? .85 : 0))); this.tiles.setMatrixAt(last + i, m); if (i >= have) m.compose(c, q, S3.setScalar(k * .3)); this.tileCore.setMatrixAt(last + i, m);
+    }
     this.tiles.instanceMatrix.needsUpdate = this.tileCore.instanceMatrix.needsUpdate = true;
   }
-  /** How many steps in the air the tiles of this plate hold in one jump: one for every four, and all twelve hold as many as one likes. */
-  get treads() { const n = this.save.tiles[this.world.key]?.length ?? 0; return n >= 3 * STEP ? Infinity : Math.floor(n / STEP); }
+  /** How many steps in the air the tiles hold in one jump: one for every four of this plate and one for every twelve of all, and the whole plate holds as many as one likes. */
+  get treads() { const n = this.save.tiles[this.world.key]?.length ?? 0; return n >= 3 * STEP ? Infinity : Math.floor(n / STEP) + Math.floor(this.carried / DOZEN); }
+  /** Tiles from all plates together. */
+  get carried() { return KEYS.reduce((n, k) => n + (this.save.tiles[k]?.length ?? 0), 0); }
   /** Tiles come together under the feet of whoever jumps while in the air. */
   private stepUp() {
     const k = this.walker, a = this.tread; this.spare--; a.p.copy(k.pos).addScaledVector(k.up, -.06 * k.scale); a.s = k.scale; a.t = 0; a.q.setFromUnitVectors(Y, k.up);
@@ -152,7 +160,7 @@ export class Game {
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
     const w = this.world, left = w.wonders.filter((x) => !this.got(x.id)).length; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key)) return;
-    if (left) { if (left === 1) { this.sheet.call(9); this.close(w.wonders.find((x) => !this.got(x.id))!.id); } return; }   // nobody has to find the last one to go on
+    if (left) { if (left === 1) { this.sheet.call(60); this.close(w.wonders.find((x) => !this.got(x.id))!.id); } return; }   // nobody has to find the last one to go on
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
@@ -186,7 +194,9 @@ export class Game {
     if (this.returning) wish.set(0, 0, 0);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (jump && !k.grounded && this.spare > 0 && k.pos.distanceTo(this.sprung) < CEILING * k.scale) this.stepUp();
-    if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
+    // a world that moves the walker itself says nothing about how fast they went: that is measured here, and whoever does not walk is not walking on
+    const was = k.pos.clone(); k.went.set(0, 0, 0); if (w.move) w.move(this, wish, run, jump, dt); else k.step(w.collider, wish, run, jump, dt);
+    if (!k.went.lengthSq() && wish.lengthSq() > .01) k.went.copy(k.pos).sub(was).divideScalar(Math.max(dt, 1e-4) * k.scale);
     if (wasG && !k.grounded && jump) { this.spare = +this.treads; this.sprung.copy(k.pos); this.emit('jump', {}); } else if (k.grounded) this.spare = 0; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
@@ -194,7 +204,7 @@ export class Game {
     o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < ALONE) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { const r = this.pipe.ring; r.w += dt * this.ringSpeed * (.35 + r.w * .03); this.pipe.ringWidth = (11 + r.w * .3) * this.ringWide * Math.max(.02, 1 - r.w / this.ringEnd); if (r.w > this.ringEnd) r.w = -1; }
-    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set(Math.min(1.5, .55 * o.reach) * k.scale, o.overview < .35 && !w.whole ? 1 : 0, 0, 0);
+    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set(Math.min(1.5, .55 * o.reach) * k.scale, o.overview < .35 && !w.whole ? 1 : 0, 1, 0);
     this.pipe.who.set(U.uFocus.value.x, U.uFocus.value.y, U.uFocus.value.z, w.mark === false || this.print ? 0 : THREE.MathUtils.smoothstep(o.dist, 24, 46));
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
@@ -243,14 +253,18 @@ const develop = (x: CanvasRenderingContext2D, w: number, h: number) => {
   for (let i = 0; i < d.length; i += 4) { for (const c of [0, 1, 2]) { const p = paper[c] / m; d[i + c] = p + (d[i + c] - p) * k; } if (d[i + 1] < 120) ink++; }
   x.putImageData(im, 0, 0); return ink / n;
 };
+/** Seconds the tiles stay round the walker. */
+const TALLY = 2.3, TURN = new THREE.Quaternion(), smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** So far from where the jump began the air holds nobody any more. */
 const CEILING = 60;
+/** So many tiles, from whatever plate, make a step in the air everywhere. */
+export const DOZEN = 12;
 /** So many tiles of a plate make a step in the air there: where they lie round the foot, and how each is turned. */
 const STEP = 4, TREAD: [x: number, z: number, turn: number][] = [[0, 0, 0], ...[0, 1, 2, 3, 4, 5].map((i): [number, number, number] => [Math.cos(i * Math.PI / 3) * .56, Math.sin(i * Math.PI / 3) * .56, i * Math.PI / 3])], FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), S3 = new THREE.Vector3(), S4 = new THREE.Matrix4();
 const Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Matrix4(); const LAMP = new THREE.Color('#ffb765').multiplyScalar(1.5);
 /** The twelve tiles of a place, laid round where its picture goes. */
-function frame(tile: [number, number][], c: THREE.Color) {
-  const e = document.createElement('canvas'), W = e.width = 480, H = e.height = 270, x = e.getContext('2d', { willReadFrequently: true })! /* so that encoding it does not wait for the graphics card */, m = 34, s = 11; x.strokeStyle = '#1f1a17'; x.fillStyle = '#efe6d2'; x.fillRect(0, 0, W, m); x.fillRect(0, H - m, W, m); x.fillRect(0, 0, m, H); x.fillRect(W - m, 0, m, H); x.lineWidth = 2; x.strokeRect(m, m, W - 2 * m, H - 2 * m); x.fillStyle = `#${c.getHexString()}`; x.lineWidth = 1.6; x.lineJoin = 'round';
+export function frame(tile: [number, number][], color: THREE.ColorRepresentation, W = 480, H = 270) {
+  const e = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = new THREE.Color(color), u = H / 270, x = e.getContext('2d', { willReadFrequently: true })! /* so that encoding it does not wait for the graphics card */, m = 34 * u, s = 11 * u; x.strokeStyle = '#1f1a17'; x.fillStyle = '#efe6d2'; x.fillRect(0, 0, W, m); x.fillRect(0, H - m, W, m); x.fillRect(0, 0, m, H); x.fillRect(W - m, 0, m, H); x.lineWidth = 2 * u; x.strokeRect(m, m, W - 2 * m, H - 2 * m); x.fillStyle = `#${c.getHexString()}`; x.lineWidth = 1.6 * u; x.lineJoin = 'round';
   const at = [...[0, 1, 2, 3].flatMap((i) => [m / 2, H - m / 2].map((y) => [m / 2 + (W - m) * i / 3, y])), ...[1, 2].flatMap((i) => [m / 2, W - m / 2].map((X) => [X, m / 2 + (H - m) * i / 3]))];
   for (const [X, Yy] of at) { x.beginPath(); tile.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](X + a * s, Yy - b * s)); x.closePath(); x.fill(); x.stroke(); }
   return e;

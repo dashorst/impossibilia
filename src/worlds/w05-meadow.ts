@@ -5,6 +5,7 @@ import { Collider } from '../engine/collider';
 import { leafMaterial } from '../engine/flora';
 import { Geo, arc } from '../engine/geo';
 import { bench, cypress, lantern, leafFold, rock, tree, windowBay, type TreeOpts } from '../engine/kit';
+import { Laid, type Lay } from '../engine/laid';
 import { glowMaterial, inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
@@ -312,6 +313,7 @@ export function meadowWorld(game: Game): World {
   // ---- state ------------------------------------------------------------------------------------------------------------------------
   let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0];
   /** How far they have walked along the lane, and the furthest ends of it. After a fall through the well the lap before it is kept for the way back. */
+  const laid = new Laid(scene, ws), lapWay = (a: number, b: number): Lay[] => Array.from({ length: 181 }, (_, i) => { const u = a + (b - a) * i / 180, v = lane(u), f = frame(u); return { p: point(u, v, .16), side: f.a.multiplyScalar(.5 * Math.sign(b - a)), m: Math.abs(b - a) * R * i / 180 }; }); let /** The light on its way round the fence has been shown. */ shown = false, /** What is shown is looked at from the side, along the ground. */ beside = false;
   let cover = T0, lap = { lo: T0, hi: T0 }, kept: { at: number; lap: typeof lap } | null = null;
   /** Every stretch of the edge that somebody walked along, in whatever order. `hug` is the side they keep to and where they last were at the fence. */
   const trod = new Uint8Array(BINS); let trodden = 0, hug: { side: number; x: number } | null = null;
@@ -354,7 +356,7 @@ export function meadowWorld(game: Game): World {
       if (k.grounded || q.h < 0) { const g0 = collider.cast(k.pos.clone().addScaledVector(k.up, .7), k.up.clone().negate(), 1.3); if (g0 && (k.grounded || k.vy <= 0)) { k.pos.copy(g0.p); if (!k.grounded) { k.grounded = true; k.vy = 0; } } }
       // a lap counts from wherever they turned round, not only from where they came in
       const du = wrapU(q.u - here.u); if (Math.abs(du) < 1) cover += du; here = q; lap.lo = Math.min(lap.lo, cover); lap.hi = Math.max(lap.hi, cover);
-      const span = (lap.hi - lap.lo) / LAP; if (Math.min(cover - lap.lo, lap.hi - cover) < .4) gm.measure('under', span); if (span >= .985) gm.wonder('under');
+      const span = (lap.hi - lap.lo) / LAP; if (Math.min(cover - lap.lo, lap.hi - cover) < .4) gm.measure('under', span); if (span >= .985) { if (!gm.got('under')) { const from = lap.hi - cover < cover - lap.lo ? cover - LAP : cover + LAP; beside = false; laid.lay(lapWay(from, cover), 10, 8.5); gm.orbit.show(66, .7, { stay: 4 }); } gm.wonder('under'); }
       // the edge: along either fence, in either direction, in as many pieces as they like. Whoever leaves the fence for a tile or a house and comes back to it has followed it all the same
       const sd = Math.sign(q.v) || 1, x = edgeAt(q.u, q.v);
       if (W - Math.abs(q.v) < REACH) { const gap = hug?.side === sd ? wrapU(x - hug.x) : 9; tread(Math.abs(gap) < GAP ? x - gap : x, x); hug = { side: sd, x }; } else if (hug && W - q.v * hug.side > STRAY) hug = null;
@@ -370,7 +372,8 @@ export function meadowWorld(game: Game): World {
     step: () => Math.abs(here.v - lane(here.u)) < 1.1 ? 'stone' : 'grass',
     /** Seen from far off the band is neither edge-on nor a flat ring, and the eye does not stare up into the sun. */
     camera(gm: Game, dt) {
-      well.camera(gm, dt); const o = gm.orbit, a = o.overview; if (a < .05) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
+      well.camera(gm, dt); const o = gm.orbit, a = o.overview; if (o.touring && beside) { o.cam.position.addScaledVector(o.up, -2 * Math.min(1, a * 3)).addScaledVector(o.cam.getWorldDirection(new V3()), -22 * a); o.cam.updateMatrixWorld(); }   // both crowns in one picture
+      if (a < .05 || (o.touring && beside)) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
       const h = Math.sqrt((1 - lim * lim) / Math.max(1e-6, 1 - y * y)), want = new V3(v.x * h, lim, v.z * h); if (want.lengthSq() < .5) want.set(Math.sqrt(1 - lim * lim), lim, 0); v.lerp(want.normalize(), 1 - Math.exp(-dt * 3 * a)).normalize();
       const s = v.dot(o.up); o.pitch = Math.asin(Math.max(-1, Math.min(1, -s))); const d = v.addScaledVector(o.up, -s); if (d.lengthSq() > 1e-4) o.dir.copy(d.normalize());
     },
@@ -382,7 +385,12 @@ export function meadowWorld(game: Game): World {
       const o = gm.orbit.overview, ex = (.86 + (1 - day) * .34) * (1 - o) + (.92 + (1 - day) * .4) * o; gm.pipe.passUniforms.uGrade.value.x += (ex - gm.pipe.passUniforms.uGrade.value.x) * (dt ? Math.min(1, dt * 2) : 1); U.uFogColor.value.setRGB(.5 * day + .07, .42 * day + .08, .44 * day + .2);
       gm.pipe.passUniforms.uShafts.value = .28 * (1 - o * .8);
       uPatch.value.x = mod(here.u * R + gm.orbit.dir.dot(frame(here.u).t) * 5, ALL * R);
-      if (uPulse.value.y >= 0) { const by = Math.abs(wrapU(here.u - pulseU)) < .85; uPulse.value.y += dt * .72; if (by && uPulse.value.y < LAP + .4) gm.measure('fence', uPulse.value.y / LAP); if (uPulse.value.y > LAP && uPulse.value.y < LAP + 1.2 && by) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
+      // whoever waits at the rail sees the light go: the tape runs along the rim with it, a radian a second, away on one side and back on the other
+      if (!shown && uPulse.value.y > .35 && uPulse.value.y < 1 && k.speed < .4 && Math.abs(wrapU(here.u - pulseU)) < .85 && !gm.got('fence')) {
+        shown = true; beside = false; const left = Math.sign(here.v), way = gm.orbit.dir.dot(frame(pulseU).t) < 0 ? 1 : -1, u = pulseU;
+        laid.lay(Array.from({ length: 241 }, (_, i): Lay => { const f = frame(u + way * LAP * i / 240); return { p: f.er.multiplyScalar(R).addScaledVector(f.a, left * (W + 1)), side: f.a.multiplyScalar(.6), m: LAP * R * i / 240 }; }), 10, LAP + 3.4, LAP); laid.update(uPulse.value.y); gm.orbit.show(64, .7, { stay: LAP });
+      }
+      if (uPulse.value.y >= 0) { const by = Math.abs(wrapU(here.u - pulseU)) < .85; uPulse.value.y += dt; if (by && uPulse.value.y < LAP + .4) gm.measure('fence', uPulse.value.y / LAP); if (uPulse.value.y > LAP && uPulse.value.y < LAP + 1.2 && by) gm.wonder('fence', point(here.u, -Math.sign(here.v) * fv, .8)); uPulse.value.z = 1 - step(uPulse.value.y, LAP + 1.5, LAP + 4); if (uPulse.value.y > LAP + 5) { uPulse.value.y = -1; touch = 0; } }
       sail.matrixAutoUpdate = false; sail.matrix.copy(hub).multiply(M.makeRotationZ(-t * .55)); sail.matrixWorldNeedsUpdate = true;
       for (const c of cells) c.cull(cam); lawn.instanceCount = gm.orbit.dist > 44 ? 0 : 70000;
       // the lamps on the fence stay lit where somebody has walked
@@ -392,7 +400,7 @@ export function meadowWorld(game: Game): World {
       { const x = edgeAt(here.u, here.v), n = uRound.value.x, best = [0, 1, 2].map((i) => wrapU(n + i * ALL / 3 - x)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a), u = mod(x + best - (here.v > 0 ? 0 : LAP), ALL); round.p.copy(point(u, Math.sign(here.v || 1) * (fv - .3), 1.2)); round.c.set('#ffb765').multiplyScalar(3.2 * woke); if (woke > .5 && passed * best < 0 && Math.abs(best) < .1) gm.emit('chime', { note: 4, far: true, level: .4 }); passed = best; }
       // the well: the eye has to look right through it
       const s0 = cos(here.u / 2) > 0 ? 1 : -1, brim = wellC.clone().addScaledVector(SUN, s0 * 1.5), sees = !well.falling && k.pos.distanceTo(brim) < 6 && cam.position.distanceTo(brim) < 34 && well.open(cam.position, s0) && Math.max(...brim.clone().project(cam).toArray().slice(0, 2).map(Math.abs)) < .7; lookIn = sees ? lookIn + dt : Math.max(0, lookIn - dt * .5); if (sees) gm.measure('well', lookIn / .4); if (lookIn > .4) gm.wonder('well', brim); well.update(dt);
-      for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 7.5) crowns[i] = 1; } if (crowns[0] && crowns[1]) gm.wonder('twin');
+      for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 7.5) crowns[i] = 1; } if (crowns[0] && crowns[1]) { if (!gm.got('twin')) { const f = frame(TWIN.u); beside = true; gm.orbit.show(44, .02, { dir: f.a.multiplyScalar(gm.orbit.dir.dot(f.a) < 0 ? -1 : 1), stay: 3.6 }); } gm.wonder('twin'); } laid.update(dt);
       herd.forEach((d, i) => { d.t -= dt; const du = wrapU(d.u - here.u) * R, dv = d.v - here.v, near = Math.hypot(du, dv); if (d.t < 0) { d.t = 2 + r() * 6; d.go = r() < .55 ? .35 : 0; d.w = d.yaw + (r() - .5) * 2.6; if (Math.abs(wrapU(d.u - d.u0)) > .22) d.w = wrapU(d.u - d.u0) > 0 ? pi : 0; } if (near < 2.2) { d.w = Math.atan2(dv, du); d.go = 1.1; d.t = 1.2; }
         const w = Math.atan2(sin(d.w - d.yaw), cos(d.w - d.yaw)); d.yaw += w * Math.min(1, dt * 2.4); const nu = d.u + cos(d.yaw) * d.go * dt / R, nv = d.v + sin(d.yaw) * d.go * dt; if (Math.abs(nv) < W - 1.6 && clear(nu, nv, -.4)) { d.u = nu; d.v = nv; } else { d.w = d.yaw + 2; d.t = 1.5; }
         const hop = d.go ? Math.abs(sin(t * (5 + d.go * 4) + i)) * .07 * Math.min(1, d.go * 1.6) : 0; herdM.setMatrixAt(i, stand(d.u, d.v, { yaw: d.yaw, h: hop, s: d.s })); }); herdM.instanceMatrix.needsUpdate = true;

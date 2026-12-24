@@ -21,6 +21,7 @@ import { Lanterns } from './canal/lanterns';
 import { Cuplings, Frogs, Wader } from './canal/life';
 import { Bells, EveningIsle, islet, Lookout, LotusSteps, MoonRoad, spring } from './canal/places';
 import { DROP, HALF, HALF_WATER, Ring, RingGeo, ringGlsl, WATER } from './canal/ring';
+import { Laid, type Lay } from '../engine/laid';
 
 /*
  * The Perpetual Canal. See canal/ring.ts for the geometry of the loop. Around it lies a still lake; in the middle a hill with the
@@ -132,6 +133,7 @@ export function canalWorld(game: Game): World {
     for (const t of tips) for (let i = 0; i < 7; i++) { const p = t.clone().add(V3(Q() - .5, (Q() - .5) * .5, Q() - .5).multiplyScalar(1.5)), n = V3(p.x * .25 + Q() - .5, 1, p.z * .25 + Q() - .5).normalize(), a = V3(1, 0, 0).addScaledVector(n, -n.x).normalize().applyAxisAngle(n, Q() * 6.28), b = V3().crossVectors(n, a), s = .16 + Q() * .13, P: number[] = [], N: number[] = [], I: number[] = []; P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); for (let j = 0; j < 10; j++) { const an = j / 10 * 6.283, r = s * (j % 2 ? .42 : 1), v = p.clone().addScaledVector(a, Math.cos(an) * r).addScaledVector(b, Math.sin(an) * r).addScaledVector(n, -r * .25); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); I.push(0, 1 + j, 1 + (j + 1) % 10); } l.with({ color: leaf[(Q() * leaf.length) | 0], flex: .6, vary: .12, rough: .7, collide: false }, () => l.mesh(P, N, I)); } };
   maple(green, mw, ['#86b04c', '#9cc25a', '#74a046']); maple(red, new Geo(1), ['#e2502c', '#f07a2e', '#cf3626', '#f4a63a']);
   const greenM = mesh(green.build(), foliage), mwM = mesh(mw.build(), stone); for (const m of [greenM, mwM]) { m.position.copy(mapleAt); m.updateMatrix(); }
+  st.at(POOL.x, 0, POOL.z, () => guard(st, () => floorRing(st, 0, 3.6, poolY - .14)));   // whoever steps in wades to the ankles
   st.at(mapleAt.x, 0, mapleAt.z, () => guard(st, () => st.hullCyl(.35, 3, 0, 6))); { const p = local(1, -4.4, 1.5); st.at(p.x, 0, p.z, () => st.with({ color: C.pale }, () => bench(st, 1.5)), yaw(1) + Math.PI / 2); }
   // under the pool hangs the same tree and the same sky half a year away; it is only drawn where a view ray passes through the pool
   const hole = { uPool: { value: new THREE.Vector4(POOL.x, poolY, POOL.z, 3.3) } }, only = `{ float q = (uPool.y - uEye.y) / (vW.y - uEye.y); vec3 h = uEye + (vW - uEye) * q; if (uEye.y < uPool.y || q > 1. || distance(h.xz, uPool.xz) > uPool.w) discard; }`, pc = '#ifndef attribute\nuniform vec4 uPool;\n#endif\n', relight = `{ vec3 n2 = vec3(N.x, -N.y, N.z); col = s.albedo * (uSunColor * (.3 + .6 * sat(dot(n2, uSunDir) * .7 + .3)) + ambient(n2) * 1.1); }`, mirror = new THREE.Matrix4().makeScale(1, -1, 1).setPosition(0, poolY * 2, 0);
@@ -192,6 +194,8 @@ export function canalWorld(game: Game): World {
   const gapTo = (s: number, c: number) => mod(s - c + L / 2, L) - L / 2, /** Somebody who comes back to the bend where they left the ring, or steps out of a boat, is still on the same walk round it. */
     enterRing = (s: number, v: number) => { place = { on: 'ring', s, v }; if (Math.abs(s - left) > 3) { lap.lo = lap.hi = s; lap.foot = 0; } left = Infinity; };
   /** How much of the way round has been walked, up or down, whatever happened in between. */
+  // the walk round, laid along the towpath: every metre of it downhill
+  const laid = new Laid(scene, ws); let side = 1; const lapWay = (): Lay[] => { const a = ring.cells[ring.seam].s0, n = 200, v = side * (PATH[0] + PATH[1]) / 2; return Array.from({ length: n + 1 }, (_, i) => { const s = a + (L - .002) * i / n + .001, t = ring.heading(s); return { p: ring.at(s, v, ring.corner.some((q) => Math.abs(gapTo(s, q)) < BRIDGE + .02) ? archY(v) + .1 : .1), side: V3(-Math.sin(t), 0, Math.cos(t)).multiplyScalar(-.42), m: L * i / n }; }); };
   const round = (s: number) => Math.min(Math.max(s - lap.lo, lap.hi - s) / (L - 2), lap.foot / (L * .5));
   /** Whoever leans on a railing beside a way through is led along it into the opening. `dir` points through it, `half` is how wide it is. */
   const mouths: { p: THREE.Vector3; dir: THREE.Vector3; half: number }[] = [], lead = (p: THREE.Vector3, wish: THREE.Vector3) => { for (const m of mouths) { const x = p.x - m.p.x, z = p.z - m.p.z, along = x * m.dir.x + z * m.dir.z, w = -x * m.dir.z + z * m.dir.x; if (Math.abs(along) < 1.3 && Math.abs(w) > m.half * .45 && Math.abs(w) < m.half + 1.5 && wish.dot(m.dir) > .35 && wish.dot(m.dir) * 1.2 > Math.abs(wish.x * m.dir.z - wish.z * m.dir.x)) { const l = wish.length(); return wish.clone().addScaledVector(V3(-m.dir.z, 0, m.dir.x), -Math.sign(w) * 1.1 * l).normalize().multiplyScalar(l); } } return wish; };
@@ -299,14 +303,14 @@ export function canalWorld(game: Game): World {
         place.off = !place.push && Math.abs(lat) > .55 ? place.off + dt : 0; if (place.off > .16 || jump) place.side = Math.sign(Math.abs(lat) > .1 ? lat : gm.orbit.dir.dot(I)) || 1; k.vel.set(0, 0, 0);
         if (place.side && free) { left = anchor; q.stay = 6; place = { on: 'hop', from: { s: anchor, v: q.v, y: WATER + .15 }, b: place.b, board: false, v: place.side * (PATH[0] + .45), t: 0, push: wish.clone() }; gm.emit('jump', {}); }
       } else if (place.on === 'hop') { const t = place.t, v = place.from.v + ((place.board ? b!.v : place.v) - place.from.v) * t, y0 = place.from.y, y1 = place.board ? b!.y + .12 : 0; ring.at(anchor, v, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * .55, k.pos); k.grounded = false; if (t >= 1) { k.grounded = true; if (place.board) { place = { on: 'boat', b: place.b, push: place.push, off: 0, side: 0 }; sluice.spray(ring.at(anchor, 0, WATER)); } else { left = anchor; enterRing(anchor, place.v); } } }
-      if (place.on === 'ring') { const part = round(place.s); if (part > .14) gm.measure('down', part); if (part >= 1) gm.wonder('down'); }
+      if (place.on === 'ring') { const part = round(place.s); if (part > .14) gm.measure('down', part); if (part >= 1) { if (!gm.got('down')) { side = Math.sign(place.v) || 1; laid.lay(lapWay(), 4, 8); gm.orbit.show(66, .92, { stay: 3.6 }); } gm.wonder('down'); } }
       k.speed = place.on === 'boat' || place.on === 'hop' ? 0 : Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
     placed(gm) { left = Infinity; leap.y = leap.v = 0; rescue.reset(gm.walker); const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
 
     update(gm: Game, dt) {
       const cam = gm.orbit.cam.position; since = Math.min(since, gm.time); if (place.on === 'ground' || place.on === 'well') { stepBoats(gm, dt); const w = ring.nearest(gm.walker.pos).s, d = gapTo(w, anchor); anchor += d * Math.min(1, dt * 3); }
-      ring.solve(anchor, cam); layLinks();
+      ring.solve(anchor, cam); layLinks(); if (laid.lies) { laid.move(lapWay()); laid.update(dt); }
       // the gate, and the water behind it
       sluice.update(gm, dt, stoneOn, boats.every((b) => Math.abs(gapTo(b.s, GATE)) > 1.75), (s, v, y) => frameOf(s, v, y, 0, 0, new THREE.Matrix4())); flow.shut = sluice.shut;
       flow.step(dt, (i, full) => { const d = ring.at(ring.weirs[i], 0, 0, p0).distanceTo(gm.walker.pos), turn = Math.floor(mod(ring.weirs[i] - GATE, L) / L * 12); gm.emit('chime', { note: full ? turn - 2 : 7 - turn, far: d > 16, level: .75 }); });

@@ -15,7 +15,7 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.clear());
-    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); this.drag = true; if (e.pointerType === 'mouse' && document.pointerLockElement !== el) { try { (el.requestPointerLock as any)()?.catch?.(() => {}); } catch { /* the drag still works */ } } });
+    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); this.drag = true; if (e.pointerType === 'mouse') this.lock(); });
     addEventListener('pointerup', () => { this.drag = false; });
     addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
     addEventListener('wheel', (e) => {
@@ -26,6 +26,8 @@ export class Input {
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, pinched);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  get locked() { return document.pointerLockElement === this.el; }
+  lock() { if (this.locked) return; try { (this.el.requestPointerLock as any)()?.catch?.(() => {}); } catch { /* a drag still works */ } }
   private press() { this.onPress.forEach((f) => f()); }
   /** Let go of everything. */
   clear() { this.down.clear(); this.rest(); }

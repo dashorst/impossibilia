@@ -115,7 +115,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
-        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0.'}, !gl_FrontFacing)`};
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, !gl_FrontFacing)`};
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Collider } from '../engine/collider';
 import { Geo } from '../engine/geo';
 import { inkMaterial, type WorldShader } from '../engine/material';
+import { Laid, type Lay } from '../engine/laid';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
@@ -241,15 +242,27 @@ export function discWorld(game: Game): World {
   const lampSpots = [...[0, 1, 2, 3, 4].map((k) => ({ p: about(k)(0, 8.2, 0), r: 13, k: 5.5 })), ...[-1, 0, 1].map((j) => ({ p: along(0)(j * (HALF - NAVE) * 2 / 3, 6.2, 0), r: 9, k: 3 })), { p: round(0, 2.4, 0), r: 10, k: 3.2 }];
   const lamps: Lamp[] = Array.from({ length: 11 * lampSpots.length }, () => ({ p: new V3(0, -1e3, 0), r: 1, c: new THREE.Color(), flicker: .1 }));
 
+  // ---- the tape along what was walked, seen from above -------------------------------------------------------------------------------------------------
+  /** A place by address: a tile, and where in it. */
+  type Place = { w: readonly number[]; at: C };
+  /** Straight stretches from place to place, a point every STEP metres: how far along the way each lies, told from the tile where its stretch begins. */
+  const STEP = 2.5, laid = new Laid(scene, ws); let shown: { w: readonly number[]; at: C; m: number }[] = [];
+  const reachOf = (a: C, b: C) => apply(inverse(slideTo(a)), b), slideTo = (a: C) => slide(far(a), Math.atan2(a[1], a[0]));
+  const stretch = (ways: Place[]) => { const out: typeof shown = []; let m = 0; for (let i = 1; i < ways.length; i++) { const a = ways[i - 1], b = apply(isoOf(times([...a.w].reverse(), ways[i].w)), ways[i].at), q = reachOf(a.at, b), l = far(q), t = Math.atan2(q[1], q[0]), n = max(1, Math.ceil(l * RHO / STEP)); for (let j = i > 1 ? 1 : 0; j <= n; j++) out.push({ w: a.w, at: apply(slideTo(a.at), [tanh(l * j / n / 2) * cos(t), tanh(l * j / n / 2) * sin(t)]), m: m + l * RHO * j / n }); m += l * RHO; } return out; };
+  /** Where it lies in the picture now. Towards the rim it would be thinner than a pixel, so there it keeps some width. */
+  const drawn = (): Lay[] => { const isos = new Map<readonly number[], Iso>(), P = shown.map((q) => { let f = isos.get(q.w); if (!f) isos.set(q.w, f = then(view, isoOf(times([...word].reverse(), q.w)))); return apply(f, q.at); }), n = P.length; return P.map((q, i) => { const a = P[max(0, i - 1)], b = P[min(n - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, s = 1 - q[0] ** 2 - q[1] ** 2, w = 1.15 * max(s, .3); return { p: new V3(q[0] * DISC, .12 + .1 * s, q[1] * DISC), side: new V3((b[1] - a[1]) / l * w, 0, -(b[0] - a[0]) / l * w), m: shown[i].m }; }); };
+  /** The eye goes up until the whole plane is in the picture, and the tape lies along `ways`. */
+  const lift = (gm: Game, way: typeof shown) => { shown = way; laid.lay(drawn(), 10, 8); gm.orbit.show(96, 1.22, { stay: 3.6 }); };
+
   // ---- where the walker is ----------------------------------------------------------------------------------------------------------------------------
   /** The walker's own tile, and the isometry that carries it to the picture. The walker is always at 0 there. */
-  let word: number[] = [], view: Iso = ONE, home: { w: number[]; at: C } = { w: [], at: [0, 0] }, trail: string[] = [], strayed = false, sides = 0, wholeT = 0, gate = { at: [] as number[], armed: false, gap: 0, off: 9 }, ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }, dist = 0, here = { nave: 0, side: 0, cross: 9 }, tick = 0;
+  let word: number[] = [], view: Iso = ONE, home: { w: number[]; at: C } = { w: [], at: [0, 0] }, trail: string[] = [], /** The same corners as places. */ been: Place[] = [], strayed = false, sides = 0, wholeT = 0, gate = { at: [] as number[], armed: false, gap: 0, off: 9 }, ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }, dist = 0, here = { nave: 0, side: 0, cross: 9 }, tick = 0;
   const M = new THREE.Matrix4(), local = () => apply(inverse(view), [0, 0]);
   const settle = () => { for (let it = 0; it < 40; it++) { const p = local(), s = p[0] ** 2 + p[1] ** 2, x = 2 * p[0] / (1 - s), y = 2 * p[1] / (1 - s), t = (1 + s) / (1 - s); let best = -1, low = -1e-9; for (let i = 0; i < 5; i++) { const n = t * sinh(IN) - (x * cos(dirOf(i)) + y * sin(dirOf(i))) * cosh(IN); if (n < low) { low = n; best = i; } } if (best < 0) return; view = unit(then(view, MIRROR[best])); word = by(word, best); } };
   /** Stand at a place of the present tile, looking toward another. */
   const stand = (p: C, q: C) => { const go = then({ a: [1, 0], b: [0, 0], odd: false }, inverse(slide(far(p), Math.atan2(p[1], p[0])))), d = apply(go, q); view = then(turn(PI / 2 - Math.atan2(d[1], d[0])), go); };
   const flat = (c: Chart, x: number, z: number): C => { const p = c(x, 0, z); return [p[0] / DISC, p[2] / DISC]; };
-  const reset = () => { word = []; stand(flat(along(0), -HALF * .52, 0), flat(along(0), HALF, 0)); home = { w: [], at: local() }; trail = []; strayed = false; sides = 0; gate = { at: [] as number[], armed: false, gap: 0, off: 9 }; ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }; dist = 0; };
+  const reset = () => { word = []; stand(flat(along(0), -HALF * .52, 0), flat(along(0), HALF, 0)); home = { w: [], at: local() }; trail = []; been = []; strayed = false; sides = 0; gate = { at: [] as number[], armed: false, gap: 0, off: 9 }; ring = { key: '', a: 0, sum: 0, r: 0, off: 0 }; dist = 0; };
   reset();
   /** Kinds of tile that hold a tessera, and where, told from that tile: five on the great circle, three on the threads, four on the way. */
   const onRing = (deg: number): [number, C] => [BEACON[0], flat(round, CIRC * cos(deg / 180 * PI), CIRC * sin(deg / 180 * PI))];
@@ -277,6 +290,9 @@ export function discWorld(game: Game): World {
     later(() => { const w = holder(1)!, p = apply(isoOf(times([...w].reverse(), word)), local()), a = Math.atan2(p[1], p[0]); return Array.from({ length: 34 }, (_, i) => goal(w, flat(round, CIRC * cos(a + i * .2), CIRC * sin(a + i * .2)), 1)); }),
     survey('whole', true), comeBack,
   ];
+
+  /** Home again: from the corner where the first of the five sides began, round, and back to it. */
+  const home5 = (gm: Game) => { if (!gm.got('five')) lift(gm, stretch(sides === 5 ? been.slice(-6) : [...been.slice(-5), { w: word, at: local() }])); gm.wonder('five'); };
 
   const collider = new Collider();
   const world: World = {
@@ -330,26 +346,26 @@ export function discWorld(game: Game): World {
       const p = local(), s = p[0] ** 2 + p[1] ** 2, X = 2 * p[0] / (1 - s), Y = 2 * p[1] / (1 - s), T = (1 + s) / (1 - s); here = { nave: 1e9, side: 0, cross: 1e9 }; let cr = 0; for (let i = 0; i < 5; i++) { const n = Math.asinh(T * sinh(IN) - (X * cos(dirOf(i)) + Y * sin(dirOf(i))) * cosh(IN)) * RHO; if (n < here.nave) { here.nave = n; here.side = i; } const t = dirOf(i + .5), v = Math.acosh(max(1, T * cosh(OUT) - (X * cos(t) + Y * sin(t)) * sinh(OUT))) * RHO; if (v < here.cross) { here.cross = v; cr = i; } }
       if (here.nave > NAVE + 4) strayed = true;
       if (here.cross < CROSSING) {
-        const id = corner(word, cr); if (strayed) { trail = []; strayed = false; }
+        const id = corner(word, cr); if (strayed) { trail = []; been = []; strayed = false; }
         if (trail[trail.length - 1] !== id) {
-          trail.push(id); if (trail.length > 8) trail.shift(); const a = mod5(cr + 1); sides = 0;
+          trail.push(id); been.push({ w: word, at: flat(about(cr), 0, 0) }); if (trail.length > 8) { trail.shift(); been.shift(); } const a = mod5(cr + 1); sides = 0;
           for (const w of [word, by(word, cr), by(word, a), by(by(word, cr), a)]) {
             const c = [0, 1, 2, 3, 4].map((j) => corner(w, j)), ix = trail.map((x) => c.indexOf(x));
             const turned = (n: number) => { const q = ix.slice(-n), way = mod5(q[1] - q[0]); return q.length === n && !q.includes(-1) && (way === 1 || way === 4) && q.every((x, k) => !k || mod5(x - q[k - 1]) === way); };
             let n = 5; while (n > 0 && !turned(n + 1)) n--; sides = max(sides, n);
           }
-          if (sides >= 4) gm.wonder('four'); if (sides === 5) gm.wonder('five');
+          if (sides >= 4 && !gm.got('four')) { lift(gm, stretch(been.slice(-5))); gm.wonder('four'); } if (sides === 5) home5(gm);
         }
-      } else if (sides === 4 && here.cross > CROSSING + .4 && dist < 4.5) gm.wonder('five');   // the fifth side ends where the first began, be it half way along a nave
+      } else if (sides === 4 && here.cross > CROSSING + .4 && dist < 4.5) home5(gm);   // the fifth side ends where the first began, be it half way along a nave
       if (strayed) sides = 0; else if (sides > 1) { gm.measure('four', sides / 4); gm.measure('five', sides / 5); }
-      if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160) gm.wonder('far'); } gm.measure('far', (dist - 50) / 110);
+      if (tick++ % 12 === 0) { const back = then(isoOf(times([...home.w].reverse(), word)), ONE), a = apply(back, p), h = home.at, num = plus(a, [-h[0], -h[1]]), den = plus([1, 0], mul([-h[0], h[1]], a)); dist = far(over(num, den)) * RHO; if (dist > 160 && !gm.got('far')) { lift(gm, stretch([{ w: home.w, at: home.at }, { w: word, at: p }])); gm.wonder('far'); } } gm.measure('far', (dist - 50) / 110);
       // threads: begin at the gate, keep to one, and look how far the other has gone
       { const spot = (w: readonly number[]) => apply(inverse(gateIso), apply(isoOf(times([...w].reverse(), word)), p)), g = gates[0], w0 = g && times(word, g.t.w); if (w0) { const q = spot(w0); if (hypot(q[0], q[1]) * DISC < 7) gate = { at: w0, armed: true, gap: 0, off: 0 }; }
-        if (gate.armed) { const q = spot(gate.at), qs = q[0] ** 2 + q[1] ** 2, y = 2 * q[1] / (1 - qs), t = (1 + qs) / (1 - qs), off = [1, -1].map((sd) => abs(Math.asinh(y * cosh(START) - sd * t * sinh(START))) * RHO); gate.off = min(...off); gate.gap = max(...off); if (gate.off > 7) gate.armed = false; else { gm.measure('part', (gate.gap - 3) / 13); if (gate.gap > 16 && gate.off < 4) gm.wonder('part'); } } }
+        if (gate.armed) { const q = spot(gate.at), qs = q[0] ** 2 + q[1] ** 2, y = 2 * q[1] / (1 - qs), t = (1 + qs) / (1 - qs), off = [1, -1].map((sd) => abs(Math.asinh(y * cosh(START) - sd * t * sinh(START))) * RHO); gate.off = min(...off); gate.gap = max(...off); if (gate.off > 7) gate.armed = false; else { gm.measure('part', (gate.gap - 3) / 13); if (gate.gap > 16 && gate.off < 4) { if (!gm.got('part')) { const w = gate.at, t = Math.asinh(2 * q[0] / (1 - qs)); lift(gm, stretch([-1, 1].map((sd) => ({ w, at: onThread(sd, t)[1] })))); } gm.wonder('part'); } } } }
       // the circle: whichever spire the walker keeps thirty metres from, for as long as they keep to it
       { const far2 = (g: (typeof near)[number]) => { const q = apply(inverse(g.f), [0, 0]); return { key: g.key, r: far(q) * RHO, a: Math.atan2(q[1], q[0]) }; }, all = near.map(far2), same = all.find((g) => g.key === ring.key), g = same && abs(same.r - CIRC) < 8 ? same : all.sort((x, y) => abs(x.r - CIRC) - abs(y.r - CIRC))[0];
-        if (g) { const off = abs(g.r - CIRC) > 8 ? ring.off + dt : 0; if (g.key !== ring.key || off > 12) ring = { key: g.key, a: g.a, sum: 0, r: g.r, off: 0 }; else { ring.sum += Math.atan2(sin(g.a - ring.a), cos(g.a - ring.a)); ring.a = g.a; ring.r = g.r; ring.off = off; if (!off) gm.measure('ring', abs(ring.sum) / TAU / MOST); if (!off && abs(ring.sum) >= TAU * MOST) gm.wonder('ring'); } } }
-      wholeT = ov > .9 && o.pitch > .85 ? wholeT + dt : 0; gm.measure('whole', wholeT / 2); if (wholeT > 2) gm.wonder('whole', new V3());
+        if (g) { const off = abs(g.r - CIRC) > 8 ? ring.off + dt : 0; if (g.key !== ring.key || off > 12) ring = { key: g.key, a: g.a, sum: 0, r: g.r, off: 0 }; else { ring.sum += Math.atan2(sin(g.a - ring.a), cos(g.a - ring.a)); ring.a = g.a; ring.r = g.r; ring.off = off; if (!off) gm.measure('ring', abs(ring.sum) / TAU / MOST); if (!off && abs(ring.sum) >= TAU * MOST) { if (!gm.got('ring')) { const w = times(word, near.find((x) => x.key === ring.key)!.t.w), a = g.a, on = (d: number) => flat(round, CIRC * cos(d), CIRC * sin(d)), n = 90; let m = 0; lift(gm, [{ w, at: [0, 0] as C }, ...Array.from({ length: n + 1 }, (_, i) => ({ w, at: on(a + i / n * TAU) }))].map((q, i) => ({ ...q, m: m += i === 0 ? 0 : i === 1 ? CIRC : 268 / n }))); } gm.wonder('ring'); } } } }
+      if (laid.lies) { laid.move(drawn()); laid.update(dt); } wholeT = ov > .9 && o.pitch > .85 && !o.touring ? wholeT + dt : 0; gm.measure('whole', wholeT / 2); if (wholeT > 2) gm.wonder('whole', new V3());
       (world as any).debug = { word: word.join(''), kk, here, trail: trail.length, dist, gate, ring, wholeT };
     },
     /** Never under the floor; seen from far off, only from above. */
@@ -358,6 +374,6 @@ export function discWorld(game: Game): World {
   Object.assign(world, { at: { apply, inverse, then, far, flat, along, about, round, stand, corner, kind, spell, times, by, HALF, OUT, IN, RHO, DISC, CIRC, START, gateIso, tiles, GATE, BEACON, get view() { return view; }, get word() { return word; }, see: (w: number[], p: C) => apply(then(view, isoOf(times([...word].reverse(), w))), p), 
     /** Where the walker is, told from tile w. */
     origin: (w: number[] = []) => apply(isoOf(times([...w].reverse(), word)), local()),
-    jump: (w: number[], p: C, q: C) => { word = w; stand(p, q); settle(); home = { w: word, at: local() }; trail = []; } } });
+    jump: (w: number[], p: C, q: C) => { word = w; stand(p, q); settle(); home = { w: word, at: local() }; trail = []; been = []; } } });
   return world;
 }

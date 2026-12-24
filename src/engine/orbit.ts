@@ -20,9 +20,12 @@ const LEAST = .5; export const ALONE = .85;
 /** With less than this for longer than CAUGHT seconds, and open air on the far side of what is behind the walker, the eye goes and stands there. It comes back when there is at least FREE again. */
 const PINNED = 1.7, CAUGHT = .5, FREE = 3, /** How far to either side of the walker it has to be open for that, in metres. */ ROUND = 2;
 /** Nobody has steered for this many seconds: the eye comes round behind whoever walks on. Quickly where a wall leads them another way than they push, in radians per second, and slowly where they push aside themselves. */
-const PATIENCE = 1.1, LED = 1.3, ASIDE = .35;
+const PATIENCE = 1.1, LED = .9, ASIDE = .35;
 /** A wall right beside the walker would fill half of the picture. The view turns this far away from it, in radians, once the other side is open for WIDE metres. */
 const LEAN = .2, WIDE = 2.4;
+/** Showing something: seconds on the way there and back, seconds there, and by how much the view may be turned meanwhile, in radians. */
+const UP = 1.7, STAY = 3.2, HAND = .3;
+const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** The middle and the corners of the picture. */
 const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
@@ -35,8 +38,19 @@ export class Orbit {
   room: ((back: THREE.Vector3) => number) | null = null;
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
   follow = true;
+  /** What the eye is showing by itself: how far out and how steep, from which side if that matters, for how long, and how much somebody has turned the view meanwhile. */
+  private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number } | null = null;
+  /** Steps back to show something and returns. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. */
+  show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, up = UP, stay = STAY } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, up, stay, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (this.tour?.side ?? this.dir).clone(), t: 0, hand: 0 }; }
+  get touring() { return this.tour !== null; }
+  private tread(turned: number, zoomed: boolean, dt: number) {
+    const v = this.tour; if (!v) return; v.t += dt; v.hand = v.hand * Math.exp(-dt * 1.5) + turned; if (zoomed || v.hand > HAND) { if (!zoomed) this.want = v.from; this.tour = null; return; }
+    const back = v.up + v.stay, going = v.t < back, k = going ? smooth(v.t / v.up) : 1 - smooth((v.t - back) / v.up); this.want = v.from * (v.want / v.from) ** k; this.pitch += ((going ? v.pitch : v.was) - this.pitch) * (1 - Math.exp(-dt * 2.4));
+    if (v.dir) { const to = (going ? v.dir : v.side).clone().addScaledVector(this.up, -(going ? v.dir : v.side).dot(this.up)); if (to.lengthSq() > 1e-4) { to.normalize(); this.dir.applyAxisAngle(this.up, Math.atan2(this.dir.clone().cross(to).dot(this.up), this.dir.dot(to)) * (1 - Math.exp(-dt * 2.4))); } }
+    if (v.t > back + v.up) this.tour = null;
+  }
   reset(w: Walker, spec: CamSpec) {
-    this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
+    this.tour = null; this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = this.lens = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
@@ -57,6 +71,7 @@ export class Orbit {
     this.up.applyQuaternion(q).normalize(); this.dir.applyQuaternion(q);
     this.dir.applyAxisAngle(this.up, yaw).addScaledVector(this.up, -this.dir.dot(this.up)).normalize();
     this.trail(w, dt);
+    this.tread(Math.abs(yaw) + Math.abs(inp.pitch), !!(inp.zoom || zk), dt);
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
     this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); inp.yaw = inp.pitch = inp.zoom = 0;
     this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * (this.intro > 0 ? .75 : 7)));
@@ -92,7 +107,7 @@ export class Orbit {
   front = .08;
   /** Comes round behind whoever walks on. Whoever walks towards the eye wants to be seen from the front and is left alone. */
   private trail(w: Walker, dt: number) {
-    const way = w.went.clone().addScaledVector(this.up, -w.went.dot(this.up)), fast = way.length(), on = this.follow && !this.room && this.idle > PATIENCE && this.intro <= 0 && this.dist < NEAR && fast > 1.2 && fast < 20 && way.dot(this.dir) > -.4 * fast;
+    const way = w.went.clone().addScaledVector(this.up, -w.went.dot(this.up)), fast = way.length(), on = this.follow && !this.tour && !this.room && this.idle > PATIENCE && this.intro <= 0 && this.dist < NEAR && fast > 1.2 && fast < 20 && way.dot(this.dir) > -.4 * fast;
     this.come += ((on ? 1 : 0) - this.come) * (1 - Math.exp(-dt * (on ? 2 : 10))); if (!on) return;
     // whoever walks on after looking down or up sees where they are going again
     const level = THREE.MathUtils.clamp(this.pitch, this.spec.pitch - .3, this.spec.pitch + .3); this.pitch += (level - this.pitch) * (1 - Math.exp(-dt * .5 * this.come));

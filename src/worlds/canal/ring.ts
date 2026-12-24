@@ -16,7 +16,7 @@ export interface Spot { s: number; v: number; d: number }
 
 export class Ring {
   readonly cells: Cell[] = []; readonly L: number; readonly H: number; readonly corner: number[] = []; readonly mid: number[] = []; readonly weirs: number[] = [];
-  anchor = 0; lo = 0; closure = 0; logK = 0; private seam = 0; private lam = new THREE.Vector2();
+  anchor = 0; lo = 0; closure = 0; logK = 0; /** The cell that begins where the loop is cut open, opposite the eye. */ seam = 0; private lam = new THREE.Vector2();
   private ox: Float64Array; private oz: Float64Array; private oy: Float64Array;
   readonly uA: THREE.Vector4[]; readonly uB: THREE.Vector4[];
   constructor() {

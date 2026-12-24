@@ -40,28 +40,34 @@ ring and one line of small type that fades. `Tab` opens the folio, the only scre
 What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when the
 count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
 found nothing for three minutes. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
-side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. At the fifth wonder a
+side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. A minute after the fifth wonder, or as soon as the sixth is found, a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
 pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
 more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
-colours. The twelve tiles are a second layer for who wants to stay. Four of them hold a step in the air in that world: they come
-together under the feet in mid jump, in the world's own tiling. Eight hold two steps and turn the lamp towards the tiles that are
-left, and all twelve hold as many as one likes, up to sixty metres from where the jump began. All twelve also frame the picture and turn the print white on black.
+colours. The twelve tiles are a second layer for who wants to stay. Whoever picks one up sees the tiles of that plate go once round
+them, with a small star for each one still missing. Every twelve tiles, from whatever plate, hold a step in the air in every world:
+they come together under the feet in mid jump, in the world's own tiling. Four of one plate hold one step more there, eight hold two
+and turn the lamp towards the tiles that are left, and all twelve hold as many as one likes, up to sixty metres from where the jump
+began. All twelve also frame the print, in the folio and on the screen, and turn it white on black.
 
 The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
 walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. Up close it never
 goes through a wall. It comes nearer instead, climbs a little and moves to the side with more room, and the lens gets wider. By
 itself it never climbs to where one looks down on the hat, because from there nobody knows which way is on. Behind something one
 can walk round on both sides, a pillar or a big ball, it steps out to the far side, but never out through the wall of a room. Along
-a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`STAYS` in `glsl.ts`), never a whole house or tree. From further out the
+a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`stays` in `glsl.ts`), never a whole house or tree. The nearer it stands to the lens the wider the outline gets, so a roof or a column right before the eye leaves a clear view, while a wall beside the walker keeps a narrow gap. Floors, ceilings and side walls stay whole. From further out the
 eye passes through walls, and with `cam.hollow` it stays out of the empty houses.
 
 Whatever is half there, a fading wall, smoke, a glass globe, a far block, says how much of it is `left` in its surface code. The
 material draws that as a grain that is never thinner than 14 percent or denser than 86, so every three by three pixels hold some
 of the thing and some of what is behind it. The last pass averages the two apart and mixes them by `left`. Nothing is sorted or
 blended, and no raster shows. Code that throws pixels away by a noise of its own brings the raster back.
+
+What is too large to see from where the walker stands is shown when it counts. The eye steps back by itself for a few seconds, the
+surveyor's tape lies along the way that was walked, with a stroke at every so many metres, and then the eye comes back to where it
+was (`orbit.show`, `Laid`). Turning the view or the wheel ends it at once.
 
 A wonder counts when it is seen, not when it is passed. `game.sees(point)` says whether it is in the picture with nothing before it:
 the ball on the stair is company only then, and the large ball in the Town counts once it has been looked at. Where the thing itself is
