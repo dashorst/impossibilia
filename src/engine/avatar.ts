@@ -84,7 +84,7 @@ export class Avatar {
     const sg = new THREE.BufferGeometry(), sc = new Float32Array(TAIL * 6), sm = new Float32Array(TAIL * 8), si: number[] = [], yellow = new THREE.Color('#f0b93a');
     for (let i = 0; i < TAIL; i++) { for (let k = 0; k < 2; k++) { sc.set([yellow.r, yellow.g, yellow.b], (i * 2 + k) * 3); sm.set([.6, .05, i * 4, k], (i * 2 + k) * 4); } if (i < TAIL - 1) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.sp.push(V()); this.so.push(V()); }
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(TAIL * 6), 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3)); sg.setAttribute('aMat', new THREE.BufferAttribute(sm, 4)); sg.setIndex(si);
-    this.tape = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3, surface: TAPE, common: 'uniform float uPay;', uniforms: { uPay: this.uPay } })); this.tape.frustumCulled = false; this.root.add(this.tape);
+    this.tape = new THREE.Mesh(sg, inkMaterial(ws, { side: THREE.DoubleSide, grain: .1, solid: true, translucency: .3, vertex: '{ float d = (viewMatrix * M * vec4(p, 1.)).z; lead = -projectionMatrix[3][2] / (d * d) * .03 * uUnit; }' /* paving is not as flat as the floor one walks on */, surface: TAPE, common: 'uniform float uPay;', uniforms: { uPay: this.uPay } })); this.tape.frustumCulled = false; this.root.add(this.tape);
   }
 
   /** The finished worlds, first one at the hem. A new band is stitched all the way round while `dt` runs. */
@@ -143,7 +143,7 @@ export class Avatar {
       const kn = A.clone().addScaledVector(dn, l / 2).addScaledVector(fb.clone().addScaledVector(dn, -fb.dot(dn)).normalize(), Math.sqrt(Math.max(0, L * L - l * l / 4)));
       this.bone(this.legs[i * 2], A, kn, s); this.bone(this.legs[i * 2 + 1], kn, B, s);
     });
-    this.cloth(M, w, time, dt, first, s); this.tail(M, w, time, dt, first, s);
+    this.cloth(M, w, time, dt, first, s); this.tail(M, w, col, time, dt, first, s);
 
     const lt = this.hip.clone().addScaledVector(rb, .42 * s).addScaledVector(ub, (1.22 + Math.sin(time * 1.9) * .05) * s).addScaledVector(fb, .22 * s);
     if (this.lure) { const beat = (time * .19) % 1, out = THREE.MathUtils.smoothstep(beat, 0, .3) * (1 - THREE.MathUtils.smoothstep(beat, .72, .95)); lt.lerp(this.hip.clone().addScaledVector(ub, 1.3 * s).addScaledVector(this.lure, 1.9 * s), out); }
@@ -176,13 +176,28 @@ export class Avatar {
     // keep normals pointing out of the cone whatever the grid orientation
     a.fromArray(na.array, SEG * 4 * 3); b.fromArray(cp, SEG * 4 * 3).sub(this.hip); b.addScaledVector(up, -b.dot(up)); if (a.dot(b) < 0) for (let i = 0; i < na.array.length; i++) na.array[i] *= -1; na.needsUpdate = true;
   }
-  private tail(M: THREE.Matrix4, w: Walker, time: number, dt: number, first: boolean, s: number) {
+  /** How high the floor is under each link of the tape, from the plane of the feet. */
+  private floor = new Float32Array(TAIL); private felt = 0;
+  private tail(M: THREE.Matrix4, w: Walker, col: Collider | null, time: number, dt: number, first: boolean, s: number) {
     const a = V(-.215, .6, -.32).applyMatrix4(M), L = .085 * s * (1 + this.uPay.value * PAY), up = this.up, side = V().crossVectors(up, this.fwd), h = Math.min(dt, 1 / 30);
     this.sp.forEach((p, i) => { const o = this.so[i]; if (first) { p.copy(a).addScaledVector(up, -i * L); o.copy(p); } if (!i) { p.copy(a); o.copy(a); return; }
       const v = p.clone().sub(o).multiplyScalar(Math.exp(-h * 2.4)); o.copy(p); p.add(v).addScaledVector(up, -8.5 * h * h * s).addScaledVector(side, Math.sin(time * 4.2 - i * .7) * (.6 + w.speed * .5) * h * h * s * 3).addScaledVector(this.fwd, -(.9 + Math.sin(time * 2.3 + i * .4) * .5) * h * h * s * 3); });
-    for (let it = 0; it < 6; it++) for (let i = 1; i < TAIL; i++) { const p = this.sp[i], q = this.sp[i - 1], d = p.clone().sub(q), l = d.length() || 1e-6, k = (l - L) / l; if (i === 1) p.addScaledVector(d, -k); else { p.addScaledVector(d, -k * .5); q.addScaledVector(d, k * .5); } const g = p.clone().sub(this.hip), hh = g.dot(up); if (hh < .03 * s) p.addScaledVector(up, .03 * s - hh); g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
+    // a path that a world computes for itself is not in the collider: there the floor is the plane of the feet
+    const down = up.clone().negate(), under = (p: THREE.Vector3) => { const h = col?.cast(p.clone().addScaledVector(up, .45 * s), down, 1.1 * s); return h && h.n.dot(up) > .3 ? h.p.sub(this.hip).dot(up) : null; }, known = !w.grounded || under(w.pos) !== null;
+    for (let n = first ? TAIL : 5; n--;) { const i = this.felt = (this.felt + 1) % TAIL; this.floor[i] = known ? under(this.sp[i]) ?? -.6 * s : 0; }
+    for (let it = 0; it < 6; it++) for (let i = 1; i < TAIL; i++) { const p = this.sp[i], q = this.sp[i - 1], d = p.clone().sub(q), l = d.length() || 1e-6, k = (l - L) / l; if (i === 1) p.addScaledVector(d, -k); else {
+        p.addScaledVector(d, -k * .5); q.addScaledVector(d, k * .5);
+        const o = this.sp[i - 2], e = p.clone().sub(o), m = e.length(), open = 1.84 * L; if (m < open) { if (m < .1 * L) e.copy(this.fwd).negate(); const c = (open - m) * .5 / Math.max(e.length(), 1e-6); p.addScaledVector(e, c); if (i > 2) o.addScaledVector(e, -c); }   // steel: it bows, and does not fold
+      }
+      const g = p.clone().sub(this.hip), hh = g.dot(up); const lie = this.floor[i] + .03 * s; if (hh < lie) p.addScaledVector(up, lie - hh); g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
     const pa = this.tape.geometry.attributes.position as THREE.BufferAttribute, na = this.tape.geometry.attributes.normal as THREE.BufferAttribute;
-    for (let i = 0; i < TAIL; i++) { const d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), x = side.clone().addScaledVector(d, -side.dot(d)).normalize().applyAxisAngle(d, Math.sin(time * 2 - i * .5) * .4), wd = (.035 + i * .0035) * s * (1 + this.uPay.value * .5), n = V().crossVectors(d, x); for (const k of [0, 1]) { const q = this.sp[i].clone().addScaledVector(x, (k ? 1 : -1) * wd); pa.setXYZ(i * 2 + k, q.x, q.y, q.z); na.setXYZ(i * 2 + k, n.x, n.y, n.z); } }
+    let last = side; for (let i = 0; i < TAIL; i++) {
+      const p = this.sp[i], d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), low = 1 - THREE.MathUtils.smoothstep((p.clone().sub(this.hip).dot(up) - this.floor[i]) / s, .04, .3);
+      // its width goes along with it from link to link, and what lies on the floor lies flat
+      const x = last.clone().addScaledVector(d, -last.dot(d)).normalize(), flat = V().crossVectors(up, d); if (flat.lengthSq() > .04) x.lerp(flat.normalize().multiplyScalar(flat.dot(x) < 0 ? -1 : 1), low).normalize(); last = x.clone();
+      x.applyAxisAngle(d, Math.sin(time * 2 - i * .5) * .4 * (1 - low)); const wd = (.035 + i * .0035) * s * (1 + this.uPay.value * .5), n = V().crossVectors(d, x);
+      for (const k of [0, 1]) { const q = p.clone().addScaledVector(x, (k ? 1 : -1) * wd); pa.setXYZ(i * 2 + k, q.x, q.y, q.z); na.setXYZ(i * 2 + k, n.x, n.y, n.z); }
+    }
     pa.needsUpdate = na.needsUpdate = true;
   }
 }
