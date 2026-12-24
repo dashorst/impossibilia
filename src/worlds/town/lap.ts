@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Laid } from '../../engine/laid';
+import { Laid, rounded } from '../../engine/laid';
 import type { WorldShader } from '../../engine/material';
 import type { Orbit } from '../../engine/orbit';
 import type { Walker } from '../../engine/walker';
@@ -23,7 +23,8 @@ export class Lap {
   forget() { this.out = []; this.in = []; }
   /** The round is walked: lay the tape from where it began to where the walker is, and go and look. */
   lay(o: Orbit, out: boolean) {
-    const way = out ? [...this.in.reverse(), ...this.out] : [...this.out.reverse(), ...this.in], n = way.length; this.forget(); if (n < 3) return; let m = 0;
+    const steps = out ? [...this.in.reverse(), ...this.out] : [...this.out.reverse(), ...this.in], n = steps.length; this.forget(); if (n < 3) return; let m = 0;
+    const way = rounded(steps.map((q) => q.p)).map((p, i) => ({ p, s: steps[i].s }));
     this.tape.lay(way.map(({ p, s }, i) => { const d = way[Math.min(n - 1, i + 1)].p.clone().sub(way[Math.max(0, i - 1)].p).setY(0).normalize(); if (i) m += p.distanceTo(way[i - 1].p) / s; return { p: p.clone().setY(p.y + LIFT * s), side: new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(HALF * s), m }; }), EVERY, LIES);
     o.show(out ? 150 : 238, .95, { up: 2.4, stay: STAY });
   }

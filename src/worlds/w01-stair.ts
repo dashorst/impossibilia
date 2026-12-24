@@ -11,7 +11,7 @@ import { Collider } from '../engine/collider';
 import { drift, grass, leafMaterial } from '../engine/flora';
 import { Geo, pieces } from '../engine/geo';
 import { archBay, bench, column, cornice, cypress, dome, flight, lantern, pot, railing, rock, tree, windowBay } from '../engine/kit';
-import { Laid, type Lay } from '../engine/laid';
+import { Laid, rounded, type Lay } from '../engine/laid';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { waterDisc, waterMaterial } from '../engine/water';
@@ -228,7 +228,7 @@ export function stairWorld(game: Game): World {
   const upTo = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; return ringP(s, 0).add(new THREE.Vector3(0, .09, 0)); });
   const put = (gm: Game, want: number, pitch: number, dir: THREE.Vector3 | null, ...w: (() => Lay[])[]) => { ways2 = w; w.forEach((f, i) => tapes[i].lay(f(), 1, 7.5)); gm.orbit.show(want, pitch, { dir }); };
   /** All of it, from above: up, up, up and up, and shut. */
-  const showLap = (gm: Game) => put(gm, 58, .98, null, () => tape(upTo(ring.seam - 3.999, ring.seam - .001, 144), .62));
+  const showLap = (gm: Game) => put(gm, 58, .98, null, () => tape(rounded(upTo(ring.seam - 3.999, ring.seam - .001, 144)), .62));
   /** The stair that climbs from one terrace to the next, and the level path between the same two. */
   const showLevel = (gm: Game, p: number) => {
     const a = p >> 2, b = p & 3, n = mod(b - a + 2, 4) - 2, k = Math.sign(n), es = Array.from({ length: Math.abs(n) + 1 }, (_, i) => mod(a + i * k, 4)), flat = es.map((e) => tc[e].clone().setY(.1)), over = (e: number, back: boolean) => Array.from({ length: 13 }, (_, i) => bridgeP(e, back ? i / 12 : 1 - i / 12, 0).add(new THREE.Vector3(0, .12, 0)));
@@ -268,7 +268,7 @@ export function stairWorld(game: Game): World {
     for (let e = 0; e < 4; e++) for (let i = 0; i < BAY; i++) { const a = stepS(e, i * N / BAY), ds = N * TREAD / BAY / SIDE, s0 = a + Math.ceil((lo - a - ds * .5) / 4) * 4, k = ring.size(s0 + ds / 2); ring.at(s0 + 1e-6, p0); ring.at(s0 + ds - 1e-6, p1); X.copy(DIR[e]).multiplyScalar(Math.hypot(p1.x - p0.x, p1.z - p0.z) / bw); X.y = (p1.y - p0.y) / bw; Z.copy(OUT[e]).multiplyScalar(-k); U.set(0, k, 0); M.makeBasis(X, U, Z).setPosition(p0.x, p0.y + .02, p0.z); bays.setMatrixAt(bi++, M); }
     for (let e = 0; e < 4; e++) { const s = nearCover(e), k = ring.size(s); ring.at(s, p0); M.makeScale(k, k, k).setPosition(p0); posts.setMatrixAt(e, M); }
     for (let i = 0; i < 3; i++) { const e = WINDS[i]; ring.at(nearCover(e), p0).sub(CORNER[e]); const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(i, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
-    let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0); bridgeP(e, t + .02, 0, p1); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); const gapL = bridgeA[e].distanceTo(cornerOut(e)) / PL; Z.multiplyScalar(gapL * 1.02); for (const v of [-.8, .8]) { M.makeBasis(X, U, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }
+    let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0); bridgeP(e, t + .02, 0, p1); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); bridgeP(e, i / PL, 0, p0); Z.copy(bridgeP(e, (i + 1) / PL, 0, p1)).sub(p0); p0.lerp(p1, .5); for (const v of [-.8, .8]) { M.makeBasis(X, Y, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }   // from the end of one length to the end of the next, however steep it hangs
     for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true;
   };
 

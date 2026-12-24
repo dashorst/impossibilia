@@ -8,6 +8,8 @@ import { inkMaterial, type WorldShader } from './material';
  */
 /** One point of the way: where it is, half the width of the tape to its left, and how many metres it lies from the start. */
 export interface Lay { p: THREE.Vector3; side: THREE.Vector3; m: number }
+/** The way with its corners rounded, on the level only: a tape that turns more sharply than it is wide folds back over itself. Every point becomes the middle of its neighbours, `reach` to either side. */
+export const rounded = (pts: THREE.Vector3[], reach = 3) => pts.map((p, i) => { const r = Math.min(reach, i, pts.length - 1 - i), q = new THREE.Vector3(); for (let j = i - r; j <= i + r; j++) q.add(pts[j]); return q.divideScalar(2 * r + 1).setY(p.y); });
 /** Seconds: unrolling, and going at the end. */
 const UNROLL = 2.2, GO = 1.6;
 const ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };

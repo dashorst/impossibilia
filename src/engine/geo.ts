@@ -157,8 +157,8 @@ export class Geo {
       if ((uy * vz - uz * vy) * N[a] + (uz * vx - ux * vz) * N[a + 1] + (ux * vy - uy * vx) * N[a + 2] < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     return this.mesh(P, N, I, { collide: o.collide ?? this.p.collide });
   }
-  /** Tube along points with a radius function. Used for branches, rails, ribs. */
-  tube(pts: THREE.Vector3[], r: number | ((t: number) => number), seg = 8, o: { collide?: boolean; flex?: (t: number) => number; caps?: boolean } = {}) {
+  /** Tube along points with a radius function, closed at both ends. Used for branches, rails, ribs. */
+  tube(pts: THREE.Vector3[], r: number | ((t: number) => number), seg = 8, o: { collide?: boolean; flex?: (t: number) => number } = {}) {
     const P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], n = pts.length, R = typeof r === 'number' ? () => r : r;
     const t0 = new V3().subVectors(pts[1], pts[0]).normalize(); let u = new V3(1, 0, 0); if (Math.abs(t0.x) > .8) u.set(0, 0, 1); u.addScaledVector(t0, -u.dot(t0)).normalize();
     for (let i = 0; i < n; i++) {
@@ -166,6 +166,12 @@ export class Geo {
       for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), nx = u.x * c + v.x * s, ny = u.y * c + v.y * s, nz = u.z * c + v.z * s; P.push(pts[i].x + nx * rr, pts[i].y + ny * rr, pts[i].z + nz * rr); N.push(nx, ny, nz); F.push(o.flex ? o.flex(i / (n - 1)) : this.p.flex); }
     }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + 1, c = a + seg + 1, d = c + 1; I.push(a, b, c, b, d, c); }
+    if (pts[0].distanceTo(pts[n - 1]) > 1e-3) for (const i of [0, n - 1]) {
+      if (R(i / (n - 1)) < .012) continue;   // a point needs no lid
+      const t = new V3().subVectors(pts[i], pts[i ? n - 2 : 1]).normalize(), o0 = i * (seg + 1), b = P.length / 3;
+      for (let j = 0; j < seg; j++) { P.push(P[(o0 + j) * 3], P[(o0 + j) * 3 + 1], P[(o0 + j) * 3 + 2]); N.push(t.x, t.y, t.z); F.push(F[o0]); }
+      for (let j = 1; j < seg - 1; j++) i ? I.push(b, b + j, b + j + 1) : I.push(b, b + j + 1, b + j);
+    }
     return this.mesh(P, N, I, { flex: F, collide: o.collide ?? false });
   }
 
