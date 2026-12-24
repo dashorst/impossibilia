@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 import { BASE } from './harness.mjs';
 const list = process.argv.slice(2).length ? process.argv.slice(2) : ['1'];
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' }, channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const w of list) {
   const p = await b.newPage({ viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 }); await p.goto(`${BASE}?manual&fresh&w=${w}`); await p.waitForFunction(() => window.game?.world);
   console.log('world', w, JSON.stringify(await p.evaluate(async () => {

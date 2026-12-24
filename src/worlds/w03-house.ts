@@ -93,7 +93,7 @@ export const moth = (g: Geo) => {
   g.paint({ color: '#f0e2c2', rough: .9, vary: 0, collide: false });
   for (const s of [-1, 1]) for (let l = 0; l < 3; l++) { const P: number[] = [], N: number[] = [], I: number[] = [], F: number[] = [], C: number[] = [], n = 4; for (let i = 0; i <= n; i++) { const x = i / n; for (const z of [-.2, .2]) { P.push(s * x * (.27 - l * .02), .012 - l * .008 + Math.sin(x * Math.PI) * .02 * (1 - l * .4), z * (1 - l * .06)); N.push(0, 1, 0); F.push(x * (1 + l * .06)); const c = new THREE.Color(l === 2 ? '#7a2c22' : '#f0e2c2'); C.push(c.r, c.g, c.b); } if (i < n) { const q = i * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } g.mesh(P, N, I, { flex: F, colors: C }); }
 };
-export const MOTH: InkOptions = { side: THREE.DoubleSide, solid: true, grain: .1, translucency: .4, vertex: '{ float f = sin(uTime * (5. + vSeed * 3.) + vSeed * 40.); float a = aMat.z * (f * .75 + .25); float r = abs(p.x); p.x = sign(p.x) * r * cos(a); p.y += r * sin(a); nrm = normalize(vec3(-sign(p.x) * sin(a), cos(a), 0.)); }' };
+export const MOTH: InkOptions = { side: THREE.DoubleSide, grain: .1, translucency: .4, vertex: '{ float f = sin(uTime * (5. + vSeed * 3.) + vSeed * 40.); float a = aMat.z * (f * .75 + .25); float r = abs(p.x); p.x = sign(p.x) * r * cos(a); p.y += r * sin(a); nrm = normalize(vec3(-sign(p.x) * sin(a), cos(a), 0.)); }' };
 const HEART = V(16.5, 16.5, 16.5), ONE = V(), hash = (i: number) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }, TILT = FRAME.slice(0, 3).map((m) => new THREE.Matrix4().extractRotation(m).multiply(new THREE.Matrix4().makeRotationX(.35)));
 const SWARM = 3 * 36; /** Books that leave the shelves for good when the plate is finished: a ring for every floor round the lamp. */
 /** An open volume with two flapping leaves. They circle in the air of one floor and take that floor's word for what is up. */
@@ -124,7 +124,7 @@ class Bookmoths {
 
 export function houseWorld(game: Game): World {
   const RN = rng(303), hp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), hc = Array.from({ length: LAMPS }, () => new THREE.Color()), hn = { value: 0 };
-  const ws: WorldShader = { shut: true, sky: SKY, light: OUTSIDE_LIGHT, uniforms: { uHP: { value: hp }, uHC: { value: hc }, uHN: hn } }, scene = new THREE.Scene(), room = new THREE.Group(); scene.add(room);
+  const ws: WorldShader = { sky: SKY, light: OUTSIDE_LIGHT, uniforms: { uHP: { value: hp }, uHC: { value: hc }, uHN: hn } }, scene = new THREE.Scene(), room = new THREE.Group(); scene.add(room);
   const mat = (o: InkOptions = {}) => inkMaterial(ws, { ...o, common: HOUSE + (o.common ?? ''), finish: LIT + (o.finish ?? '') });
   const base = mat({ surface: PATTERNS }), metal = mat({ surface: 's.metal = .8;', grain: .4 }), still = mat({ surface: 's.metal = .8;', grain: .4, castShadow: false }), leaf = mat({ side: THREE.DoubleSide, vertex: SWAY, translucency: .55, grain: .35, hatch: .5 });
   const add = (g: Geo, m: THREE.Material = base) => { const o = new THREE.Mesh(g.build(), m); room.add(o); return o; };

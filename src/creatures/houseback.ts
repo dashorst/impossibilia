@@ -17,7 +17,7 @@ export class Houseback {
   readonly root = new THREE.Group(); private body = new THREE.Group(); private head = new THREE.Group(); private bones: THREE.InstancedMesh; private knees: THREE.InstancedMesh; private legs: Leg[] = []; private a: number; private speed = 2; private look = 0; private nod = 0; private first = true; readonly pos = V();
   constructor(ws: WorldShader, leaf: THREE.Material, private o: { center: THREE.Vector3; radius: number; height: number; floor: number; start?: number }) {
     this.a = o.start ?? 0; const R = rng(77), g = new Geo(77), l = new Geo(78), SLATE = '#3c4a70', CREAM = '#eadbb9', TERRA = '#bf5f3d', VERD = '#5b9187', GOLD = '#d9a94e';
-    const m = inkMaterial(ws, { solid: true, castShadow: false, grain: .8 }), long = new THREE.Matrix4().makeScale(1, 1, 1.62);
+    const m = inkMaterial(ws, { castShadow: false, grain: .8 }), long = new THREE.Matrix4().makeScale(1, 1, 1.62);
     // ---- the shell: one hull, banded like a painted boat
     const prof: [number, number][] = Array.from({ length: 17 }, (_, i) => { const t = i / 16; return [5.1 * Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI * .5), .62), -4.6 + 5.6 * t * t * .45 + 5.6 * t * .55]; }); prof[0][0] = 0;
     const band = (a: number, b: number, color: string, k = 1, flute = 0) => g.with({ color, vary: .02, rough: .7, collide: false }, () => g.lathe(prof.slice(a, b + 1).map(([r, y]) => [r * k, y] as [number, number]), 56, { flute }));

@@ -21,7 +21,7 @@ export function grass(ws: WorldShader, spots: { p: THREE.Vector3; up?: THREE.Vec
 export function drift(ws: WorldShader, n: number, o: { path: string; colors: THREE.ColorRepresentation[]; size: number; period: number; glow?: number; shape?: 'leaf' | 'mote'; uniforms?: Record<string, THREE.IUniform> }) {
   const g = new Geo(3); g.paint({ color: '#ffffff', rough: .8, vary: 0, collide: false, glow: o.glow ?? 0 }); const s = o.size;
   if (o.shape === 'mote') { const t = new THREE.OctahedronGeometry(s, 0); g.buffer(t, false); } else g.mesh([-s, 0, 0, 0, s * .1, s * .42, 0, s * .1, -s * .42, s, 0, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 1, 2, 1, 3, 2]);
-  const m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { side: THREE.DoubleSide, solid: true, hatch: 0, grain: 0, translucency: o.glow ? 0 : .8, castShadow: false, uniforms: o.uniforms,
+  const m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { side: THREE.DoubleSide, hatch: 0, grain: 0, translucency: o.glow ? 0 : .8, castShadow: false, uniforms: o.uniforms,
     vertex: `{ vec4 rnd = vec4(hash11(float(gl_InstanceID) + .5), hash11(float(gl_InstanceID) * 1.7 + 9.), hash11(float(gl_InstanceID) * 2.3 + 31.), hash11(float(gl_InstanceID) * 3.1 + 77.)); float T = uTime / ${o.period.toFixed(2)} * (.7 + rnd.w * .6) + rnd.x; float t = fract(T); float cyc = floor(T); vec4 r2 = fract(rnd + cyc * vec4(.618, .383, .271, .147)); rnd = r2; vec3 pos = vec3(0.);
       ${o.path}
       float a1 = uTime * (1. + rnd.x * 2.) + rnd.y * 6.28, a2 = uTime * (.7 + rnd.z) + rnd.w * 6.28; mat3 R = mat3(cos(a1), 0., -sin(a1), 0., 1., 0., sin(a1), 0., cos(a1)) * mat3(1., 0., 0., 0., cos(a2), sin(a2), 0., -sin(a2), cos(a2));

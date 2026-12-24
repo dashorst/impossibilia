@@ -22,11 +22,11 @@ export class Collider {
   add(tris: Float32Array, m?: THREE.Matrix4) { const b = new Body(makeBvh(tris), m); this.bodies.push(b); return b; }
   /** Take a point along with a body, through the body's last move. */
   carry(b: Body, p: THREE.Vector3) { return p.applyMatrix4(MC.copy(b.prev).invert().premultiply(b.matrix)); }
-  /** First surface along d (unit). The normal always faces the ray origin. */
-  cast(o: THREE.Vector3, d: THREE.Vector3, far: number): Hit | null {
+  /** First surface along d (unit). The normal always faces the ray origin. `fast` leaves out what moves. */
+  cast(o: THREE.Vector3, d: THREE.Vector3, far: number, fast = false): Hit | null {
     let best: Hit | null = null;
     if (this.bvh) { ray.origin.copy(o); ray.direction.copy(d); const h = this.bvh.raycastFirst(ray, THREE.DoubleSide, 0, far); if (h) best = { p: h.point.clone(), n: h.face!.normal.clone(), dist: h.distance, body: null, out: false }; }
-    for (const b of this.bodies) {
+    if (!fast) for (const b of this.bodies) {
       ray.origin.copy(o).applyMatrix4(b.inverse); ray.direction.copy(d).transformDirection(b.inverse);
       const h = b.bvh.raycastFirst(ray, THREE.DoubleSide, 0, best ? best.dist : far);
       if (h) { const p = h.point.clone().applyMatrix4(b.matrix), dist = p.distanceTo(o); if (!best || dist < best.dist) best = { p, n: h.face!.normal.clone().transformDirection(b.matrix), dist, body: b, out: false }; }

@@ -1,7 +1,7 @@
 // node tools/hitch.mjs [seconds] [worlds...] : walks each world's route in the real-time build and reports the frames that came late, garbage collection and heap growth.
 import { chromium } from 'playwright';
 const [secs = '45', ...ws] = process.argv.slice(2), BASE = process.env.BASE ?? 'http://127.0.0.1:5261/';
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
+const browser = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' }, channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
 for (const w of ws.length ? ws : '1234567890') {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); await page.goto(`${BASE}?fresh&w=${w}`); await page.waitForFunction(() => window.game?.world); await page.waitForTimeout(6000); await page.keyboard.press('KeyC');
   const r = await page.evaluate((secs) => new Promise((done) => {

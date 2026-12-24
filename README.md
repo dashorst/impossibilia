@@ -41,6 +41,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/robust.mjs` | Do falls, damaged saves, a full disk, hasty keys and the finale behave? |
 | `tools/all.sh <outdir>` | All of the checks below that give a yes or a no, over one build. |
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
+| `tools/eye.mjs [worlds] [--route]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens, a view that swings? The keys are those of a real player. |
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/climb.mjs` | How many laps of the first stair does it take somebody who climbs it untidily before it pays off? |
 | `tools/stair.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the first world in more than one way? |

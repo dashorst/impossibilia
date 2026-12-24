@@ -35,19 +35,20 @@ float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 `;
 
 /**
- * What stands between eye and walker fades, and so does what is right before the eye. Nothing is cut: a thing half in the way is half gone.
- * With uShut, things at the edge of the picture do so only when they are much nearer, so that a house one looks past stays shut. Leaves always do.
- * uCut: how wide around the line of sight, on or off, how far from the eye, and up to which height above the walker's feet a column goes as a whole.
+ * What covers the walker in the picture fades, in the shape of their outline and no wider, and so does what hangs right before the lens.
+ * Nothing is cut. Walls hold the eye on the walker's side of them, so this is for what the eye may pass: posts, railings, branches, awnings.
+ * uCut: how close to the lens leaves and cloth are gone, on or off. Anything else gives way only when it all but touches it.
  */
 export const STAYS = /* glsl */ `
-uniform vec4 uCut, uFeet; uniform float uShut;
-float stays(vec3 w, bool leaf){
-  vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), near = length(d), r = length(d - f * t), foot = uFeet.w, up = dot(w, uFeet.xyz) - foot;
-  if (uCut.w > 0. && up > -.2 && up < uCut.w) { vec3 u = uFeet.xyz, q = d - u * dot(d, u); r = length(q - normalize(f - u * dot(f, u)) * dot(q, normalize(f - u * dot(f, u)))); near = length(q); }
-  float wide = leaf ? .82 : mix(.82, .3, uShut * smoothstep(.22, .5, length(d - f * t) / length(d)));
-  float R = uCut.x * mix(.35, 1., sat(t / fl)) * .8, a = smoothstep(0., 1., min((r - R) / (R * .75), (near - uCut.z * wide) / (uCut.z * .4)));
-  a = max(a, smoothstep(fl - 2. * uUnit, fl - 1.2 * uUnit, t));
-  return dot(uEye, uFeet.xyz) < foot ? a : max(a, 1. - smoothstep(0., .3 * uUnit, up));
+uniform vec4 uCut, uFeet;
+float stays(vec3 w, bool leaf, bool inner){
+  vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), up = dot(w, uFeet.xyz) - uFeet.w;
+  // where it is seen, measured beside the walker and in outlines of the walker
+  vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); u /= max(length(u), .2); float y = dot(o, u);
+  float a = smoothstep(1., 1.75, length(vec2(length(o - u * y) / .6, y / 1.05)));
+  float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
+  if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3 * uUnit, up));   // the ground they stand on
+  return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
 }
 `;
 

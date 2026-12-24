@@ -140,7 +140,7 @@ export class Well {
 
   /** The eye goes after the walker: over the top, down the shaft behind them and out under the other sky, where it comes up beside them. */
   camera(gm: Game, dt: number) {
-    const f = this.fall, cam = gm.orbit.cam, o = gm.orbit; if (!f?.eye || f.swing >= 1) { if (cam.fov !== o.spec.fov) { cam.fov += (o.spec.fov - cam.fov) * (1 - exp(-dt * 5)); if (abs(cam.fov - o.spec.fov) < .05) cam.fov = o.spec.fov; cam.updateProjectionMatrix(); } return; }
+    const f = this.fall, cam = gm.orbit.cam, o = gm.orbit; if (!f?.eye || f.swing >= 1) return;
     const k = gm.walker, view = this.axis.clone().multiplyScalar(-f.side), top = f.ahead.clone().addScaledVector(view, -f.ahead.dot(view)).normalize(), into = step(f.t, 0, .62), D = 2.5, heart = k.pos.clone().addScaledVector(k.up, HEART);
     if (f.s + D < -.5) f.swing = min(1, f.swing + dt / 2.2); const e = step(f.swing, 0, 1), reach = o.cam.position.distanceTo(o.target);
     const q = f.eye.q.clone().slerp(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new V3(), view, top)), into).slerp(cam.quaternion, e), dist = (f.eye.dist + (D - f.eye.dist) * into) * (1 - e) + reach * e;

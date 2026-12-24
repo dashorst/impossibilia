@@ -56,6 +56,8 @@ export interface World {
   step?(g: Game): Step;
   /** Whether the ground slides under a walker who keeps their place in the scene, here and now. */
   slides?(g: Game): boolean;
+  /** Set while nothing fades over the walker, because they are part of what would. */
+  whole?: boolean;
   /** False where the lamp glow that marks the walker in a far view would be wrong. */
   mark?: boolean;
   dispose?(): void;

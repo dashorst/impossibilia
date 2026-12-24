@@ -16,17 +16,17 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), c
 const SMALL = .25, FLIGHT = 4, HIGH = 14;
 export interface Spot { x: number; z: number }
 export class Ball {
-  private m: THREE.InstancedMesh; private rest: THREE.Vector3; private r: number; private from = V(); private goal = V(); private kick = V(); private next: Spot; private t = -1; private spin = new THREE.Quaternion(); private squash = 0; private since = 99; private hop = 1; private nudge = 0; private solid: { m: THREE.Matrix4; body: ReturnType<Collider['add']> }[]; private due: [number, number, number][] = []; private now = V(); private eye: { yaw: THREE.Vector3; pitch: number } | null = null;
+  private m: THREE.InstancedMesh; private rest: THREE.Vector3; private r: number; private from = V(); private goal = V(); private kick = V(); private next: Spot; private t = -1; private spin = new THREE.Quaternion(); private squash = 0; private since = 99; private hop = 1; private nudge = 0; private solid: { m: THREE.Matrix4; r: number; body: ReturnType<Collider['add']> }[]; private due: [number, number, number][] = []; private now = V(); private eye: { yaw: THREE.Vector3; pitch: number } | null = null;
   /** How often it has come from above: 0, 1 or 2. After the second time it is as large as a house and stays. */
   size = 0;
-  constructor(scene: THREE.Scene, ws: WorldShader, private powers: { m: THREE.Matrix4 }[], private at0: Spot, private near: Spot[], private wide: Spot[], private street: (x: number) => number, collider: Collider, private landed: (size: number, p: THREE.Vector3) => void) {
+  constructor(scene: THREE.Scene, ws: WorldShader, private powers: { m: THREE.Matrix4 }[], private at0: Spot, private near: Spot[], private wide: Spot[], private street: (x: number) => number, private collider: Collider, private landed: (size: number, p: THREE.Vector3) => void) {
     const g = new Geo(81), N = 6, S = 8, R = 20, cols = [T.red, '#f6f1e6', T.azure, '#f6f1e6', T.ochre, '#f6f1e6']; g.paint({ collide: false, vary: 0, rough: .42 });
     for (let k = 0; k < N; k++) { const P: number[] = [], I: number[] = []; for (let i = 0; i <= R; i++) for (let j = 0; j <= S; j++) { const a = Math.PI * i / R, b = (k + j / S) / N * Math.PI * 2; P.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); if (i < R && j < S) { const o = i * (S + 1) + j; I.push(o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1); } } g.with({ color: cols[k] }, () => g.mesh(P, P, I)); }
     for (const s of [1, -1]) g.with({ color: s > 0 ? '#f6f1e6' : T.red }, () => g.at(0, 0, 0, () => g.lathe([[.2, Math.sqrt(1 - .04) + .003], [.12, 1.006], [0, 1.012]], 24), 0, 1, s > 0 ? 0 : Math.PI));
-    this.m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { solid: true, grain: .2, finish: 'col += s.albedo * uSkyAmb * (.3 - .14 * nv);' }), powers.length); this.m.frustumCulled = false; scene.add(this.m);
+    this.m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { grain: .2, finish: 'col += s.albedo * uSkyAmb * (.3 - .14 * nv);' }), powers.length); this.m.frustumCulled = false; scene.add(this.m);
     this.next = at0; this.r = SMALL * sigma(at0.x); this.rest = at(at0.x, at0.z, street(at0.x) + .015); this.spin.setFromEuler(new THREE.Euler(.5, .4, .35));
     // only the one that stays is solid; what is still to be kicked gives way to the walker
-    const ball = new THREE.IcosahedronGeometry(1, 3).attributes.position.array, big = SMALL * RATIO ** 2; this.solid = [-1, 0, 1].map((n) => { const s = big * sigma(at0.x) * RATIO ** n, tris = new Float32Array(ball.length); for (let i = 0; i < tris.length; i++) tris[i] = ball[i] * s; const m = new THREE.Matrix4().makeTranslation(0, -1e5, 0); return { m: G(n), body: collider.add(tris, m) }; });
+    const ball = new THREE.IcosahedronGeometry(1, 3).attributes.position.array, big = SMALL * RATIO ** 2; this.solid = [-1, 0, 1].map((n) => { const s = big * sigma(at0.x) * RATIO ** n, tris = new Float32Array(ball.length); for (let i = 0; i < tris.length; i++) tris[i] = ball[i] * s; const m = new THREE.Matrix4().makeTranslation(0, -1e5, 0); return { m: G(n), r: s, body: collider.add(tris, m) }; });
   }
   /** Where it lies in the first town, for whoever wants to walk there. */
   get place() { return this.rest.clone(); }
@@ -49,6 +49,11 @@ export class Ball {
     const k = gm.walker, s = k.scale; this.since += dt; const feel = this.rest.clone().sub(k.pos), high = feel.y; feel.y = 0; const d = feel.length(), touch = d < this.r * (this.size === 1 ? .85 : 1) + .36 * s && high > -1.8 * s && high < 1.2 * s;
     if (this.t < 0 && this.size < 2 && this.since > 1.1 && touch) {
       this.next = this.choose(gm); this.t = 0; this.eye = { yaw: gm.orbit.dir.clone(), pitch: gm.orbit.pitch }; this.squash = 1; const way = d > .02 * s ? feel.divideScalar(d) : k.fwd.clone(); this.kick.copy(way).multiplyScalar(7 * s); this.from.copy(this.rest); this.goal.copy(at(this.next.x, this.next.z, this.street(this.next.x) + .015)).applyMatrix4(G(-1)); this.due = []; gm.emit('chime', { note: 2 - this.size * 5, far: false, level: .9 }); gm.emit('jump', {});
+    }
+    // whoever it comes down on, or on top of, is rolled out from under it
+    if (this.size === 2) for (const { body, r: R } of this.solid) {
+      const c = V().setFromMatrixPosition(body.matrix), out = k.pos.clone().addScaledVector(Y, .8 * s).sub(c); if (out.length() > R + .12 * s) continue; out.y = 0; if (out.lengthSq() < 1e-6) out.copy(k.fwd); out.normalize();
+      const chest = k.pos.clone().addScaledVector(Y, .8 * s), way = [0, .7, -.7, 1.4, -1.4].map((q) => out.clone().applyAxisAngle(Y, q)).find((d) => { const h = this.collider.cast(chest, d, .5 * s, true); return !h || h.out; }) ?? out; k.pos.addScaledVector(way, dt * 7 * s);
     }
     if (this.size === 2 && touch) { if (this.nudge <= 0) gm.emit('chime', { note: -12, far: false, level: .35 }); this.nudge = 1.4; } this.nudge -= dt;
     const p = this.rest.clone(); let r = this.r, tall = 1;

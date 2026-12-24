@@ -382,7 +382,7 @@ export function paperWorld(game: Game): World {
     placed() { clear(); },
 
     update(gm: Game, dt) {
-      const k = gm.walker, a = gm.avatar; press += ((drawn ? 1 : 0) - press) * (1 - Math.exp(-dt * 9)); if (!drawn && press < .02) press = 0;
+      const k = gm.walker, a = gm.avatar; world.whole = !!drawn; press += ((drawn ? 1 : 0) - press) * (1 - Math.exp(-dt * 9)); if (!drawn && press < .02) press = 0;
       // the leaf in the book
       if (turning) { const f0 = riding ? up.at(up.length) : null; recto.turn = Math.min(1, Math.max(0, recto.turn + turning * dt / 4.6)); if (riding) gm.measure('leaf', recto.turn); if (f0) { // feet, cloth and tape are simulated in the world, so the page has to carry them along
         const T = carry(f0, up.at(up.length)); a.transform(T); k.fwd.transformDirection(T); }

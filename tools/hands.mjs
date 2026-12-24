@@ -2,7 +2,7 @@
 // POST a JSON list: {"hold":["w","shift"],"for":2,"turn":[dx,dy]} {"drag":[dx,dy]} {"scroll":-3} {"tap":"tab"} {"click":[x,y]} {"wait":1}
 import { chromium } from 'playwright'; import { createServer } from 'node:http'; import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
 const [port, out, W = 960, H = 540] = process.argv.slice(2); mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), page = await b.newPage({ viewport: { width: +W, height: +H } });
+const b = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' }, channel: 'chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), page = await b.newPage({ viewport: { width: +W, height: +H } });
 await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let q = []; window.__run = true; window.requestAnimationFrame = (f) => { q.push(f); return q.length; }; const tick = (t) => { if (window.__run) { const p = q; q = []; for (const f of p) f(t); } raf(tick); }; raf(tick); });
 await page.goto(process.env.GAME ?? 'http://127.0.0.1:5261/'); await page.waitForTimeout(4000);
 const KEY = { shift: 'ShiftLeft', space: 'Space', tab: 'Tab', escape: 'Escape' }, key = (k) => KEY[k.toLowerCase()] ?? (/^\d$/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`), run = (on) => page.evaluate((on) => { window.__run = on; }, on);

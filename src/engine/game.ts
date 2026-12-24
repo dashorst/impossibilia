@@ -3,7 +3,7 @@ import { Avatar } from './avatar';
 import { Geo } from './geo';
 import { Input } from './input';
 import { glowMaterial, inkMaterial } from './material';
-import { Orbit } from './orbit';
+import { ALONE, Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
 import { CLUES } from '../worlds/clues';
@@ -189,10 +189,10 @@ export class Game {
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1, dt);
     this.avatar.update(k, w.collider, this.time, dt);
-    o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < 1.1) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
+    o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < ALONE) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt);
     this.stepTiles(dt); this.showWay(dt); this.sheet.update(this, dt); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { const r = this.pipe.ring; r.w += dt * this.ringSpeed * (.35 + r.w * .03); this.pipe.ringWidth = (11 + r.w * .3) * this.ringWide * Math.max(.02, 1 - r.w / this.ringEnd); if (r.w > this.ringEnd) r.w = -1; }
-    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set((.9 + Math.min(o.reach, 26) * .07) * k.scale * THREE.MathUtils.smoothstep(o.reach, 1.6, 4), o.reach > 1.2 && o.overview < .35 ? 1 : 0, Math.min(5.5, Math.max((o.reach - 1) * .5, o.reach - 2.6, .01)) * k.scale, (w.shader.tallCut ?? 0) * k.scale); U.uShut.value = w.shader.shut ? 1 - o.indoors : 0;
+    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set(Math.min(1.5, .55 * o.reach) * k.scale, o.overview < .35 && !w.whole ? 1 : 0, 0, 0);
     this.pipe.who.set(U.uFocus.value.x, U.uFocus.value.y, U.uFocus.value.z, w.mark === false || this.print ? 0 : THREE.MathUtils.smoothstep(o.dist, 24, 46));
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }

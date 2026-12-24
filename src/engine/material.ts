@@ -19,10 +19,6 @@ export interface WorldShader {
   extraLight?: string;
   /** GLSL run in every material on `vec3 col` after fog: glowing air, haze. */
   air?: string;
-  /** Up to this height above the walker's feet, what stands between eye and walker goes as a whole: for halls of columns. */
-  tallCut?: number;
-  /** Things in the middle of the picture give way within 5.5 m of the eye. With this set, those at its edge do so only when they are much nearer, so that a house one looks past stays shut. Leaves always give way. */
-  shut?: boolean;
   /** Extra uniforms visible to every material of the world. */
   uniforms?: Record<string, THREE.IUniform>;
 }
@@ -43,7 +39,7 @@ export interface InkOptions {
   hatch?: number;
   translucency?: number;
   side?: THREE.Side;
-  /** Fades only right before the eye, and not where it stands between eye and walker. */
+  /** Fades only right before the eye, and not where it covers the walker: the walker themselves, and ground. */
   solid?: boolean;
   castShadow?: boolean;
 }
@@ -119,7 +115,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
-        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.2, .45, dist / uCut.z)' : `stays(vW, ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0.'})`};
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0.'}, !gl_FrontFacing)`};
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;

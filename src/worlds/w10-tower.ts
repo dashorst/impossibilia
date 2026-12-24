@@ -87,7 +87,7 @@ const blend = (x: Look, z: Look, f: number): Look => { const a = x as any, b = z
 const mixLook = (y: number) => { const t = mod(y - .5, 4), i = Math.floor(t); return blend(LOOKS[i], LOOKS[(i + 1) % 4], i === 3 ? sm(t - i, .14, .74) : sm(t - i, .12, .88)); };
 
 export function towerWorld(game: Game): World {
-  const RN = rng(1004), ws: WorldShader = { shut: true, sky: SKY }, scene = new THREE.Scene();
+  const RN = rng(1004), ws: WorldShader = { sky: SKY }, scene = new THREE.Scene();
   const mat = (o: InkOptions = {}) => inkMaterial(ws, { ...o, common: YEAR + (o.common ?? ''), finish: (o.finish ?? '') + SEAM });
   // things built of stone and wood wear snow, and get thicker by it
   const THICK = 'if (nrm.y > .55) p.y += .1 * snowK(yr((M * vec4(p, 1.)).xyz)) * nrm.y;', ASHLAR = /* glsl */ `if (vMat.w > .5 && vMat.w < 1.5) { float r = length(vP.xz); vec2 u = vec2(atan(vP.z, vP.x) * 7.32, vP.y / .42); float row = floor(u.y); u.x += .5 * mod(row, 2.); vec2 f = fract(vec2(u.x, u.y)); float e = min(min(f.x, 1. - f.x) * .95, min(f.y, 1. - f.y) * .42); float id = hash12(vec2(floor(u.x), row)); s.albedo *= (.8 + .34 * id) * mix(.58, 1., smoothstep(.008, .035, e)); float iv = smoothstep(.55, .7, texture(uNoise, vP * vec3(.1, .06, .1)).r + .16 * smoothstep(9., 1., vP.y)); float y = yr(vW); s.albedo = mix(s.albedo, mix(vec3(.16, .24, .08), vec3(.42, .12, .05), smoothstep(1.9, 2.4, y)), iv * .5 * max(leafK(y), .12)); }
@@ -308,7 +308,7 @@ export function towerWorld(game: Game): World {
     sound(gm) { const y = mod(L, 4), at = (c: number) => 1 - sm(cyc(y, c), .35, 1), out = 1 - indoors * .85, r = Math.hypot(gm.walker.pos.x, gm.walker.pos.z), snow = snowOf(y); return { birds: Math.max(at(.5), at(1.5) * .45) * out, crickets: at(1.5) * out, leaves: Math.max(at(2.5), at(1.5) * .4) * out, wind: (.25 + .75 * Math.max(at(3.5), at(2.5) * .6)) * out, water: (1 - snow) * (1 - sm(Math.abs(r - CANAL), 2, 9)) * out, bells: .4 + .6 * at(3.5), fire: indoors * (y >= 2 ? 1 : 0) }; },
     step(gm) { return inside ? 'wood' : snowOf(mod(L, 4)) > .5 ? 'snow' : Math.abs(Math.hypot(gm.walker.pos.x, gm.walker.pos.z) - PATH) < 1.6 ? 'stone' : 'grass'; },
     update(gm, dt) {
-      const k = gm.walker, r = Math.hypot(k.pos.x, k.pos.z), a = Math.atan2(k.pos.z, k.pos.x) / TAU, was = L, outside = !inside; inside = r < (inside ? TOWER : TOWER - .4); gm.orbit.spec.climb = inside ? .35 : undefined; L = Math.round(L - a) + a;
+      const k = gm.walker, r = Math.hypot(k.pos.x, k.pos.z), a = Math.atan2(k.pos.z, k.pos.x) / TAU, was = L, outside = !inside; inside = r < (inside ? TOWER : TOWER - .4); L = Math.round(L - a) + a;
       if (inside && outside) wentIn = L; else if (!inside && !outside && Math.abs(L - wentIn) > .7) tell('door');
       if (inside) { gm.measure('door', Math.abs(L - wentIn)); gm.measure('rooms', been.size > 1 ? been.size / 4 : 0); } mood += (Math.floor(L) + .5 - mood) * (1 - Math.exp(-dt * 4)); if (!inside) mood = Math.floor(L) + .5;
       indoors += ((inside ? 1 : 0) - indoors) * (1 - Math.exp(-dt * 4)); const dL = L - was; dir += ((dL < -1e-5 ? -2.6 : 1) - dir) * Math.min(1, dt * 2.5); clock += dt * dir;

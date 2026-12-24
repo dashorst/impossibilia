@@ -5,7 +5,7 @@ const sets = {
 };
 for (const [n,args] of Object.entries(sets)) for (const channel of ['chromium']) {
   try {
-    const b = await chromium.launch({ channel, headless: true, args });
+    const b = await chromium.launch({ env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' }, channel, headless: true, args });
     const p = await b.newPage();
     const r = await p.evaluate(() => {
       const g = document.createElement('canvas').getContext('webgl2');
