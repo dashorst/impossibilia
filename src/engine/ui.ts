@@ -11,7 +11,7 @@ export const LAST = 'What It Comes To';
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'], COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** Seconds without a find after which the folio speaks plainly. */
 const PLAIN = 180;
-const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
+export const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
 const CSS = `
 #cap,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
 #cap{left:0;right:0;bottom:6vh;text-align:center;font-size:clamp(17px,1.55vw,25px);font-style:italic;color:#fff8ea;text-shadow:0 0 14px #1a1020cc,0 1px 3px #1a1020;opacity:0;transition:opacity 1.1s}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inkMaterial, type WorldShader } from './material';
 import type { Game } from './game';
+import { nameOf } from './ui';
 import { ORDER, PLATES, type Tessera } from './world';
 
 const W = 4.2, H = 2.36, RIM = .13;
@@ -14,6 +15,14 @@ const PASS = .85;
 const STEP = .65, AHEAD = [5.2, 3.9, 2.6], SIZES = [1, .72, .5], TURNS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0].flatMap((i) => i % 10 ? [i, -i] : [i]).map((i) => i * Math.PI / 10);
 /** A picture of every place, for the sheet that leads there and for the folio. */
 export const plateOf = (i: number) => `plates/${i + 1}.jpg`;
+
+/** For so many seconds the sheet waits for its picture. After that it hangs with a name on it, until the picture comes. */
+const PATIENT = 7;
+/** The name of a place in ink on paper. */
+const written = (i: number) => {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = 960; c.height = 540; x.fillStyle = '#e6dcc4'; x.fillRect(0, 0, 960, 540); x.strokeStyle = x.fillStyle = '#2a2320'; x.lineWidth = 3; x.strokeRect(28, 28, 904, 484);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '62px "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif'; x.fillText(nameOf(i), 480, 270, 840); return new THREE.CanvasTexture(c);
+};
 
 const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2)}) + .5; if (!gl_FrontFacing) q.x = 1. - q.x; vec2 rim = vec2(${(RIM / W).toFixed(4)}, ${(RIM / H).toFixed(4)}), in0 = (q - rim) / (1. - 2. * rim), w = fwidth(in0) + 1e-5;
   float on = min(smoothstep(0., w.x, min(in0.x, 1. - in0.x)), smoothstep(0., w.y, min(in0.y, 1. - in0.y))); vec3 pic = texture(tPlate, in0).rgb; pic *= pic;
@@ -35,6 +44,13 @@ export class Sheet {
   static next(g: Game) { if (g.index >= PLATES) return -1; const at = ORDER.indexOf(g.index); for (let d = 1; d < PLATES; d++) { const i = ORDER[(at + d) % PLATES]; if (!g.done(i)) return i; } return g.open(PLATES) && !g.save.found.coda ? PLATES : -1; }
   /** Hang it out as soon as there is room. */
   call(seconds: number) { if (this.at) return; this.wait = seconds; this.to = -2; }
+  /** Whose picture is on the paper, whose name, and who is being fetched. A line that drops for a moment must not leave the paper empty: it is asked for again until it is there. */
+  private drawn = -1; private named = -1; private busy = -1; private tries = 0; private again = 0; private late = 0;
+  private put(t: THREE.Texture) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; this.u.tPlate.value?.dispose(); this.u.tPlate.value = t; this.u.uShown.value = 0; }
+  private fetch(to: number, dt: number) {
+    if (to < 0 || this.drawn === to || this.busy === to) return; if (this.at && this.named !== to) { this.named = to; this.put(written(to)); } if ((this.again -= dt) > 0) return; this.busy = to;
+    new THREE.TextureLoader().load(plateOf(to) + (this.tries ? `?${this.tries}` : ''), (t) => { if (this.busy !== to) { t.dispose(); return; } this.busy = this.named = -1; this.tries = this.late = 0; this.drawn = to; this.put(t); }, undefined, () => { if (this.busy !== to) return; this.busy = -1; this.again = Math.min(10, 1.5 * ++this.tries); });
+  }
   /** From the nearest sheet to the walker, and which of the sheets that is. */
   private nearest(g: Game) { const a = this.at!; return this.copies.map((C) => ({ C, v: g.walker.pos.clone().applyMatrix4(C.clone().invert()).sub(a.p) })).reduce((x, y) => x.v.lengthSq() < y.v.lengthSq() ? x : y); }
   near(g: Game) { return this.nearest(g).v; }
@@ -46,14 +62,14 @@ export class Sheet {
     const k = g.walker, slides = g.world.slides?.(g) ?? false;
     if (this.at && slides) this.at.p.add(k.pos).sub(this.was).addScaledVector(k.vel, -dt);
     this.was.copy(k.pos);
-    if (this.to === -1) return;
+    if (this.to === -1) return; this.fetch(this.at ? this.to : Sheet.next(g), dt);
     if (!this.at) {
-      if ((this.wait -= dt) > 0) return; this.wait = 1.2; const to = Sheet.next(g); if (to < 0) { this.to = -1; return; }
-      const p = this.room(g, slides); if (!p) return; if (this.to !== to) { this.to = to; this.u.uShown.value = 0; new THREE.TextureLoader().load(plateOf(to), (t) => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; this.u.tPlate.value?.dispose(); this.u.tPlate.value = t; }); }
+      if ((this.wait -= dt) > 0) return; this.wait = 1.2; const to = Sheet.next(g); if (to < 0) { this.to = -1; return; } if (this.drawn !== to && (this.late += 1.2) < PATIENT) return;
+      const p = this.room(g, slides); if (!p) return; this.to = to;
       this.at = p; this.side = this.sunk = this.gone = 0; this.u.uPush.value.set(0, 0, 0, 0); this.u.uOpen.value = 0; this.mesh.visible = true; g.emit('chime', { note: 4, far: true }); g.emit('sheet', { index: to });
     }
     const a = this.at, { v: near, C: own } = this.nearest(g);
-    const away = near.length() > 30 * a.s; this.gone = away ? this.gone + dt : 0; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (((this.u.tPlate.value?.image as { width?: number } | undefined)?.width ?? 0) > 1) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
+    const away = near.length() > 30 * a.s; this.gone = away ? this.gone + dt : 0; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (this.drawn === this.to || this.named === this.to) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
     if (this.gone > ALONE) { this.at = null; this.mesh.visible = false; this.wait = 0; return; }
     const x = new THREE.Vector3().crossVectors(a.up, a.n), m = new THREE.Matrix4().makeBasis(x.clone().multiplyScalar(a.s), a.up.clone().multiplyScalar(a.s), a.n.clone().multiplyScalar(a.s)).setPosition(a.p.clone().addScaledVector(a.up, (H / 2 + .25 + Math.sin(g.time * .8) * .04) * a.s));
     this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
