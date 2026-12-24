@@ -431,6 +431,8 @@ export class Pipeline {
     for (const k of casters) k.material = k.userData.main;
   }
 
+  /** Where a world is no larger than this, its far shadows cover all of it and stay where they are. Else they go along with the walker. */
+  ground: { c: THREE.Vector3; r: number } | null = null;
   private casters: THREE.Mesh[] = [];
   collect(scene: THREE.Scene) {
     this.casters = [];
@@ -476,10 +478,10 @@ export class Pipeline {
     p.uNearFar.value.set(cam.near, cam.far);
 
     this.skyMesh.visible = false;
-    const r0 = this.shadowReach * U.uUnit.value, r1 = Math.max(r0 * 4.2, 110 * U.uUnit.value);
+    const r0 = this.shadowReach * U.uUnit.value, r1 = this.ground?.r ?? Math.max(r0 * 4.2, 110 * U.uUnit.value);
     U.uShadowP.value.set(r0 * 2 / 2048, r1 * 2 / 2048, 2.4, 1);
     this.shadow(scene, this.sh0, shadowCenter, r0, U.uShadowM0.value, this.casters);
-    this.shadow(scene, this.sh1, shadowCenter, r1, U.uShadowM1.value, this.casters);
+    this.shadow(scene, this.sh1, this.ground?.c ?? shadowCenter, r1, U.uShadowM1.value, this.casters);
     this.skyMesh.visible = true;
 
     gl.setRenderTarget(this.g); gl.setClearColor(0, 1); gl.clear(true, true, true);

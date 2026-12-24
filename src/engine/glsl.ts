@@ -127,8 +127,8 @@ float sunShadow(vec3 wp, vec3 n, float dither){
     return mix(s, shadowTap(uShadow1, c1, 1.3 / 2048., ang), smoothstep(.86, .97, edge));
   }
   vec3 c1 = (uShadowM1 * vec4(wp + n * uShadowP.y * off, 1.)).xyz * .5 + .5;
-  if (any(greaterThan(abs(c1.xy - .5), vec2(.495))) || c1.z > 1.) return 1.;
-  return shadowTap(uShadow1, c1, 1.3 / 2048., ang);
+  vec2 far = abs(c1.xy - .5); float rim = max(far.x, far.y); if (rim > .495 || c1.z > 1.) return 1.;
+  return mix(shadowTap(uShadow1, c1, 1.3 / 2048., ang), 1., smoothstep(.41, .495, rim));   // further off nothing is known of any shadow, and that must not show as a line
 }
 `;
 

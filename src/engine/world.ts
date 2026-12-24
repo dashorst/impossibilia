@@ -56,6 +56,8 @@ export interface World {
   step?(g: Game): Step;
   /** Whether the ground slides under a walker who keeps their place in the scene, here and now. */
   slides?(g: Game): boolean;
+  /** Middle and radius of a world that is small enough for one shadow map, up to some 170 metres. */
+  ground?: { c: THREE.Vector3; r: number };
   /** Set while nothing fades over the walker, because they are part of what would. */
   whole?: boolean;
   /** False where the lamp glow that marks the walker in a far view would be wrong. */

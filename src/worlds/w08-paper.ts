@@ -372,6 +372,7 @@ export function paperWorld(game: Game): World {
     spawn: { p: V(108, 5.08, 34), fwd: V(-1, 0, -.02).normalize() },
     tile: [[-1, -.5], [-.35, -.62], [0, -1], [.35, -.62], [1, -.5], [.72, 0], [1, .5], [.35, .38], [0, .02], [-.35, .38], [-1, .5], [-.72, 0]], tileColor: '#d2452a',
 
+    ground: { c: V(0, 0, 0), r: 158 },
     leads: () => ({ climb: climb.at(0).p.clone().setY(0), door: S[0][0].at(0).p.clone().setY(0), thin: V(cx, 0, cz), table: V(MAP.x, 0, MAP.z) }),
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker; coolT -= dt; gm.orbit.follow = !drawn;   // before a picture the eye keeps facing the page
