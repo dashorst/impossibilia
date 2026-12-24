@@ -50,6 +50,9 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/eye.mjs [worlds] [--route] [--player l\|k]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens or over half the picture, a view that swings? The keys are those of one of two players. |
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
+| `tools/lamp.mjs [worlds] [minutes]` | Does the lamp bring somebody who only follows it to things, or round in circles? |
+| `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
+| `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |
 | `tools/ends.mjs [worlds]` | Does anybody running along an edge end up inside the wall that stands on it? |

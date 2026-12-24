@@ -3,6 +3,7 @@ import { ORDER, PLATES } from './world';
 import { CLUES } from '../worlds/clues';
 import { plateOf } from './sheet';
 import { Keyboard } from './keyboard';
+import { Tally } from './tally';
 
 export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'];
 /** Where the ten plates lead. */
@@ -38,20 +39,21 @@ interface Line { s: string; wonder: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
   private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
-  /** What every key does, for whoever asks. */ readonly board: Keyboard;
+  /** What every key does, for whoever asks. */ readonly board: Keyboard; private tally: Tally;
   constructor(private g: Game) {
-    this.board = new Keyboard(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+    this.board = new Keyboard(g); this.tally = new Tally(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true;
     g.on('loading', (e) => this.measure(e.part)); g.canvas.addEventListener('pointerdown', () => { this.clicks++; });
     g.on('wonder', (e) => this.now(e.line));
-    g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `The ${ORDINAL[e.count - 1]} of ten plates` : 'The last of ten plates', b: e.count === 1 ? 'It is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `It is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'It is stitched on your cloak now.' }; });
+    g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `All found: the ${ORDINAL[e.count - 1]} of ten plates` : 'All found: the last of ten plates', b: this.onward() }; this.say(e.count === 1 ? 'This plate is stitched on your cloak now, and P prints it.' : e.count < PLATES ? `This plate is stitched on your cloak now. ${COUNT[PLATES - e.count]} more, and the last sheet can be read.` : 'This plate is stitched on your cloak now.'); });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Keep walking into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`); });
     g.on('tessera', (e) => { if (g.save.plates.length === 0) this.once('tile', `Twelve tiles lie in every plate. They will frame its print.`); void e; });
     g.on('wedged', () => this.say('H goes back to the door.'));
     g.on('reeled', (e) => { if (!this.told.has('reeled')) this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'); else if (e.peak > .8) this.say('Nearly. The tape has run back.'); });
     g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air, and your lamp leans towards the four that are left.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.');
       if (g.carried % DOZEN === 0) this.say(g.carried === DOZEN ? 'Twelve tiles in all. From now on they hold a step in the air wherever you go.' : 'Another twelve. That is one more step in the air, wherever you go.'); });
+    g.on('near', (e) => { const c = CLUES[g.world.key]?.[e.id], s = c?.[1] || c?.[0]; if (s && !g.watch.on) this.say(`Here. ${s}`); });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
     g.on('close', () => { this.queue = []; this.title('Ten plates, sixty impossibilities.', 'None of it can be built.', 13, true); });
     g.on('leave', (e) => { this.owed = this.later; this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
@@ -87,6 +89,8 @@ export class Ui {
   /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
   private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .5); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
   private once(what: string, s: string) { if (this.told.has(what)) return; this.told.add(what); this.say(s); }
+  /** Where to go from here, and how. */
+  private onward() { const i = this.g.next; return i < 0 ? '' : i >= PLATES ? 'One more sheet hangs in the air near you. Walk into it.' : `${nameOf(i)} hangs in the air near you. Walk into it, or press ${(ORDER.indexOf(i) + 1) % 10}.`; }
   /** A name in ink on bare paper, for as long as a world is being built. */
   card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
   private title(a: string, b: string, t = b ? 6.5 : 4, end = false) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.ttl.classList.toggle('end', end); this.t = t; }
@@ -127,10 +131,10 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.frame(); this.teach(dt); this.board.update(); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
-    if (g.lured && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');
+    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', 'Your lamp leans towards something you have not found yet. Walk that way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio.'); }
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

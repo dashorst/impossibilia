@@ -38,6 +38,8 @@ export class Sheet {
   /** From the nearest sheet to the walker, and which of the sheets that is. */
   private nearest(g: Game) { const a = this.at!; return this.copies.map((C) => ({ C, v: g.walker.pos.clone().applyMatrix4(C.clone().invert()).sub(a.p) })).reduce((x, y) => x.v.lengthSq() < y.v.lengthSq() ? x : y); }
   near(g: Game) { return this.nearest(g).v; }
+  /** From the walker to the nearest one. */
+  way(g: Game) { const { v, C } = this.nearest(g), l = v.length(); return v.negate().transformDirection(C).multiplyScalar(l); }
   get shown() { return this.at !== null; }
 
   update(g: Game, dt: number) {

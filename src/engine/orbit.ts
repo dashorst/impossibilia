@@ -44,6 +44,8 @@ export class Orbit {
   private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number } | null = null;
   /** Steps back to show something and returns. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. */
   show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, up = UP, stay = STAY } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, up, stay, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (this.tour?.side ?? this.dir).clone(), t: 0, hand: 0 }; }
+  /** Enough of that: back to the walker from here. */
+  back() { const v = this.tour; if (v && v.t < v.up + v.stay) v.t = v.up + v.stay; }
   get touring() { return this.tour !== null; }
   private tread(turned: number, zoomed: boolean, dt: number) {
     const v = this.tour; if (!v) return; v.t += dt; v.hand = v.hand * Math.exp(-dt * 1.5) + turned; if (zoomed || v.hand > HAND) { if (!zoomed) this.want = v.from; this.tour = null; return; }

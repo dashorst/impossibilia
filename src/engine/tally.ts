@@ -1,0 +1,37 @@
+import type { Game } from './game';
+import { ORDER, PLATES } from './world';
+
+const CSS = `
+#tally{position:fixed;left:0;right:0;top:3.4vh;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:.7em;font:italic clamp(16px,1.35vw,23px)/1.3 "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;color:#fff8ea;text-shadow:0 0 14px #1a1020,0 0 5px #1a1020,0 1px 3px #1a1020}
+#tally p{margin:0;display:flex;align-items:center;gap:.8em;padding:.5em 2.6em;background:radial-gradient(closest-side,#1a1020a8,#1a102080 62%,#1a102000);opacity:0;transition:opacity .8s}#tally p.on{opacity:1}
+#tally .c{display:flex;gap:.34em}#tally .c u{width:.78em;height:.78em;box-sizing:border-box;border-radius:50%;border:1.5px solid #fff8ea;box-shadow:0 0 5px #1a1020}#tally .c u.y{background:#e0a02c;border-color:#ffe2a0}
+#tally kbd{font:inherit;font-style:normal;font-size:.9em;padding:.1em .5em;color:#1f1a17;text-shadow:none;background:#efe6d2;border:1.5px solid #1f1a17;border-radius:.3em;box-shadow:0 .14em 0 #1f1a17}
+#gauge{width:min(300px,56vw);height:22px;overflow:hidden;opacity:0;transition:opacity .5s;filter:drop-shadow(0 1px 5px #1a1020a0);background:#1a102066}#gauge.on{opacity:1}#gauge>div{height:22px;transform:translateX(calc((var(--p,0) - 1)*100%))}#gauge svg{display:block;float:right;width:380px;height:22px}
+body.print #tally{opacity:0}`;
+
+/** Seconds somebody stands still before it is said how far they are, and after which the picture is theirs again. */
+const STILL = 5, ENOUGH = 26;
+
+/**
+ * How far somebody is. Six circles at the top of the screen, for a moment: when they come in, when they find something, and when they stand
+ * still and look about. Under it the surveyor's tape, for as long as something has to be kept up or waited for.
+ */
+export class Tally {
+  private el = Object.assign(document.createElement('div'), { id: 'tally' }); private line = document.createElement('p'); private gauge = Object.assign(document.createElement('div'), { id: 'gauge' }); private left = 0; private still = 0; private tiles = false; private said = '';
+  constructor(private g: Game) {
+    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const tape = document.createElement('div'); tape.append(document.querySelector('#tape p svg')!.cloneNode(true)); this.gauge.append(tape); this.gauge.setAttribute('aria-hidden', 'true'); this.el.append(this.line, this.gauge); document.body.append(this.el);
+    g.on('wonder', () => { this.left = 9; this.tiles = false; }); g.on('tessera', () => { if (this.left <= 0 || this.tiles) { this.left = 4; this.tiles = true; } }); g.on('enter', () => { this.left = 7; this.still = 0; this.tiles = false; });
+  }
+  /** `clear`: whether nothing else is being said about keys or shown in the place of the picture. `named`: whether the name of the place is on the screen, which comes first. */
+  update(dt: number, clear: boolean, named: boolean) {
+    const g = this.g, k = g.walker, here = g.index < PLATES && !g.leaving && !g.print && !named; this.still = k.speed < .1 && g.orbit.idle > .3 && g.orbit.overview < .2 && !g.orbit.touring ? this.still + dt : 0; if (named) this.still = 0; else if (this.left > 0) this.left -= dt; else this.tiles = false;
+    const idle = clear && !g.watch.on && this.still > STILL && this.still < ENOUGH, on = here && (this.left > 0 || idle); if (on) this.write(idle || !this.tiles); this.line.classList.toggle('on', on);
+    const part = here ? g.out : 0; this.gauge.classList.toggle('on', part > .05); if (part > .02) this.gauge.style.setProperty('--p', part.toFixed(4));
+  }
+  private write(wonders: boolean) {
+    const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on, said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
+    const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = 'Tab';
+    this.line.replaceChildren(c, ...(!wonders ? [`${t} of ${g.world.tesserae.length} tiles`] : n < all ? [n ? `${n} of ${all} found` : `${all} impossible things to find here`, ...(hint ? [tab, n ? 'hints for the rest' : 'hints'] : [])] : [g.sheet.shown ? 'All found. Walk into the hanging sheet to go on' : `All found. ${this.on()}`]));
+  }
+  private on() { const i = this.g.next; return i < 0 || i >= PLATES ? 'The number keys go anywhere' : `Press ${(ORDER.indexOf(i) + 1) % 10} to go on`; }
+}

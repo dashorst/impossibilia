@@ -93,13 +93,13 @@ export function lantern(g: Geo, o: { post?: number; color?: THREE.ColorRepresent
   if (y) g.hullCyl(.1, y, 0, 5);
 }
 
-export interface TreeOpts { h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number; /** Two-triangle leaves and no twigs, for trees that stand in numbers. */ lite?: boolean }
+export interface TreeOpts { /** Moves a point of a bough out of the way of something, seen from the foot of the tree. */ around?: (p: THREE.Vector3) => void; h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number; /** Two-triangle leaves and no twigs, for trees that stand in numbers. */ lite?: boolean }
 /** Branching tree. Wood goes to `wood`, leaf clusters go to `leaves` (use a double-sided, translucent material). */
 export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
   const R = rng(o.seed ?? 5), H = o.h ?? 6, spread = o.spread ?? .62, gn = o.gnarl ?? .28, maxD = o.depth ?? 4, tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
   const grow = (p: THREE.Vector3, d: THREE.Vector3, len: number, r: number, k: number) => {
     const n = 5, pts = [p.clone()], q = p.clone(), dir = d.clone();
-    for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .42) * .8 - (o.droop ?? 0) * k * .16, R() - .5).multiplyScalar(gn)).normalize(); q.addScaledVector(dir, len / n); pts.push(q.clone()); if (k >= maxD - 1 && i > 1) tips.push({ p: q.clone(), d: dir.clone() }); }
+    for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .42) * .8 - (o.droop ?? 0) * k * .16, R() - .5).multiplyScalar(gn)).normalize(); q.addScaledVector(dir, len / n); o.around?.(q); pts.push(q.clone()); if (k >= maxD - 1 && i > 1) tips.push({ p: q.clone(), d: dir.clone() }); }
     const r1 = r * .62; if (!o.lite || k < maxD) wood.tube(o.lite && k ? [pts[0], pts[2], pts[n]] : pts, (t) => r + (r1 - r) * t + (k === 0 ? r * .75 * Math.pow(1 - t, 5) : 0), o.lite ? (k ? 4 : 7) : k < 2 ? 10 : 6);
     if (k >= maxD) { tips.push({ p: q, d: dir }); return; }
     const c = k === 0 ? 4 : R() < .5 ? 3 : 2, a0 = R() * 6.28;

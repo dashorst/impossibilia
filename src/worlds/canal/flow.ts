@@ -21,9 +21,14 @@ export class Flow {
   private v = new Float32Array(Flow.N).fill(1); private ds: number; private moved = 0; private next: number; private came = 0; private sent = 0; private lead = -1; private high: boolean[];
   /** 0 open, 1 shut. */ shut = 0; /** Set for one step when the dry stretch arrives from upstream. */ arrived = false; /** The whole canal at a glance. */ mean = 1;
   readonly uLevel: { value: THREE.Vector4[] };
-  constructor(private ring: Ring, readonly at: number) { this.ds = ring.L / Flow.N; this.next = Math.ceil(at / this.ds); this.high = ring.weirs.map(() => true); this.uLevel = { value: ring.cells.map((c) => new THREE.Vector4(1, 1, 1 / c.len, 0)) }; }
-  /** 1 where the canal is full, 0 where it has run dry. */
-  level(s: number) { const x = mod(s - this.moved, this.ring.L) / this.ds, i = Math.floor(x), f = x - i; return this.v[i % Flow.N] * (1 - f) + this.v[(i + 1) % Flow.N] * f; }
+  constructor(private ring: Ring, readonly at: number) { this.ds = ring.L / Flow.N; this.next = Math.ceil(at / this.ds); this.high = ring.weirs.map(() => true); this.from = new Float32Array(ring.cells.length).fill(1); this.to = new Float32Array(ring.cells.length).fill(1); this.uLevel = { value: ring.cells.map((c) => new THREE.Vector4(1, 1, 1 / c.len, 0)) }; }
+  /** What the surface shows at the beginning and at the end of every piece of the canal. It follows the stream a little later and over a few metres, for a step in it would drop whole pieces at once. */
+  private from: Float32Array; private to: Float32Array;
+  /** The same as the surface shows it: 1 where the canal is full, 0 where it has run dry. */
+  level(s: number) { const i = this.ring.index(s), c = this.ring.cells[i], t = (mod(s, this.ring.L) - c.s0) / c.len; return this.from[i] * (1 - t) + this.to[i] * t; }
+  /** Around s, but only on this side of the gate: there it is full on the one side and dry on the other. */
+  private about(s: number, side: number) { const g = mod(s - this.at + this.ring.L / 2, this.ring.L) - this.ring.L / 2, after = Math.abs(g) < .01 ? side > 0 : g > 0; let sum = 0; for (let k = -2; k <= 2; k++) { const o = g + k * .8; sum += this.stream(this.at + (after ? Math.max(.4, o) : Math.min(-.4, o))); } return sum / 5; }
+  private stream(s: number) { const x = mod(s - this.moved, this.ring.L) / this.ds, i = Math.floor(x), f = x - i; return this.v[i % Flow.N] * (1 - f) + this.v[(i + 1) % Flow.N] * f; }
   /** How far round the front of the dry stretch has come, 0 while there is none. */
   get part() { return this.lead > 0 ? Math.min(1, this.lead / this.ring.L) : 0; }
   step(dt: number, weir: (i: number, full: boolean) => void) {
@@ -33,8 +38,8 @@ export class Flow {
       v[i] = this.shut > .9 ? 0 : Math.max(CUP, was * (1 - this.shut)); if (v[i] === 0) this.sent += ds;
     }
     if (this.shut > .9 && this.lead < 0) { this.lead = 0; this.sent = 0; } if (this.lead >= 0) { this.lead += Flow.SPEED * dt; if (this.lead > ring.L + 12 && this.shut < .1 || this.shut < .1 && this.sent < Flow.ENOUGH) this.lead = -1; }
-    ring.weirs.forEach((w, i) => { const l = this.level(w); if (this.high[i] ? l < .3 : l > .6) { this.high[i] = !this.high[i]; weir(i, this.high[i]); } });
-    ring.cells.forEach((c, i) => { const a = this.level(c.s0), b = this.level(ring.cells[(i + 1) % ring.cells.length].s0); this.uLevel.value[i].set(a, b, 1 / c.len, Math.min(1, Math.max(0, a - b) * 2.4)); });
+    ring.weirs.forEach((w, i) => { const l = this.stream(w); if (this.high[i] ? l < .3 : l > .6) { this.high[i] = !this.high[i]; weir(i, this.high[i]); } });
+    const k = 1 - Math.exp(-dt * 4); ring.cells.forEach((c, i) => { const a = this.from[i] += (this.about(c.s0, 1) - this.from[i]) * k, b = this.to[i] += (this.about(c.s0 + c.len, -1) - this.to[i]) * k; this.uLevel.value[i].set(a, b, 1 / c.len, Math.min(1, Math.max(0, a - b) * 2.4)); });
   }
 }
 /** Lowers the water of the ring to its level and lets it stand still where it is low. Before `onRing`. */

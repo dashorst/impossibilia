@@ -136,7 +136,9 @@ export function stairWorld(game: Game): World {
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 4.6 + R() * 1.6; if (!clearOf(Math.cos(a) * r, Math.sin(a) * r, HR + .9) || Math.hypot(Math.cos(a) * r - lift.x, Math.sin(a) * r - lift.z) < 2.6) continue; g.at(Math.cos(a) * r, GARDEN, Math.sin(a) * r, () => g.with({ color: '#9b8f80' }, () => rock(g, .16 + R() * .3, i, .7, 1))); }
   add(g); col.cpos.push(...g.cpos);
   const wood = new Geo(41), leaves = new Geo(42);
-  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.25, leafSize: .52, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
+  // its boughs grow round the mouths of the winding stairs: over them, or before the eye of whoever wants to go down, there is nothing
+  const around = (p: THREE.Vector3) => { const y = p.y + GARDEN + .3, tall = THREE.MathUtils.smoothstep(y, -3.5, -1.5) * (1 - THREE.MathUtils.smoothstep(y, 5, 7)); if (tall > 0) for (const e of WINDS) { const x = hc[e].x * 1.22, z = hc[e].z * 1.22, d = Math.hypot(p.x - x, p.z - z), r = 3.1 * tall; if (d < r) { const l = d || 1; p.x = x + (p.x - x) / l * r; p.z = z + (p.z - z) / l * r; } } };
+  wood.at(0, GARDEN + .3, 0, () => leaves.at(0, GARDEN + .3, 0, () => tree(wood, leaves, { around, h: 19, r: .92, seed: 23, depth: 5, spread: .62, gnarl: .34, density: 1.25, leafSize: .52, bark: '#6a4a38', leaf: ['#e8a32c', '#f2c14a', '#d9732a', '#e98a2f', '#c9562c'] })));
   // no leaves where the eye follows somebody up the stair: they would hang in front of the picture
   { const n = 36, keep: number[] = []; for (let i = 0; i < leaves.idx.length; i += n) { let x = 0, y = 0, z = 0; for (let j = 0; j < n; j++) { const v = leaves.idx[i + j] * 3; x += leaves.pos[v] / n; y += leaves.pos[v + 1] / n; z += leaves.pos[v + 2] / n; } const out = Math.max(Math.abs(x), Math.abs(z)); if (!(out > 5 && out < 12 && y > -2 && y < 4.7)) keep.push(...leaves.idx.slice(i, i + n)); } leaves.idx = keep; }
   add(wood, inkMaterial(ws, { grain: 1.6, crown: true })); add(leaves, leaf); col.at(0, GARDEN, 0, () => col.hullCyl(2.6, 1.6, 0, 12));
@@ -219,7 +221,7 @@ export function stairWorld(game: Game): World {
   const paper = new PaperLamps(ws, [0, 3].flatMap((e) => Array.from({ length: 26 }, (_, i) => (i + .5) / 26 * 6.2832).filter((a, i) => i % 2 && [Math.atan2(-tc[e].z, -tc[e].x), Math.atan2(tc[e].z, tc[e].x), ...[1, 3].map((q) => Math.atan2(tc[(e + q) % 4].z - tc[e].z, tc[(e + q) % 4].x - tc[e].x))].every((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) > .33)).map((a) => new THREE.Vector3(tc[e].x + Math.cos(a) * (pad - .06), .95, tc[e].z + Math.sin(a) * (pad - .06))))); scene.add(paper.lamps, paper.threads);
   // ---- where the walker is ----------------------------------------------------------------------
   type Place = { on: 'flight'; s: number; v: number } | { on: 'landing'; base: number; q: THREE.Vector3 } | { on: 'bridge'; e: number; t: number; v: number } | { on: 'helix'; e: number } | { on: 'tower' } | { on: 'ground' };
-  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0, /** How long somebody has been pushing at the top of a garden stair. */ knock = 0, /** How long they have been on this landing. Who crosses it from one flight to the next is climbing, and not on their way down to the garden. */ stood = 0;
+  let place = { on: 'ground' } as Place, anchor = 0, turned = 0, lastAng = 0, rising = 0, swing = 0, hop = 0, hopV = 0, /** How long somebody has been pushing at the top of a garden stair. */ knock = 0, /** How long they have been on this landing. Who crosses it from one flight to the next is climbing, and not on their way down to the garden. */ stood = 0, /** And how long of that they have been heading straight for its winding stair. */ meant = 0;
   /** Flights climbed, over the covering line of the stair, and the lowest and highest of them so far. */
   let lap = 0, low = 0, high = 0, lastS = null as number | null;
   /** Terraces that were reached from one another over the stair, and along the level. */
@@ -362,7 +364,7 @@ export function stairWorld(game: Game): World {
       leap(gm, jump, dt);
       if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
-      stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
+      stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; if (place.on !== 'landing') meant = 0; const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
       if (place.on === 'flight') {
         const f = Math.floor(place.s), e = mod(f, 4); place.s += along2(k, wish, DIR[e], OUT[e], place.v, lim) * dt / SIDE * ring.pace(e); place.v = between(place.v, k.vel.dot(OUT[e]) * dt, lim, dt); const u = (place.s - f) * SIDE;
         if (u < W / 2) place = { on: 'landing', base: f, q: DIR[e].clone().multiplyScalar(u).addScaledVector(OUT[e], place.v) };
@@ -370,7 +372,7 @@ export function stairWorld(game: Game): World {
       } else if (place.on === 'landing') {
         const e = mod(place.base, 4), pe = mod(e + 3, 4), n = CORNER[e].clone().normalize(), sd = side(e), before = place.q.clone(), sp = Math.hypot(k.vel.x, k.vel.z);
         // whoever means the winding stair is led into the middle of its mouth
-        const down = e !== LEAVES && wish.dot(n) < -.82 && stood > 1.5; if (down && place.q.dot(n) < -.5) { const s = place.q.dot(sd); place.q.addScaledVector(sd, -Math.sign(s) * Math.min(Math.abs(s), sp * .8 * dt)); }
+        const aim = -wish.dot(n); meant = aim > .94 ? meant + dt : aim > .82 ? meant : 0; const down = e !== LEAVES && aim > .82 && (stood > 1.5 || meant > .3); if (down && place.q.dot(n) < -.5) { const s = place.q.dot(sd); place.q.addScaledVector(sd, -Math.sign(s) * Math.min(Math.abs(s), sp * .8 * dt)); }
         const q = place.q.addScaledVector(k.vel, dt), an = q.dot(DIR[e]), ap = -q.dot(DIR[pe]);
         if (q.dot(n) > W * .5 - .1 && Math.abs(q.dot(sd)) < .85) place = { on: 'bridge', e, t: .015, v: q.dot(sd) };
         else if (down && q.dot(n) < -W * .47 && Math.abs(q.dot(sd)) < .7 && (knock += dt) > .15) {   // only who means it: cutting the corner on the way up is not going down to the garden

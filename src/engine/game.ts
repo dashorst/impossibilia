@@ -10,11 +10,12 @@ import { CLUES } from '../worlds/clues';
 import { Watch } from './watch';
 import { forget, Prints, parseSave, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
+import { Ways } from './ways';
 import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { /** How far the next place is, from nought to one. */ loading: { part: number }; wonder: { world: World; id: string; line: string; fresh: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
+export interface GameEvents { /** How far the next place is, from nought to one. */ loading: { part: number }; wonder: { world: World; id: string; line: string; fresh: boolean }; /** The lamp has led somebody to where a wonder begins. */ near: { id: string }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
 
 /** How far along loading is once a place has been built, and once its programs are ready where those are made beforehand. The rest is drawing everything once, in this many pieces. */
 const BUILT = .25, READY = .6, PIECES = 24;
@@ -96,7 +97,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = new Ways(w.key); this.shy.clear(); this.goal = ''; this.checkComplete();
     this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
@@ -183,22 +184,33 @@ export class Game {
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
     const w = this.world, left = w.wonders.filter((x) => !this.got(x.id)).length; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key)) return;
-    if (left) { if (left === 1) { this.sheet.call(60); this.close(w.wonders.find((x) => !this.got(x.id))!.id); } return; }   // nobody has to find the last one to go on
+    if (left) { if (left === 1) this.close(w.wonders.find((x) => !this.got(x.id))!.id); if (left <= 2 && w.wonders.length > 2) this.sheet.call(left === 1 ? 20 : 45); return; }   // nobody has to find the last two to go on
     this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ringWide = 5; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have. A tile that is not there yet waits far below the world. */
   /** Whether the lamp is leaning towards a wonder. */
   led = false;
   /** Whether it is leaning towards anything because somebody has found nothing for a while. */
+  /** How far the tape is out, 0 to 1. */
+  get out() { return this.paid; }
+  /** Where one goes from here. */
+  get next() { return Sheet.next(this); }
+  private goal = ''; private ways = new Ways(''); /** Until when the lamp leaves a wonder alone that it has led somebody to. */ private shy = new Map<string, number>();
   get lured() { return this.quiet > QUIET && this.avatar.lure !== null; }
   private showWay(dt: number) {
     this.quiet += dt; const keen = (this.save.tiles[this.world.key]?.length ?? 0) >= KEEN; if (this.quiet < QUIET && !keen) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
-    const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? []; let best: THREE.Vector3 | null = null, d = Infinity;
+    const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? [], away = 3 * this.walker.scale, all: [string, THREE.Vector3][] = [];
+    // whoever has finished here is shown the sheet that leads on
+    if (this.sheet.shown && this.finished(w.key)) { const v = this.sheet.way(this); this.led = true; this.avatar.lure = v.length() > away ? v.normalize() : null; return; }
+    // who looks at the whole, or keeps something up, is not looking for a way to walk
+    if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12) { this.avatar.lure = null; this.led = false; return; }
     // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere
-    if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id)) { const l = q.distanceTo(p); if (l < d && l > 3 * this.walker.scale) { d = l; best = q.clone(); } }
-    if (this.led = !!best) { this.avatar.lure = (best as unknown as THREE.Vector3).sub(p).normalize(); return; }
-    w.tesserae.forEach((t, i) => { if (!got.includes(i)) for (const C of w.copies ?? [ID]) { const q = t.p.clone().applyMatrix4(C), l = q.distanceTo(p); if (l < d && l < 500) { d = l; best = q; } } });
-    this.avatar.lure = best && d > 2.5 * this.walker.scale ? (best as THREE.Vector3).sub(p).normalize() : null;
+    if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id) && (this.shy.get(id) ?? 0) < this.time) { if (q.distanceTo(p) > away) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); this.close(id); this.emit('near', { id }); } }
+    this.led = all.length > 0; if (!this.led) w.tesserae.forEach((t, i) => { if (!got.includes(i)) (w.copies ?? [ID]).forEach((C, j) => { const q = t.p.clone().applyMatrix4(C); if (q.distanceTo(p) < 500) all.push([`${i} ${j}`, q]); }); });
+    // the nearest on foot. It stays with what it pointed at, unless something else is much nearer: between two that are equally far it would send them back and forth
+    const known = this.ways.start(p, this.walker.up); let best: THREE.Vector3 | null = null, d = Infinity, goal = '';
+    for (const [id, q] of all) { const l = ((known ? this.ways.far(q) : null) ?? q.distanceTo(p) + (known ? 400 : 0)) * (id === this.goal ? .6 : 1); if (l < d) { d = l; best = q; goal = id; } } this.goal = goal;
+    if (best && !this.led && best.distanceTo(p) < 2.5 * this.walker.scale) best = null; const to = best && known ? this.ways.next(best, 3) : best; this.avatar.lure = to ? to.clone().sub(p).normalize() : null;
   }
 
   update(dt: number) {
@@ -262,7 +274,7 @@ export class Game {
 /** What the plates are called in the save, in order. */
 export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
 /** Seconds without a find before the lamp starts to help, and without a wonder before it helps with those. */
-const QUIET = 70, LOST = 90;
+const QUIET = 70, LOST = 90, /** And for how long it leaves something alone once it has led them there. */ SHY = 60;
 /** With this many tiles of a plate the lamp leans towards the others all the time. */
 const KEEN = 8;
 /** A print with less than this part of it inked shows next to nothing. */
