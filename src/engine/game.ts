@@ -22,7 +22,7 @@ export interface GameEvents { /** How far the next place is, from nought to one.
 const BUILT = .25, READY = .6, PIECES = 24;
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
 /** A world whose shader decides what is where can tell the tiles by this. */
-const TILE = '#define TILE\n';
+const TILE = '\n#define TILE\n';
 
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();

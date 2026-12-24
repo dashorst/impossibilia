@@ -52,6 +52,11 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
 | `tools/lamp.mjs [worlds] [minutes]` | Does the lamp bring somebody who only follows it to things, or round in circles? |
+| `tools/shaders.mjs [worlds]` | Does every world open and draw without an error? Run it before every build that goes out. |
+| `tools/brim.mjs`, `tools/seen.mjs` | Is a side of the House, or the walker in the Paper World, ever left out while it can be seen? |
+| `tools/cracks.mjs [worlds]` | Does a short step ever end in a crack between two pieces of floor? |
+| `tools/zoom.mjs [worlds]` | Does the eye keep its distance behind somebody who walks? |
+| `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
 | `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
