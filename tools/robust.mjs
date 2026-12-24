@@ -1,9 +1,12 @@
-// node tools/robust.mjs : falls out of every world, plays with damaged saves, a full disk, a folio opened in mid-stride and changed minds, and checks that nothing is lost and nothing leaks.
-import { readFileSync } from 'node:fs'; import { open, BASE } from './harness.mjs';
+// node tools/robust.mjs [part 1, 2 or 3] : falls out of every world, plays with damaged saves, a full disk, a folio opened in mid-stride and changed minds, and checks that nothing is lost and nothing leaks.
+import { readFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { open, BASE } from './harness.mjs';
+// three parts that have nothing to do with each other, side by side unless one is asked for
+const part = Number(process.argv[2]); if (!part) { const ends = await Promise.all([1, 2, 3].map((n) => new Promise((f) => spawn(process.execPath, [process.argv[1], String(n)], { stdio: 'inherit' }).on('exit', (c) => f(c ?? 1))))); process.exit(Math.max(...ends)); }
 const CLUES = new Function(`return ${readFileSync(new URL('../src/worlds/clues.ts', import.meta.url), 'utf8').replace(/^[^]*?= \{/, '{')}`)();
 const { browser, page, errors } = await open({ w: 1, width: 640, height: 360 }); let bad = 0;
 const say = (ok, what, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${more ? `   ${more}` : ''}`); };
 
+if (part === 1) {
 for (let i = 0; i < 11; i++) {
   const r = await page.evaluate((i) => {
     const g = window.game, V = g.walker.pos.constructor, step = (n) => { for (let k = 0; k < n; k++) g.update(1 / 60); }; g.load(i); step(40); const out = [];
@@ -36,9 +39,11 @@ const leak = await page.evaluate(() => { const g = window.game, m = g.pipe.gl.in
 say(leak[2].textures <= leak[0].textures && leak[2].geometries <= leak[0].geometries && leak[2].far === 2400, 'three rounds of all worlds leave nothing behind', JSON.stringify(leak));
 say(await page.evaluate(() => { const g = window.game; g.resize(900, 0); g.resize(640, 360); g.update(1 / 60); return Number.isFinite(g.orbit.cam.aspect); }), 'a window without height');
 
+}
 // the page writes its save when it closes, so what it should find is laid ready as the next one opens
 await page.addInitScript(() => { const p = sessionStorage.getItem('plant'); if (!p) return; sessionStorage.removeItem('plant'); const { save, setup } = JSON.parse(p); localStorage.clear(); if (save !== null) localStorage.setItem('impossibilia.v1', save); new Function(setup)(); });
 const real = async (save, setup = '') => { await page.evaluate((p) => sessionStorage.setItem('plant', p), JSON.stringify({ save, setup })); errors.length = 0; await page.goto(BASE); await page.waitForFunction(() => window.game?.ready, null, { timeout: 60000 }); await page.waitForTimeout(1200); };
+if (part === 2) {
 for (const [what, save] of Object.entries({ 'not JSON': '{oops', 'null fields': '{"found":null,"tiles":null,"plates":null,"last":null,"seconds":null,"prints":null}', 'wrong types': '{"found":{"stair":"up","canal":[1,"down"]},"tiles":[1],"plates":[1,["stair"],["stair","#e2703a"]],"last":"x","seconds":"long"}', 'a list': '[1,2]', 'a world that is not there': '{"last":77}' })) {
   await real(save); const r = await page.evaluate(() => ({ save: window.game.save, t: window.game.time })); say(!errors.length && r.t > .3, `a save with ${what}`, errors[0]?.slice(0, 200) ?? JSON.stringify(r.save).slice(0, 150));
 }
@@ -67,7 +72,8 @@ await page.evaluate(() => { window.game.wonder('up'); }); await page.waitForTime
 say((await page.evaluate(() => JSON.parse(localStorage.getItem('impossibilia.v1')).found?.stair?.length)) === 2, 'progress on a full disk');
 await real('{"found":{"stair":["up","tower"]},"tiles":{"stair":[1,2]},"prints":{"stair":"' + 'data:image/jpeg;base64,' + 'A'.repeat(3e4) + '"}}', `{ const old = localStorage.getItem('impossibilia.v1'); for (const n of [1e6, 2e4, 500]) try { for (let i = 0, s = 'x'.repeat(n); ; i++) localStorage.setItem('f' + n + i, s); } catch {} void old; }`);
 say(await page.evaluate(() => window.game.save.found.stair?.length === 2 && JSON.parse(localStorage.getItem('impossibilia.v1')).tiles.stair.length === 2), 'an old save on a full disk');
-
+}
+if (part === 3) {
 await real(null); await page.mouse.wheel(0, 40); say(await page.evaluate(() => !window.audio.c), 'scrolling alone does not start the sound'); await page.keyboard.down('KeyW'); await page.waitForTimeout(900); say(await page.evaluate(() => window.audio.c?.state === 'running'), 'the first key starts it');
 await page.keyboard.up('KeyW');
 await real(null); await page.keyboard.press('KeyM'); await page.waitForTimeout(4200); say(await page.evaluate(() => window.audio.muted && window.audio.out.gain.value < .001), 'silence asked for with the first key stays'); await page.keyboard.press('KeyM'); await page.waitForTimeout(1500); say(await page.evaluate(() => window.audio.out.gain.value > .7), 'and is taken back'); await page.keyboard.down('KeyW');
@@ -78,4 +84,5 @@ await page.keyboard.press('Digit5'); await page.waitForTimeout(100); await page.
 // a change of mind while the name of the next world is on the paper
 for (const [to, want, name] of [[6, 'disc', 'The Disc Without Edge'], [1, 'canal', 'The Perpetual Canal']]) { const r = await page.evaluate(async (to) => { const g = window.game; g.go(3); let n = 0; while (g.named === null && n++ < 200) g.update(1 / 60); g.go(to); for (let i = 0; i < 3; i++) g.update(1 / 60); n = 0; while ((!g.ready || g.leaving) && n++ < 1200) await new Promise(requestAnimationFrame); return { key: g.world.key, name: document.querySelector('#ttl b').textContent }; }, to); say(r.key === want && r.name === name, `another mind on bare paper: ${name}`, JSON.stringify(r)); }
 { const n = await page.evaluate(async () => { let up = 0; const c = AudioNode.prototype.connect, d = AudioNode.prototype.disconnect; const live = new Set(); AudioNode.prototype.connect = function (n, ...a) { if (Object.values(window.audio.chans).some((q) => q.dry === n) && this instanceof GainNode && Object.values(window.audio.buses).includes(this)) { live.add(this); up++; } return c.call(this, n, ...a); }; AudioNode.prototype.disconnect = function (...a) { live.delete(this); return d.apply(this, a); }; for (let i = 0; i < 6; i++) window.audio.scene(); await new Promise((r) => setTimeout(r, 3600)); AudioNode.prototype.connect = c; AudioNode.prototype.disconnect = d; return [up, live.size, Object.keys(window.audio.buses).length]; }); say(n[1] <= n[2], 'sounds of worlds left behind are let go', JSON.stringify(n)); }
+}
 if (errors.length) { bad++; console.log('ERRORS', [...new Set(errors)].slice(0, 4).join('\n')); } await browser.close(); process.exit(bad ? 1 : 0);
