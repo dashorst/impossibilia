@@ -14,13 +14,14 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 | W A S D | walk; A and D turn as well until the view has been turned with the mouse, and then step aside (the folio settles it) |
 | Shift | run |
 | Space | jump |
-| Drag, or Q E R F | look around |
-| Scroll | step back until the whole structure is in view |
+| Drag, or Q E | look around |
+| Scroll, or R F | step back until the whole structure is in view, or come closer |
 | 1 to 0 | go to another place |
 | Tab | the folio: what was found, and hints for what was not |
 | H | back to the door of this place |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
+| ? or K | a drawn keyboard with what every key does; the keys light up when they are pressed |
 
 Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
 
@@ -48,7 +49,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/lost.mjs [worlds]` | Where does somebody who walks about without a plan get stuck, and does the camera keep them in sight? |
 | `tools/eye.mjs [worlds] [--route] [--player l\|k]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens or over half the picture, a view that swings? The keys are those of one of two players. |
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
-| `tools/held.mjs [worlds] [places]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
+| `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
+| `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |
 | `tools/ends.mjs [worlds]` | Does anybody running along an edge end up inside the wall that stands on it? |
 | `tools/climb.mjs` | How many laps of the first stair does it take somebody who climbs it untidily before it pays off? |

@@ -2,6 +2,7 @@ import { DOZEN, frame, KEYS, type Game } from './game';
 import { ORDER, PLATES } from './world';
 import { CLUES } from '../worlds/clues';
 import { plateOf } from './sheet';
+import { Keyboard } from './keyboard';
 
 export const NAMES = ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'];
 /** Where the ten plates lead. */
@@ -37,8 +38,9 @@ interface Line { s: string; wonder: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
   private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
+  /** What every key does, for whoever asks. */ readonly board: Keyboard;
   constructor(private g: Game) {
-    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+    this.board = new Keyboard(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
     document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true;
     g.on('loading', (e) => this.measure(e.part)); g.canvas.addEventListener('pointerdown', () => { this.clicks++; });
@@ -62,11 +64,11 @@ export class Ui {
     this.left = left; if (n === this.lesson) return; this.lesson = n; this.keys.classList.toggle('on', n > 0); this.keys.classList.toggle('first', n === 1); if (!n) return;
     const cap = (text: string, ...codes: string[]) => { const e = document.createElement('u'); e.textContent = text; e.dataset.codes = codes.join(' '); return e; }, row = (...x: (Node | string)[]) => { const p = document.createElement('p'); p.append(...x); return p; }, set = document.createElement('span'); set.className = 'set';
     set.append(cap('↑', 'ArrowUp', 'KeyW'), cap('←', 'ArrowLeft', 'KeyA'), cap('↓', 'ArrowDown', 'KeyS'), cap('→', 'ArrowRight', 'KeyD'));
-    this.keys.replaceChildren(...(n === 1 ? [row(set, 'on your keyboard: walk and turn'), row(cap('Enter', 'Enter'), 'or sit back and watch')] : [row(cap('Space', 'Space'), 'jump', cap('Shift', 'ShiftLeft', 'ShiftRight'), 'run', cap('Tab', 'Tab'), 'hints, and all places'), row('Drag the mouse to look round, scroll to step back and see it whole')]));
+    this.keys.replaceChildren(...(n === 1 ? [row(set, 'on your keyboard: walk and turn'), row(cap('Enter', 'Enter'), 'or sit back and watch', cap('?', 'Slash'), 'all the keys')] : [row(cap('Space', 'Space'), 'jump', cap('Shift', 'ShiftLeft', 'ShiftRight'), 'run', cap('Tab', 'Tab'), 'hints, and all places', cap('?', 'Slash'), 'all the keys'), row('Drag the mouse to look round, scroll to step back and see it whole')]));
   }
   /** Somebody who has never walked here is shown which keys do it until they have. So is whoever only clicks and gets nowhere. */
   private teach(dt: number) {
-    const g = this.g, k = g.walker, d = Math.abs(k.travelled - this.was); this.was = k.travelled; if (g.watch.on || g.leaving || g.print) { this.show(0); this.clicks = 0; return; }
+    const g = this.g, k = g.walker, d = Math.abs(k.travelled - this.was); this.was = k.travelled; if (g.watch.on || g.leaving || g.print || this.board.on) { this.show(0); this.clicks = 0; return; }
     const goes = g.input.held('ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD'); if (goes && d < 1) this.paced += d; this.stood = goes ? 0 : this.stood + dt; if (goes) this.clicks = 0;
     if (!g.save.walks) { if (this.paced > 6) { g.save.walks = true; g.persist(); this.show(2, 14); } else this.show(1); } else if (this.clicks > 2 && this.stood > 8) { this.clicks = 0; this.show(1, 9); } else if ((this.left -= dt) < 0) this.show(0);
     if (this.lesson) for (const e of this.keys.querySelectorAll('u')) e.classList.toggle('down', g.input.held(...(e.dataset.codes ?? '').split(' ')));
@@ -88,9 +90,11 @@ export class Ui {
   /** A name in ink on bare paper, for as long as a world is being built. */
   card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
   private title(a: string, b: string, t = b ? 6.5 : 4, end = false) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.ttl.classList.toggle('end', end); this.t = t; }
+  /** The drawn keyboard, instead of the folio if that is open. */
+  help() { const on = this.open || !this.board.on; this.toggle(false); this.board.show(on); }
   get open() { return this.folio.classList.contains('on'); }
   /** A closed folio takes nothing: a picture that kept the focus would answer to the next jump. */
-  toggle(on = !this.open) { const was = this.open; if (on && !was) this.held = this.g.input.locked; if (on) { this.told.add('folio').add('more'); this.fill(); } this.folio.classList.toggle('on', on); this.folio.inert = !on; if (!on) this.g.canvas.focus(); this.g.input.rest(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } else if (was && this.held) this.g.input.lock(); }
+  toggle(on = !this.open) { const was = this.open; if (on && !was) this.held = this.g.input.locked; if (on) { this.told.add('folio').add('more'); this.board.show(false); this.fill(); } this.folio.classList.toggle('on', on); this.folio.inert = !on; if (!on) this.g.canvas.focus(); this.g.input.rest(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } else if (was && this.held) this.g.input.lock(); }
   private fill() {
     const mk = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
     const picture = (i: number, key: string, part: number) => { const im = mk('div', 'im'), put = (c: string, url: string) => { const e = mk('i', c); e.style.backgroundImage = `url(${url})`; im.append(e); return e; }, print = this.g.prints.get(key), frame = this.g.prints.get(`${key}.frame`); put(`far${part >= 1 ? ' all' : key === 'paper' ? ' deep' : ''}`, plateOf(i)); if (print && part && part < 1) put('pr', print).style.setProperty('--f', `${Math.round(part * 100)}%`); if (frame) put('fr', frame); return im; };
@@ -103,7 +107,7 @@ export class Ui {
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
     const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? x.line : said ? plain : hint)); if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
-    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Every twelve you carry hold a step in the air, wherever they come from. In the plate itself four hold one more, eight hold two and turn your lamp towards the rest, and all twelve hold as many as you like and frame its print. Your lamp also leans towards something when you have found nothing for a while. The number keys go straight to a plate. Shift runs, Space jumps, the arrow keys walk and turn, H goes back to the door, M is silence.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come. The folio draws that line under the hint.`);
+    const q = mk('p', '', `The circles are impossibilities, the strokes are tiles. Every twelve you carry hold a step in the air, wherever they come from. In the plate itself four hold one more, eight hold two and turn your lamp towards the rest, and all twelve hold as many as you like and frame its print. Your lamp also leans towards something when you have found nothing for a while. The number keys go straight to a plate, and ? shows what every key does.${g.printable ? ` P shows this plate as a print${g.framed ? ', and again in white on black' : ''}.` : ''} When something has to be kept up, the tape on your back pays out and glows as far as you have come. The folio draws that line under the hint.`);
     const end = document.createElement('p'); end.className = 'end'; const tiles = this.g.carried; end.textContent = `Ten plates, sixty impossibilities, ${tiles < 120 ? `${tiles} of 120` : 'all 120'} tiles. None of it can be built.`;
     // the last sheet lies there from the beginning, blank for as long as the plates are not all finished
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)).length, on = mk('button', `on${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`); on.append(open ? picture(PLATES, 'coda', g.save.found.coda ? 1 : 0) : mk('div', 'im'), mk('span', '', open ? LAST : `An eleventh sheet, still blank. ${left === PLATES ? 'It belongs to whoever finishes all ten.' : `${COUNT[left]} ${left > 1 ? 'plates' : 'plate'} to go.`}`)); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else (on as HTMLButtonElement).disabled = true;
@@ -112,7 +116,7 @@ export class Ui {
   /** To watch instead of walk, what A and D do, and the way back to the beginning. That asks once, and what it offers first is to leave everything as it is. */
   private again() {
     const p = document.createElement('p'), line = (text: string, f: () => void, c = '') => Object.assign(document.createElement('button'), { textContent: text, onclick: f, className: c }); p.className = 'again';
-    const ask = () => { const keep = line('Keep everything', rest); p.replaceChildren('Everything you found, every tile and every print would be gone for good.', keep, line('Start over', () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, rest = () => p.replaceChildren(line(g.watch.on ? 'Walk yourself' : 'Sit back and watch', () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), line(g.input.steps ? 'A and D step aside' : 'A and D turn the view', () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), ...(g.watch.on ? [] : [line('Start over', ask)]));
+    const ask = () => { const keep = line('Keep everything', rest); p.replaceChildren('Everything you found, every tile and every print would be gone for good.', keep, line('Start over', () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, rest = () => p.replaceChildren(line(g.watch.on ? 'Walk yourself' : 'Sit back and watch', () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), line(g.input.steps ? 'A and D step aside' : 'A and D turn the view', () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), line('What the keys do', () => this.help()), ...(g.watch.on ? [] : [line('Start over', ask)]));
     rest(); return p;
   }
   /** Only a finished plate can be printed, and the place behind the last one. */
@@ -123,7 +127,7 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.frame(); this.teach(dt); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; this.frame(); this.teach(dt); this.board.update(); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
     if (g.lured && g.index < PLATES) this.once('led', 'Your lamp keeps drifting off to one side. There is something over there.');

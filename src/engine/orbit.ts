@@ -105,11 +105,14 @@ export class Orbit {
     const pull = Math.min(1, Math.max(still ? LEAST / this.dist : 0, far / this.dist)); this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 40 : this.past || before ? 16 : this.room ? 9 : 2.6)));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
+    this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (this.dip > 1e-4) this.cam.rotateX(-this.dip);
     // close by the lens is wider, so that there is still something to see beside the walker
     this.lens += (s.fov + 15 * (1 - THREE.MathUtils.smoothstep(this.reach, 1.2, 3.6)) - this.lens) * (1 - Math.exp(-dt * 5)); this.cam.fov = this.lens;
     // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
     this.front = Math.max(.08 + .16 * THREE.MathUtils.smoothstep(this.reach, 3.5, 7), this.dist > 30 ? this.dist * .0107 : 0); this.cam.near = Math.max(.03, this.front * w.scale); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
+  /** How far the eye should look down past what it looks at, in radians, when something covers the lower part of the picture. */
+  low = 0; private dip = 0;
   /** How close to the eye something is still drawn, for a walker of size 1. */
   front = .08;
   /** Comes round behind whoever walks on. Whoever walks towards the eye wants to be seen from the front and is left alone. */

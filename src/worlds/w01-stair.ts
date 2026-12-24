@@ -246,6 +246,8 @@ export function stairWorld(game: Game): World {
   let bound = 1;
   /** Speed along a way between two railings. Who pushes against one of them goes on along it, slower. */
   const along2 = (k: Walker, wish: THREE.Vector3, d: THREE.Vector3, o: THREE.Vector3, v: number, lim: number) => { const w = wish.dot(d), sp = Math.hypot(k.vel.x, k.vel.z); if (Math.abs(w) > .15) bound = Math.sign(w); const leans = Math.abs(v) > lim - .03 && wish.dot(o) * v > .1; return leans && Math.abs(w) < .45 ? bound * .45 * sp : k.vel.dot(d); };
+  /** Between two railings. Who comes in right beside one of them is not moved over at once. */
+  const between = (v: number, by: number, lim: number, dt: number) => { const to = v + by, most = Math.max(lim, Math.abs(v) - .9 * dt); return Math.max(-most, Math.min(most, to)); };
   const nearCover = (e: number) => { const lo = ring.seam - 4; return lo + mod(e - lo, 4); };
   const bridgeP = (e: number, t: number, v: number, out = new THREE.Vector3(), up = 0) => { const A = cornerOut(e), B = bridgeA[e], n = CORNER[e].clone().normalize(), sd = new THREE.Vector3(-n.z, 0, n.x); return out.lerpVectors(A, B, t).addScaledVector(sd, v).setY((A.y + up) * (1 - t) * (1 - t) - Math.sin(t * Math.PI) * .55); };
   /** A point on a flight, on top of the tread that is there. */
@@ -362,7 +364,7 @@ export function stairWorld(game: Game): World {
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
       stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; const lim = W / 2 - .42; if (place.on !== 'landing' || wish.dot(CORNER[mod(place.base, 4)]) > -.82 * CORNER[0].length()) knock = 0;
       if (place.on === 'flight') {
-        const f = Math.floor(place.s), e = mod(f, 4); place.s += along2(k, wish, DIR[e], OUT[e], place.v, lim) * dt / SIDE * ring.pace(e); place.v = clamp(place.v + k.vel.dot(OUT[e]) * dt, lim); const u = (place.s - f) * SIDE;
+        const f = Math.floor(place.s), e = mod(f, 4); place.s += along2(k, wish, DIR[e], OUT[e], place.v, lim) * dt / SIDE * ring.pace(e); place.v = between(place.v, k.vel.dot(OUT[e]) * dt, lim, dt); const u = (place.s - f) * SIDE;
         if (u < W / 2) place = { on: 'landing', base: f, q: DIR[e].clone().multiplyScalar(u).addScaledVector(OUT[e], place.v) };
         else if (u > SIDE - W / 2) place = { on: 'landing', base: f + 1, q: DIR[e].clone().multiplyScalar(u - SIDE).addScaledVector(OUT[e], place.v) };
       } else if (place.on === 'landing') {
@@ -373,14 +375,15 @@ export function stairWorld(game: Game): World {
         if (q.dot(n) > W * .5 - .1 && Math.abs(q.dot(sd)) < .85) place = { on: 'bridge', e, t: .015, v: q.dot(sd) };
         else if (down && q.dot(n) < -W * .47 && Math.abs(q.dot(sd)) < .7 && (knock += dt) > .15) {   // only who means it: cutting the corner on the way up is not going down to the garden
             knock = 0; place = { on: 'helix', e }; anchor = e; ring.solve(anchor, eye); k.pos.copy(CORNER[e]).add(q).setY(0); helixAt(e).board(k.pos, 0); return; }
-        else if (an > W / 2 && Math.abs(q.dot(OUT[e])) < lim + .25) place = { on: 'flight', s: place.base + (an + 1e-3) / SIDE, v: clamp(q.dot(OUT[e]), lim) };
-        else if (ap > W / 2 && Math.abs(q.dot(OUT[pe])) < lim + .25) place = { on: 'flight', s: place.base - (ap + 1e-3) / SIDE, v: clamp(q.dot(OUT[pe]), lim) };
-        else { const m = W / 2 - .3, open = (d: number, o: number) => Math.abs(q.dot(OUT[d])) < lim + .1 ? W / 2 + .1 : o; // rails close every side that no flight leaves from
-          const x = DIR[e], y = DIR[pe]; const a = Math.max(-m, Math.min(open(e, m), an)), b = Math.max(-m, Math.min(open(pe, m), ap)); q.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, -b);
+        else if (an > W / 2 && Math.abs(q.dot(OUT[e])) < lim + .25) place = { on: 'flight', s: place.base + (an + 1e-3) / SIDE, v: q.dot(OUT[e]) };
+        else if (ap > W / 2 && Math.abs(q.dot(OUT[pe])) < lim + .25) place = { on: 'flight', s: place.base - (ap + 1e-3) / SIDE, v: q.dot(OUT[pe]) };
+        else { const m = W / 2 - .3, wide = lim + .25, open = (across: number) => Math.abs(across) < wide ? W / 2 + .1 : m; // rails close every side that no flight leaves from. A flight is as wide as the landing, or somebody right on the edge stands before the end of a railing for good
+          const mouth = before.dot(DIR[e]) > m ? 1 : -before.dot(DIR[pe]) > m ? -1 : 0;   // who is already between the ends of two railings does not drift out of there again
+          const within = () => { let a = q.dot(DIR[e]), b = -q.dot(DIR[pe]); if (mouth > 0) b = Math.min(b, wide - .01); if (mouth < 0) a = Math.min(a, wide - .01); const to = open(b), on = open(a); a = Math.max(-m, Math.min(to, a)); b = Math.max(-m, Math.min(on, b)); q.set(0, 0, 0).addScaledVector(DIR[e], a).addScaledVector(DIR[pe], -b); }; within();
           // between two railings somebody is led to the way out that lies closest to where they are pushing
-          if (wish.lengthSq() > .1 && q.distanceTo(before) < .3 * sp * dt && sp > .3) { const outs = [DIR[e].clone().multiplyScalar(W / 2 + .3), DIR[pe].clone().multiplyScalar(-W / 2 - .3), n.clone().multiplyScalar(W / 2 + .2), ...(down && wish.dot(n) < -.93 ? [n.clone().multiplyScalar(-W / 2 - .2)] : [])], to = outs.sort((a, b) => b.clone().normalize().dot(wish) - a.clone().normalize().dot(wish))[0].sub(q); if (to.lengthSq() > .01) q.addScaledVector(to.normalize(), .5 * sp * dt); } }
+          if (wish.lengthSq() > .1 && q.distanceTo(before) < .3 * sp * dt && sp > .3) { const outs = [DIR[e].clone().multiplyScalar(W / 2 + .3), DIR[pe].clone().multiplyScalar(-W / 2 - .3), n.clone().multiplyScalar(W / 2 + .2), ...(down && wish.dot(n) < -.93 ? [n.clone().multiplyScalar(-W / 2 - .2)] : [])], to = outs.sort((a, b) => b.clone().normalize().dot(wish) - a.clone().normalize().dot(wish))[0].sub(q); if (to.lengthSq() > .01) { q.addScaledVector(to.normalize(), .5 * sp * dt); within(); } } }
       } else if (place.on === 'bridge') {
-        const n = CORNER[place.e].clone().normalize(), L = bridgeA[place.e].distanceTo(cornerOut(place.e)); place.t += along2(k, wish, n, side(place.e), place.v, .6) * dt / L; place.v = clamp(place.v + k.vel.dot(side(place.e)) * dt, .6);
+        const n = CORNER[place.e].clone().normalize(), L = bridgeA[place.e].distanceTo(cornerOut(place.e)); place.t += along2(k, wish, n, side(place.e), place.v, .6) * dt / L; place.v = between(place.v, k.vel.dot(side(place.e)) * dt, .6, dt);
         if (place.t > .995) { const e = place.e, v = place.v; place = { on: 'ground' }; anchor = e; ring.solve(anchor, eye); k.pos.copy(bridgeA[e]).addScaledVector(n, .25).addScaledVector(side(e), v).setY(.02); if (cameFrom >= 0 && cameFrom !== e) byStair.add(pair(cameFrom, e)); walked = [e]; joined(gm); return; }
         if (place.t < .005) { const e = place.e; enterLanding(e, n.clone().multiplyScalar(W * .5 - .3).addScaledVector(side(e), place.v)); }
       }
