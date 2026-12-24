@@ -66,7 +66,7 @@ export class Game {
   private catchFall(dt: number) {
     const k = this.walker, now = () => ({ p: k.pos.clone(), up: k.up.clone(), fwd: k.fwd.clone() });
     if (k.grounded) { this.fallen = 0; this.returning = false; if (k.body) return; const [last] = this.steps, d = last ? last.p.distanceTo(k.pos) / k.scale : 1e9; if (d > 6) this.steps = [now(), now()]; else if (d > 1.5) this.steps = [now(), last]; return; }
-    if (k.vy < 0) this.fallen += dt; if (this.fallen > (this.world.fall ?? 2.2) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
+    if (k.vy < 0) this.fallen += dt; const long = this.world.fall ?? 2.2; if (this.fallen > long && !(this.fallen < long + LANDS && this.under()) && this.pending === null) { this.pending = this.index; if (this.returning) this.steps = [this.door, this.door]; }   // where they fall twice nobody can stand
   }
   private feelStuck(trying: boolean, dt: number) {
     const k = this.walker; if (k.body || !k.grounded || this.pending !== null || (this.world.slides?.(this) ? Math.abs(k.travelled - this.went) > 6 : k.pos.distanceTo(this.from) > 2 * k.scale)) { this.from.copy(k.pos); this.went = k.travelled; this.tried = 0; return; }
@@ -143,9 +143,11 @@ export class Game {
   get treads() { const n = this.save.tiles[this.world.key]?.length ?? 0; return n >= 3 * STEP ? Infinity : Math.floor(n / STEP) + Math.floor(this.carried / DOZEN); }
   /** Tiles from all plates together. */
   get carried() { return KEYS.reduce((n, k) => n + (this.save.tiles[k]?.length ?? 0), 0); }
+  /** Whether whoever is falling will come down on something. */
+  private under() { const k = this.walker, h = this.world.collider?.cast?.(k.pos.clone().addScaledVector(k.up, .5 * k.scale), k.up.clone().negate(), 160 * k.scale); return !!h && h.n.dot(k.up) > .4; }
   /** Tiles come together under the feet of whoever jumps while in the air. */
   private stepUp() {
-    const k = this.walker, a = this.tread; this.spare--; a.p.copy(k.pos).addScaledVector(k.up, -.06 * k.scale); a.s = k.scale; a.t = 0; a.q.setFromUnitVectors(Y, k.up);
+    const k = this.walker, a = this.tread; this.spare--; this.fallen = 0; a.p.copy(k.pos).addScaledVector(k.up, -.06 * k.scale); a.s = k.scale; a.t = 0; a.q.setFromUnitVectors(Y, k.up);
     if (this.world.again) this.world.again(this); else k.vy = k.jumpSpeed * k.scale;
     this.emit('jump', {}); [4, 7].forEach((note, i) => this.emit('chime', { note, far: i > 0, level: .5 }));
   }
@@ -295,6 +297,8 @@ const develop = (x: CanvasRenderingContext2D, w: number, h: number) => {
 const TALLY = 2.3, TURN = new THREE.Quaternion(), smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** So far from where the jump began the air holds nobody any more. */
 const CEILING = 60;
+/** Whoever falls long, but towards something to land on, gets this many seconds more. */
+const LANDS = 5;
 /** So many tiles, from whatever plate, make a step in the air everywhere. */
 export const DOZEN = 12;
 /** So many tiles of a plate make a step in the air there: where they lie round the foot, and how each is turned. */
