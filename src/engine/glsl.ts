@@ -37,19 +37,22 @@ float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 /**
  * What covers the walker in the picture fades, in the shape of their outline, and so does what hangs right before the lens.
  * The nearer the lens something stands between eye and walker, the more of the picture it takes, so the wider it fades: a roof, an arch, a pillar. A ceiling or a wall that has both on the same side of it is not between them.
+ * A rail, a rope or a post hides nobody. Those stay whole, unless one hangs so near the lens that it would.
  * Nothing is cut. Walls hold the eye on the walker's side of them, so this is for what the eye may pass: posts, railings, branches, awnings.
  * uCut: how close to the lens leaves and cloth are gone, on or off. Anything else gives way only when it all but touches it.
  */
 export const STAYS = /* glsl */ `
 uniform vec4 uCut, uFeet;
-float stays(vec3 w, vec3 n, bool leaf, bool inner){
+const float THIN = 4.;
+float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), up = dot(w, uFeet.xyz) - uFeet.w;
   // where it is seen, measured beside the walker and in outlines of the walker
   vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); u /= max(length(u), .2); float y = dot(o, u);
   float between = leaf ? 1. : smoothstep(-.3 * uUnit, .2 * uUnit, -dot(uFocus - w, n) * sign(dot(uEye - w, n)));   // the sides of a post go with its front
-  float a = smoothstep(1., 1.45, length(vec2(length(o - u * y) / .6, y / 1.05)) / (1. + uCut.z * between * (fl / max(t, .15 * fl) - 1.)));
+  float a = smoothstep(1., 1.45, length(vec2(length(o - u * y) / .6, y / 1.05)) / (1. + (thin ? 0. : uCut.z * between * (1. - smoothstep(.4, .7, t / fl)) * (fl / max(t, .15 * fl) - 1.))));
+  if (thin) a = max(a, smoothstep(.2, .35, t / fl));
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
-  if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3 * uUnit, up));   // the ground they stand on
+  if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - (dot(n, uFeet.xyz) > .93 ? smoothstep(.75, 1.15, up / uUnit) : smoothstep(0., .3, up / uUnit)));   // the ground they stand on, and floors and treads they have just come down from: those hide no more than their legs
   return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
 }
 /** Of a crown between eye and walker most of the picture opens up: what is near the eye goes altogether, further on the leaves stay round the edges. From far off the tree is what one looks at, and it stays whole, but for what hangs right before the lens. */

@@ -222,7 +222,7 @@ const FINISH = /* glsl */ `{
 }`;
 
 /** The cut-out that keeps the walker in sight, but never through the ground they stand on, nor through the slope they come down. */
-const CUT = /* glsl */ `left = uCut.y > .5 && vW.y > uFocus.y - .75 && (vN.y < .8 || vW.y > uFocus.y + 1.8) ? stays(vW, vN, false, false) : 1.;`;
+const CUT = /* glsl */ `left = uCut.y > .5 && vW.y > uFocus.y - .75 && (vN.y < .8 || vW.y > uFocus.y + 1.8) ? stays(vW, vN, false, vMat.x > 2., false) : 1.;`;
 const base = (ws: WorldShader, o: InkOptions): InkMaterial => inkMaterial(ws, { grain: .25, hatch: 0, ...o, solid: true, common: `${COMMON}\n#ifndef attribute\n${PRESS}\n#endif\n${o.common ?? ''}`, vertex: `vE = aEdge; vFlat = 0.;${o.vertex ?? ''}`, surface: `${o.solid ? '' : CUT}${o.surface ?? ''}`, finish: FINISH + (o.finish ?? '') });
 /** Solid things. */
 export const solidPrint = (ws: WorldShader, o: InkOptions = {}) => base(ws, o);

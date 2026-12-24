@@ -6,6 +6,8 @@ type C = THREE.ColorRepresentation;
 
 export interface Paint { color?: C; rough?: number; glow?: number; flex?: number; pattern?: number; vary?: number; collide?: boolean }
 
+/** Added to the roughness of what is thin, for the shader to tell. */
+export const THIN = 4;
 /**
  * Accumulates coloured, bevelled geometry plus a separate, simpler collision soup.
  * All shapes are placed through a matrix stack, so a kit piece can be built once and stamped anywhere.
@@ -18,6 +20,8 @@ export class Geo {
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private p: Required<Paint> = { color: '#cbb89a', rough: 0.85, glow: 0, flex: 0, pattern: 0, vary: 0.06, collide: true };
   private c = new THREE.Color('#cbb89a');
+  /** Whether the piece being made is a rail, a rope or a post: long, and too thin for somebody to be hidden by it. */
+  private thin = false;
   readonly rnd: Rng;
   constructor(seed = 1) { this.rnd = rng(seed); }
 
@@ -34,9 +38,10 @@ export class Geo {
   private shade() { const k = 1 + (this.rnd() - .5) * 2 * this.p.vary, h = (this.rnd() - .5) * this.p.vary * .35; return [this.c.r * (k + h), this.c.g * k, this.c.b * (k - h)] as const; }
   private vert(v: THREE.Vector3, n: THREE.Vector3, c: readonly number[], flex = this.p.flex) {
     this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(c[0], c[1], c[2]);
-    this.mat.push(this.p.rough, this.p.glow, flex, this.p.pattern);
+    this.mat.push(this.p.rough + (this.thin ? THIN : 0), this.p.glow, flex, this.p.pattern);
     return this.pos.length / 3 - 1;
   }
+  private slim(yes: boolean, f: () => void) { this.thin = yes; f(); this.thin = false; }
   /** Raw indexed mesh in local space. `flex` per vertex is optional. */
   mesh(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, o: { collide?: boolean; flex?: ArrayLike<number>; colors?: ArrayLike<number> } = {}) {
     const m = this.m, nm = new THREE.Matrix3().getNormalMatrix(m), c = this.shade(), b = this.pos.length / 3, v = new V3(), n = new V3();
@@ -87,7 +92,7 @@ export class Geo {
       }
     }
     if (b > 0) for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const q = [sx, sy, sz]; tri(g(0, q), g(1, q), g(2, q)); }
-    this.mesh(P, N, I);
+    const [least, middle, most] = [w, h, d].sort((p, q) => p - q), k = this.m.getMaxScaleOnAxis(); this.slim(least * k <= .15 && middle * k <= .36 && most > 3 * middle, () => this.mesh(P, N, I));
     if (collide) this.hull(w, h, d, x, y, z);
     return this;
   }
@@ -120,8 +125,9 @@ export class Geo {
     }
     const w = seg + 1;
     for (let i = 0; i < rows.length; i += 2) for (let j = 0; j < seg; j++) { const a = i * w + j, b = a + 1, c = a + w, d = c + 1; I.push(a, c, b, b, c, d); }
-    this.mesh(P, N, I, { flex: F });
-    if (o.collide ?? this.p.collide) { const R = Math.max(...profile.map((q) => q[0])); this.hullCyl(R, y1 - y0, y0); }
+    const R = Math.max(...profile.map((q) => q[0])), k = this.m.getMaxScaleOnAxis(); let mean = 0; for (let i = 1; i < n; i++) mean += (profile[i][0] + profile[i - 1][0]) / 2 * (profile[i][1] - profile[i - 1][1]) / ((y1 - y0) || 1e-6);
+    this.slim(R * k <= .2 && Math.abs(mean) * k <= .08 && Math.abs(y1 - y0) > 6 * Math.abs(mean), () => this.mesh(P, N, I, { flex: F }));
+    if (o.collide ?? this.p.collide) { this.hullCyl(R, y1 - y0, y0); }
     return this;
   }
   hullCyl(r: number, h: number, y = 0, seg = 8) {
@@ -172,7 +178,7 @@ export class Geo {
       for (let j = 0; j < seg; j++) { P.push(P[(o0 + j) * 3], P[(o0 + j) * 3 + 1], P[(o0 + j) * 3 + 2]); N.push(t.x, t.y, t.z); F.push(F[o0]); }
       for (let j = 1; j < seg - 1; j++) i ? I.push(b, b + j, b + j + 1) : I.push(b, b + j + 1, b + j);
     }
-    return this.mesh(P, N, I, { flex: F, collide: o.collide ?? false });
+    this.slim(Math.max(...pts.map((_, i) => R(i / (n - 1)))) * this.m.getMaxScaleOnAxis() <= .08, () => this.mesh(P, N, I, { flex: F, collide: o.collide ?? false })); return this;
   }
 
   get empty() { return this.pos.length === 0; }

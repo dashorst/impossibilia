@@ -111,7 +111,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
     side: o.side ?? THREE.FrontSide,
     vertexColors: true,
     vertexShader: `${COMMON}${VERT}${o.body ? `VARY float vLeft;${STAYS}\n` : ''}${warp}${o.common ?? ''}
-      void main(){ ${vertexBody} ${o.body ? `vLeft = uCut.y > .5 ? stays(warp(${o.body}), vec3(0., 1., 0.), true, false) : 1.;` : ''} ${warpBody}
+      void main(){ ${vertexBody} ${o.body ? `vLeft = uCut.y > .5 ? stays(warp(${o.body}), vec3(0., 1., 0.), true, false, false) : 1.;` : ''} ${warpBody}
         vW = wp; vN = wn;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); gl_Position.z -= lead * gl_Position.w;
       }`,
@@ -119,10 +119,10 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
       void main(){
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
-        if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, vMat.x > 2., !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
-        s.albedo = vCol * uTint; s.rough = sat(vMat.x + uM.x); s.emissive = s.albedo * vMat.y;
+        s.albedo = vCol * uTint; s.rough = sat(vMat.x - (vMat.x > 2. ? THIN : 0.) + uM.x); s.emissive = s.albedo * vMat.y;
         s.hatch = uM.z; s.trans = uM.w; s.metal = 0.; s.ao = 1.; s.ink = -1.;
         // stone: broad stains, fine grain
         float g1 = texture(uNoise, vP * .13 + vSeed * 7.).r - .5;
@@ -194,9 +194,9 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
 }
 
 /** Unlit glow (lanterns, tesserae cores, fireflies). Written into the opaque pass so bloom picks it up. */
-export function glowMaterial(ws: WorldShader, color: THREE.ColorRepresentation, power = 4): InkMaterial {
+export function glowMaterial(ws: WorldShader, color: THREE.ColorRepresentation, power = 4, common?: string): InkMaterial {
   return inkMaterial(ws, {
-    color, hatch: 0, grain: 0, castShadow: false,
+    color, hatch: 0, grain: 0, castShadow: false, common,
     finish: `col = s.albedo * ${power.toFixed(2)} * (.75 + .5 * pow(nv, 1.5));`,
   });
 }
