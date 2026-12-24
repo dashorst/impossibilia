@@ -17,6 +17,8 @@ const SIDES = [.45, -.45, .95, -.95, 1.5, -1.5];
 const SOON: [number, number][] = [[.14, .9], [.3, 2.8]];
 /** Closest the eye comes to the walker, in metres, and below which distance the walker is no longer drawn. */
 const LEAST = .5; export const ALONE = .85;
+/** So thick, in metres, a trunk or a post may be that the eye looks past it. */
+const SLIGHT = .95;
 /** With less than this for longer than CAUGHT seconds, and open air on the far side of what is behind the walker, the eye goes and stands there. It comes back when there is at least FREE again. */
 const PINNED = 1.7, CAUGHT = .5, FREE = 3, /** How far to either side of the walker it has to be open for that, in metres. */ ROUND = 2;
 /** Nobody has steered for this many seconds: the eye comes round behind whoever walks on. Quickly where a wall leads them another way than they push, in radians per second, and slowly where they push aside themselves. */
@@ -158,11 +160,16 @@ export class Orbit {
     }
     return Math.max(.3, d / D);
   }
-  /** A railing or a post between eye and walker is seen past, and fades where it covers them; only walls, floors and ceilings push the camera in. */
+  /** Railings, posts and trees between eye and walker are seen past, and fade where they cover them; only walls, floors and ceilings push the camera in. Each of them is looked at by itself: along an avenue there may be many in a row. */
   private slight(w: Walker, col: Collider, back: THREE.Vector3, D: number, near: number) {
-    const far = col.cast(this.target.clone().addScaledVector(back, D), back.clone().negate(), D, true); if (!far || D - near - far.dist > .7 * w.scale) return false;
-    const side = back.clone().cross(this.up).normalize(), free = (o: THREE.Vector3, m: number) => !col.cast(this.target.clone().addScaledVector(o, m * w.scale), back, D, true);
-    return free(this.up, .9) || (free(side, .7) && free(side, -.7));
+    const s = w.scale, side = back.clone().cross(this.up).normalize(), on = (at: number) => this.target.clone().addScaledVector(back, at); let at = near;
+    for (let n = 0; n < 12; n++) {
+      // how thick it is. A guard is a sheet without any thickness, and what one comes to next is another thing
+      const out = col.cast(on(at + .01 * s), back, D - at, true), thick = out?.out ? out.dist + .01 * s : 0; if (thick > SLIGHT * s) return false;
+      const free = (o: THREE.Vector3, m: number) => !col.cast(on(at - .4 * s).addScaledVector(o, m * s), back, thick + .8 * s, true); if (!free(this.up, .9) && !(free(side, 1) && free(side, -1))) return false;
+      at += thick + .02 * s; const h = at < D ? col.cast(on(at), back, D - at, true) : null; if (!h) return true; if (Math.abs(h.n.dot(this.up)) > .55) return false; at += h.dist;
+    }
+    return false;
   }
   transform(M: THREE.Matrix4) { this.dir.transformDirection(M); this.up.transformDirection(M); this.target.applyMatrix4(M); this.cam.applyMatrix4(M); this.cam.scale.set(1, 1, 1); this.cam.updateMatrixWorld(); }
 }
