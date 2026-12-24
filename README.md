@@ -21,6 +21,7 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 | H | back to the door of this place |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
+| walk into a bench | sit down; any step gets you up again |
 | ? or K | a drawn keyboard with what every key does; the keys light up when they are pressed |
 
 Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
@@ -51,6 +52,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
 | `tools/lamp.mjs [worlds] [minutes]` | Does the lamp bring somebody who only follows it to things, or round in circles? |
+| `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |

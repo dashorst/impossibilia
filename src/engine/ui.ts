@@ -53,6 +53,7 @@ export class Ui {
     g.on('reeled', (e) => { if (!this.told.has('reeled')) this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'); else if (e.peak > .8) this.say('Nearly. The tape has run back.'); });
     g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air, and your lamp leans towards the four that are left.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.');
       if (g.carried % DOZEN === 0) this.say(g.carried === DOZEN ? 'Twelve tiles in all. From now on they hold a step in the air wherever you go.' : 'Another twelve. That is one more step in the air, wherever you go.'); });
+    g.on('sit', () => this.once('sit', 'Sit as long as you like. Any step gets you up again.'));
     g.on('near', (e) => { const c = CLUES[g.world.key]?.[e.id], s = c?.[1] || c?.[0]; if (s && !g.watch.on) this.say(`Here. ${s}`); });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
     g.on('close', () => { this.queue = []; this.title('Ten plates, sixty impossibilities.', 'None of it can be built.', 13, true); });
@@ -131,7 +132,7 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
     if (g.lured && g.index < PLATES) { if (g.led) this.once('led', 'Your lamp leans towards something you have not found yet. Walk that way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio.'); }

@@ -35,6 +35,9 @@ export class Avatar {
   /** A point in the world the head turns to, as far as a neck goes, or null to look about. */
   gaze: THREE.Vector3 | null = null; private look = V();
   /** Something the surveyor holds, in the frame of the body: y up, z ahead, the feet at 0. */ carry(m: THREE.Mesh) { m.frustumCulled = false; this.body.add(m); }
+  /** How far they sit, 0 to 1, and how high the seat is. */ sit = 0; seat = .5;
+  /** The cloak of somebody who sits: behind them it lies on the seat, before them it goes over the knees and hangs down. */
+  private drape(t: THREE.Vector3) { if (!this.sit) return t; const front = THREE.MathUtils.smoothstep(t.z, -.12, .14), low = 1 - THREE.MathUtils.smoothstep(t.y, .5, .78), lie = this.seat + .1 + .06 * t.y; t.z += this.sit * low * (front * .34 - (1 - front) * .02); t.y += this.sit * (1 - front) * Math.max(0, lie - t.y); return t; }
   private uPay = { value: 0 }; /** How much of the tape is out, 0 to 1. */ set pay(v: number) { this.uPay.value = v; }
   private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
@@ -110,7 +113,7 @@ export class Avatar {
     const up = this.up, f = this.fwd, r = V().crossVectors(up, f).normalize(), sp = w.speed;
     this.phase += sp * dt * 1.15; const run = Math.min(1, Math.max(0, (sp - 3.4) / 3)), mv = Math.min(1, sp / 2);
     const bob = w.grounded ? Math.abs(Math.sin(this.phase * Math.PI)) * .045 * mv * (1 + run) - .03 * mv : .03;
-    const hipT = w.pos.clone().addScaledVector(up, bob * s); if (first) this.hip.copy(hipT); const dh = hipT.clone().sub(this.hip); if (dh.length() > 2.5 * s) this.hip.copy(hipT); else { const vert = dh.dot(up); this.hip.addScaledVector(dh.addScaledVector(up, -vert), 1).addScaledVector(up, vert * (1 - Math.exp(-dt * 13))); }
+    const hipT = w.pos.clone().addScaledVector(up, (bob - .12 * this.sit) * s); if (first) this.hip.copy(hipT); const dh = hipT.clone().sub(this.hip); if (dh.length() > 2.5 * s) this.hip.copy(hipT); else { const vert = dh.dot(up); this.hip.addScaledVector(dh.addScaledVector(up, -vert), 1).addScaledVector(up, vert * (1 - Math.exp(-dt * 13))); }
     this.lean += ((mv * .07 + run * .16) - this.lean) * (1 - Math.exp(-dt * 6));
     const ub = up.clone().addScaledVector(f, this.lean).normalize(), fb = f.clone().addScaledVector(ub, -f.dot(ub)).normalize(), rb = V().crossVectors(ub, fb);
     const M = this.frame.makeBasis(rb, ub, fb).scale(V(s, s, s)).setPosition(this.hip);
@@ -124,7 +127,7 @@ export class Avatar {
     // feet: planted in the world, stepping when the body has moved on
     const stride = (.34 + run * .34) * s;
     this.foot.forEach((k, i) => {
-      const home = w.pos.clone().addScaledVector(r, k.side * .085 * s);
+      const home = w.pos.clone().addScaledVector(r, k.side * .085 * s).addScaledVector(f, .4 * this.sit * s);
       if (first) { k.at.copy(home); k.to.copy(home); k.t = 1; }
       const other = this.foot[1 - i];
       if (!w.grounded) { k.at.lerp(home.clone().addScaledVector(up, (i ? .16 : .04) * s).addScaledVector(f, (i ? .16 : -.12) * s), 1 - Math.exp(-dt * 14)); k.to.copy(k.at); k.t = 1; }
@@ -158,7 +161,7 @@ export class Avatar {
     const cp = this.cp, cv = this.cv, t = V(), p = V(), v = V(), up = this.up, f = this.fwd, legs = this.foot.map((k) => k.at), n = SEG * ROW;
     const wind = V(Math.sin(time * .9) * .5 + .3, 0, Math.cos(time * .7) * .5).addScaledVector(up, 0).multiplyScalar(1.1 * s), h = Math.min(dt, 1 / 30);
     for (let i = 0; i < n; i++) {
-      const r = (i / SEG) | 0, tt = r / (ROW - 1); t.fromArray(this.rest, i * 3);
+      const r = (i / SEG) | 0, tt = r / (ROW - 1); this.drape(t.fromArray(this.rest, i * 3));
       t.applyMatrix4(M);
       if (first || r === 0) { t.toArray(cp, i * 3); cv.fill(0, i * 3, i * 3 + 3); continue; }
       p.fromArray(cp, i * 3); v.fromArray(cv, i * 3);
@@ -166,7 +169,7 @@ export class Avatar {
       const flut = Math.sin(time * 7 + i * 1.7 + r) * .5 * (.25 + w.speed * .22) * tt;
       v.addScaledVector(t.sub(p), k * h).addScaledVector(wind, h * tt * 2.2).addScaledVector(f, flut * h * 2 * s).addScaledVector(up, -2.4 * h * s * tt).multiplyScalar(Math.exp(-h * (6.5 + 3 * (1 - tt))));
       p.addScaledVector(v, h);
-      const e = t.fromArray(this.rest, i * 3).applyMatrix4(M).sub(p), l = e.length(), lim = (.05 + tt * .3) * s; if (l > lim) p.addScaledVector(e, (l - lim) / l);
+      const e = this.drape(t.fromArray(this.rest, i * 3)).applyMatrix4(M).sub(p), l = e.length(), lim = (.05 + tt * .3) * s; if (l > lim) p.addScaledVector(e, (l - lim) / l);
       if (r > ROW - 5) for (const q of legs) { const dx = p.clone().sub(q), hh = dx.dot(up); if (hh > -.1 * s && hh < .75 * s) { dx.addScaledVector(up, -hh); const dl = dx.length(), R = .13 * s; if (dl < R) p.addScaledVector(dx, (R - dl) / Math.max(dl, 1e-4)); } }
       p.toArray(cp, i * 3); v.toArray(cv, i * 3);
     }

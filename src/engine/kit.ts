@@ -1,3 +1,4 @@
+import { seat } from './seat';
 import * as THREE from 'three';
 import { Geo, arc } from './geo';
 import { rng } from './noise';
@@ -137,7 +138,7 @@ export function cypress(g: Geo, h = 5, color: THREE.ColorRepresentation = '#3f5a
 export function pot(g: Geo, r = .3, color: THREE.ColorRepresentation = '#b8674a') {
   g.with({ color }, () => g.lathe([[r * .55, 0], [r * .62, .04], [r * .95, r * 1.1], [r * .98, r * 1.35], [r * 1.12, r * 1.4], [r * 1.12, r * 1.6], [r * .95, r * 1.6], [r * .9, r * 1.4], [0, r * 1.38]], 16));
 }
-export function bench(g: Geo, w = 1.6) { g.box(w, .1, .5, 0, .42, 0, .03); for (const s of [-1, 1]) g.box(.18, .42, .42, s * (w / 2 - .25), 0, 0, .03, false); }
+export function bench(g: Geo, w = 1.6) { seat(g, w, .52, .5); g.box(w, .1, .5, 0, .42, 0, .03); for (const s of [-1, 1]) g.box(.18, .42, .42, s * (w / 2 - .25), 0, 0, .03, false); }
 
 export function rock(g: Geo, r: number, seed = 1, sy = .8, detail = 3) {
   const ico = new THREE.IcosahedronGeometry(r, detail), a = ico.attributes.position, R = rng(seed), k = Array.from({ length: 9 }, () => new THREE.Vector4(R() - .5, R() - .5, R() - .5, .55 + R() * .35)); k.forEach((q) => { const l = Math.hypot(q.x, q.y, q.z); q.x /= l; q.y /= l; q.z /= l; });
