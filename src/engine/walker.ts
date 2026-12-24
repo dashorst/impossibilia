@@ -9,6 +9,9 @@ const DROP = 2.7;
 /** Heights at which a wall is felt, on the ground and in the air. A walker ducks under a low beam; in a jump the head has to clear it too, or the next jump comes out behind the wall. */
 const WALK = [.42, 1.15], LEAP = [.42, 1.15, 1.62];
 
+/** How far a step looks for the other side of a crack in the floor, in metres. */
+const CRACK = [.04, .07, .1];
+
 /** How the ground treats the walker. */
 export interface Footing {
   /** 'fixed': up never changes by walking. 'cling': up follows the surface, around edges and up walls. */
@@ -45,26 +48,28 @@ export class Walker {
 
   place(p: THREE.Vector3, fwd: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)) {
     this.pos.copy(p); this.up.copy(up).normalize(); this.fwd.copy(fwd).addScaledVector(this.up, -fwd.dot(this.up)).normalize();
-    this.vel.set(0, 0, 0); this.went.set(0, 0, 0); this.vy = 0; this.grounded = true; this.airTime = 0; this.body = null; this.travelled = 0;
+    this.vel.set(0, 0, 0); this.went.set(0, 0, 0); this.net.set(0, 0, 0); this.vy = 0; this.grounded = true; this.airTime = 0; this.body = null; this.travelled = 0;
   }
   private setUp(n: THREE.Vector3) {
     if (n.dot(this.up) > .999999) return;
     q.setFromUnitVectors(this.up, n); this.turn.premultiply(q); this.vel.applyQuaternion(q); this.fwd.applyQuaternion(q);
     this.up.copy(n); this.fwd.addScaledVector(n, -this.fwd.dot(n)).normalize();
   }
+  /** Where they have been going lately. Who is moved to and fro on one spot is held up as well. */
+  private net = V();
   /** Seconds somebody has been pushing at something without getting on, the way round it that was found for them, and on which side of it they are going. */
   private held = 0; private round: { dir: THREE.Vector3; pace: number; t: number } | null = null; private hand = 1; /** The jump of this step was not asked for: they stood before something low. */ sprang = false;
-  /** Whether a body gets from p to a point `far` metres along d, and stands there. */
-  private clear(col: Collider, p: THREE.Vector3, d: THREE.Vector3, far: number) {
+  /** Whether a body gets from p to a point `far` metres along d, and stands there. `fine` also finds what is so narrow that it fits between their middle and their shoulders. */
+  private clear(col: Collider, p: THREE.Vector3, d: THREE.Vector3, far: number, fine = false) {
     const s = this.scale, up = this.up; for (const y of WALK) { const h = col.cast(p.clone().addScaledVector(up, y * s), d, (far + .36) * s); if (h && h.n.dot(up) < .55) return null; }
-    const side = up.clone().cross(d).multiplyScalar(.25 * s); for (const q of [1, -1]) { const h = col.cast(p.clone().addScaledVector(up, .66 * s).addScaledVector(side, q), d, (far + .12) * s); if (h && h.n.dot(up) < .55) return null; }   // and their shoulders
+    const side = up.clone().cross(d).multiplyScalar(.25 * s); for (const q of fine ? [1, -1, .5, -.5] : [1, -1]) { const h = col.cast(p.clone().addScaledVector(up, .66 * s).addScaledVector(side, q), d, (far + .12) * s); if (h && h.n.dot(up) < .55) return null; }   // and their shoulders
     const g = col.cast(p.clone().addScaledVector(d, far * s).addScaledVector(up, .62 * s), up.clone().negate(), 1.3 * s); return g && g.n.dot(up) > .5 ? g.p : null;
   }
   /** Feels its way along what stands before the walker, on one side of it, until the way they want to go is open. */
   private feel(col: Collider, wish: THREE.Vector3, hand: number) {
     let p = this.pos.clone(), off = 0, first: THREE.Vector3 | null = null, free = 0, n = 0; const STEP = .32;
     for (; n < 13; n++) {
-      let to = null as THREE.Vector3 | null, d = wish; for (let a = Math.max(0, off - .8); a < 2.75 && !to; a += .26) { d = wish.clone().applyAxisAngle(this.up, hand * a); to = this.clear(col, p, d, STEP); if (to) off = a; }
+      let to = null as THREE.Vector3 | null, d = wish; for (let a = Math.max(0, off - .8); a < 2.75 && !to; a += .26) { d = wish.clone().applyAxisAngle(this.up, hand * a); to = this.clear(col, p, d, STEP, !n); if (to) off = a; }
       if (!to) break; first ??= d.clone(); p = to; free = off < .27 ? free + 1 : 0; if (free > 2) return { dir: first, len: n - 2, out: true };
     }
     return first ? { dir: first, len: n, out: false } : null;
@@ -79,9 +84,9 @@ export class Walker {
   private help(col: Collider, wish: THREE.Vector3, dt: number): { wish: THREE.Vector3; jump: boolean } {
     const as = { wish, jump: false }; if (!this.grounded || wish.lengthSq() < .3) { this.held = Math.max(0, this.held - dt * 3); this.round = null; return as; }
     const want = this.walkSpeed * wish.length(), d = wish.clone().normalize();
-    if (!this.round) { this.held = this.speed < .3 * want ? this.held + dt : Math.max(0, this.held - dt * 3); if (this.held < .14) return as; if (this.footing.mode === 'cling' && this.climbable(col, d)) return as; this.round = { dir: d, pace: 0, t: 0 }; }
+    if (!this.round) { this.held = this.speed < .3 * want || this.net.length() < .1 * want ? this.held + dt : Math.max(0, this.held - dt * 3); if (this.held < .14) return as; if (this.footing.mode === 'cling' && this.climbable(col, d)) return as; this.round = { dir: d, pace: 0, t: 0 }; }
     const r = this.round; this.held += dt; if ((r.t -= dt) <= 0) {
-      r.t = .1; if (this.clear(col, this.pos, d, .55)) { this.round = null; this.held = 0; return as; }
+      r.t = .1; if (this.clear(col, this.pos, d, .55, true)) { this.round = null; this.held = 0; return as; }
       // the side they have begun on is kept, unless the other is much shorter. Without a way round to be seen they go where they slide by themselves, and from straight before a wall to either side
       const a = this.feel(col, d, this.hand), b = this.feel(col, d, -this.hand), len = (q: typeof a) => q?.out ? q.len : 99, on = (q: typeof a) => q ? q.dir.dot(d) : -1;
       const other = len(a) < 99 || len(b) < 99 ? len(b) < len(a) * .5 : on(b) > on(a) + .04 && on(b) > .12, best = other ? b : a ?? b; if (best && best === b) this.hand = -this.hand; if (best) r.dir.copy(best.dir); r.pace = !best ? 0 : best.out ? .62 : .4;
@@ -106,7 +111,7 @@ export class Walker {
       if (!this.squeezed(col)) this.roomy.copy(this.pos); else if (this.roomy.distanceTo(this.pos) < len + .1 * s) this.pos.copy(this.roomy);
       this.keepOff(col);
     }
-    this.went.copy(this.pos).sub(before).divideScalar(Math.max(dt, 1e-4) * s); this.speed = this.went.length(); if (this.speed < 40) this.travelled += this.speed * dt;
+    this.went.copy(this.pos).sub(before).divideScalar(Math.max(dt, 1e-4) * s); this.speed = this.went.length(); this.net.lerp(this.went, 1 - Math.exp(-dt * 14)); if (this.speed < 40) this.travelled += this.speed * dt;
   }
 
   /** Whether there is a wall close by on two opposite sides: a crack that a line fits into and a body does not. It asks the place only, not the way one faces, or a turn on the spot would change the answer. */
@@ -154,7 +159,7 @@ export class Walker {
       }
     }
     if (!this.grounded) { this.air(col, mv, h); return; }
-    if (this.ground(col, mv)) return;
+    if (this.ground(col, mv) || this.over(col, mv)) return;
     // what one stood on has driven away
     if (!col.cast(a.copy(this.pos).addScaledVector(up, .62 * s), b.copy(up).negate(), 1.16 * s)) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
     if (this.footing.off?.(this.pos)) { this.pos.add(mv); this.grounded = false; this.vy = 0; this.airTime = 0; this.body = null; return; }
@@ -168,6 +173,14 @@ export class Walker {
       if (l > 1e-6 && WALK.some((y) => { const t = col.cast(a.copy(this.pos).addScaledVector(up, y * s), to, R + l); return t && Math.abs(t.n.dot(up)) < .55 && (t.dist < .1 * s + l || Math.abs(t.n.dot(to)) > .35); })) continue;
       if (this.ground(col, m)) return;
     }
+  }
+  /** Where two floors meet there may be a crack of a few centimetres between them, and the side of a low step may lean out a little. A short step ends in the one and on the other. Whoever finds ground right behind it, no higher or lower than one steps, goes there. */
+  private over(col: Collider, mv: THREE.Vector3) {
+    const s = this.scale, L = mv.length(), up = this.up; if (L < 1e-6) return false;
+    const down = (to: THREE.Vector3) => col.cast(this.pos.clone().add(to).addScaledVector(up, .62 * s), up.clone().negate(), 1.16 * s), here = down(mv);
+    // along the leaning side of a step the other end of it is to one side
+    for (const turn of here && here.n.dot(up) < .5 ? [0, .6, -.6, 1.2, -1.2] : [0]) for (const far of CRACK) { if (far * s <= L) continue; const to = mv.clone().applyAxisAngle(up, turn).multiplyScalar(far * s / L), h = down(to); if (h && h.dist > .32 * s && h.n.dot(up) > .9) return this.ground(col, to); }
+    return false;
   }
   private ground(col: Collider, mv: THREE.Vector3): boolean {
     const s = this.scale, o = a.copy(this.pos).add(mv).addScaledVector(this.up, .62 * s), h = col.cast(o, b.copy(this.up).negate(), 1.16 * s);
