@@ -21,6 +21,8 @@ export interface GameEvents { /** How far the next place is, from nought to one.
 /** How far along loading is once a place has been built, and once its programs are ready where those are made beforehand. The rest is drawing everything once, in this many pieces. */
 const BUILT = .25, READY = .6, PIECES = 24;
 interface Place { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }
+/** A world whose shader decides what is where can tell the tiles by this. */
+const TILE = '#define TILE\n';
 
 export class Game {
   readonly pipe: Pipeline; readonly input: Input; readonly walker = new Walker(); readonly orbit = new Orbit();
@@ -110,7 +112,7 @@ export class Game {
   private makeTiles(w: World) {
     const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
     const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .085, { smooth: .7 });
-    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length + w.tesserae.length; this.tread.t = this.tally = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { solid: true, rough: 0, grain: .2, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2), n);
+    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length + w.tesserae.length; this.tread.t = this.tally = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { solid: true, rough: 0, grain: .2, common: TILE, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2, TILE), n);
     for (const m of [this.tiles, this.tileCore]) { m.frustumCulled = false; w.scene.add(m); }
     const got = this.save.tiles[w.key] ?? []; this.tileState = w.tesserae.map((_, i) => ({ got: got.includes(i), t: got.includes(i) ? 1 : 0 }));
   }

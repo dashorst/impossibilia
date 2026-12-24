@@ -37,7 +37,11 @@ export const CARD_AIR = /* glsl */ `{
     if (way == 4 ? !viaArch(uEye, vW, far) : !viaFront(uEye, vW)) discard;
   #else
     bool box = vW.x < gx && vW.x > far - 3. && abs(vW.z - ${n(CARD.z)}) < 6.6 && vW.y > .03 && vW.y < 22., me = wn < 3.4;
-    bool street = box && ((uWay.y > .5 && me) || distance(vW, uKept) < 2.2);   // the walker and the tile belong to the street, everything else in that place to the table
+    #ifdef TILE
+      bool street = box && distance(vW, uKept) < 2.2;   // the tile that lies in the street belongs to it
+    #else
+      bool street = box && uWay.y > .5 && me;   // and so does the walker who is in there. Everything else in that place is on the table, and so are they when they walk behind the sheet
+    #endif
     if (way < 2) { if (street) { if (!viaFront(uEye, vW)) discard; } else if (vW.x < gx - .3 && viaFront(uEye, vW) && ((box && vW.x > far) || (way == 1 && vW.x < far && viaArch(uEye, vW, far)))) discard; }
     else if (way == 2) { if (street) discard; if (!(uWay.y < .5 && me) && (vW.x > gx - .02 || !viaArch(uEye, vW, gx))) discard; if (uEye.x > gx + ${n(CARD.deep)} && !inFront(crossing(uEye, vW, gx + ${n(CARD.deep)}))) discard; }
     else if (way == 3) { if (street) discard; if (vW.x > gx + .02 && !(uWay.y < .5 && me) && viaArch(uEye, vW, gx)) discard; }
