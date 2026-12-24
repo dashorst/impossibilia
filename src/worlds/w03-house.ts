@@ -262,7 +262,7 @@ export function houseWorld(game: Game): World {
     opening({ c: V(PANE.x, -T, PANE.z), r: PANE.r, front: (e) => e.y < -T - .05, far: 15, S: tr(0, T, 0), at: V(PANE.x, 0, PANE.z), keep: V(0, 1, 0), yard: false }, tr(PANE.x, -T - .015, PANE.z).multiply(new THREE.Matrix4().makeRotationX(Math.PI)), 'vec3(.5, .25, .07)', true, 'vec3(2.1, 1.65, 1.25)'),
   ]; for (const q of openings) scene.add(q.disc);
 
-  add(g); add(fab); add(brass, metal); add(wood, mat({ grain: 1.5 })); add(lv, leaf); add(sh); add(rugs); add(out); col.cpos.push(...g.cpos, ...wood.cpos);
+  add(g); add(fab); add(brass, metal); add(wood, mat({ grain: 1.5, crown: true })); add(lv, leaf); add(sh); add(rugs); add(out); col.cpos.push(...g.cpos, ...wood.cpos);
   const spots: { p: V3; up: V3; h: number }[] = []; for (const [x, z, , r] of trees) for (let i = 0; i < 900 * r; i++) { const a = RN() * 6.283, q = Math.sqrt(RN()) * (r - .14); spots.push({ p: on(GARDEN, x + Math.cos(a) * q, .4, z + Math.sin(a) * q), up: UPS[GARDEN], h: .2 + RN() * .2 }); } room.add(Object.assign(grass(ws, spots, { color: '#3d5a24', tip: '#b8bf57' }), { material: mat({ side: THREE.DoubleSide, vertex: SWAY, translucency: .5, hatch: .15, grain: .2, solid: true, castShadow: false }) }));
 
   // books: one mesh, some thousand volumes

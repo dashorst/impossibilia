@@ -250,7 +250,7 @@ export function gyroidWorld(game: Game): World {
   // ---- places ---------------------------------------------------------------------------------------
   const tess = (p: V3, side: number) => { const f = foot(p, side); return { p: f.p.clone().sub(V(L * Math.round(f.p.x / L), L * Math.round(f.p.y / L), L * Math.round(f.p.z / L))), up: f.n }; }, rel = (c: V3, x: number, z: number, side: number) => tess(V(x, 0, z).applyMatrix4(stand(c, grad(c).normalize().multiplyScalar(side))), side);
   const tesserae = [tess(thread[(thread.length * .33) | 0], 1), tess(thread[(thread.length * .66) | 0], 1), ...pc.slice(0, 5).map((c, i) => rel(c, 3.6, i - 2, 1)), rel(GATE, 3.8, 0, -1), rel(HUB, 0, 3.4, -1), ...pc.slice(5, 8).map((c, i) => rel(c, -3.6, i - 1, -1))];
-  const lamps: Lamp[] = wicks.map((s) => s.w.lamp), torus = new Torus(L), cam = { ...CAM, start: 6.4, from: 12, max: 84, pitch: .3, minPitch: -.7, focus: V(), focusFrom: 24, focusTo: 62, fov: 56 };
+  const lamps: Lamp[] = wicks.map((s) => s.w.lamp), torus = new Torus(L), cam = { ...CAM, start: 6.4, from: 66, max: 84, pitch: .3, minPitch: -.7, focus: V(), focusFrom: 24, focusTo: 62, fov: 56 };
   let echo: Echo | null = null, twin: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null, side = 1, crossed = 0, still = 0, gazed = [0, 0, 0, 0, 0], rang = 99, answer = 0, first = true, ended = false; const far = V(), NP2 = V(), look = [new THREE.Color('#e9a79a'), new THREE.Color('#0d4650'), new THREE.Color('#ffd9c6'), new THREE.Color('#1c7f86'), new THREE.Color('#d98a9c'), new THREE.Color('#071f33')], M1 = new THREE.Matrix4(), TP = V();
   const spawnF = nave[0].clone(), spawnAt = foot(HUB.clone().addScaledVector(nave[0], -3.3), 1);
 

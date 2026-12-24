@@ -41,7 +41,7 @@ export interface InkOptions {
   side?: THREE.Side;
   /** Fades only right before the eye, and not where it covers the walker: the walker themselves, and ground. */
   solid?: boolean;
-  /** The leaves of a tree. Between eye and walker they give way over most of the picture, and not only round the walker. */
+  /** A tree, leaves and branches. Between eye and walker it gives way over most of the picture, and not only round the walker. */
   crown?: boolean;
   /** GLSL for the middle of a body, in the world before warping; `wp` is the vertex there. It stands or fades as one: by where its middle is, and not piece by piece. */
   body?: string;

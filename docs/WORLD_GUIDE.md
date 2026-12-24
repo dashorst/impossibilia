@@ -13,7 +13,7 @@ film or book. If someone could name the picture your scene comes from, change th
 ## The bar
 
 - The impossibility is real in the space, not painted. It survives walking through it and turning the camera all the way.
-- Someone who opens the world cold says "wow" within three seconds. Compose the spawn view and the zoomed-out view.
+- Someone who opens the world cold says "wow" within three seconds. Compose the spawn view and the zoomed-out view. The opening holds the whole structure for two and a half seconds, comes down from above and ends right behind the walker (`Orbit.arrive`): `cam.from` is how far out it starts, `cam.turn` how far it comes round. Whoever then holds W must get somewhere, so `spawn.fwd` faces a way on.
 - Its own palette, light, materials and weather. No two worlds may be mistaken for each other in a thumbnail.
 - Sunlit pale surfaces must not clip to white. Shadows carry a hue.
 - Detail at three distances: silhouette, architecture, hand-sized things.

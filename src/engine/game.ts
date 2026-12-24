@@ -76,7 +76,7 @@ export class Game {
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.checkComplete();
-    this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max)); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
+    this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist(); this.emit('enter', { world: w, index: i });
     this.update(1 / 60); this.pipe.warm(w.scene, (own) => this.draw(own));   // what a world makes in its first step is drawn along
   }
   /** Put the walker somewhere, camera and cloth included. */

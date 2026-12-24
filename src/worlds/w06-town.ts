@@ -187,7 +187,7 @@ export function townWorld(game: Game): World {
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, leads: (g) => ({ ball: ball.flying || ball.size ? null : ball.place, giant: spotBy(g.walker.pos, 262, 5.2), fountain: spotBy(g.walker.pos, FOUNTAIN.x, FOUNTAIN.z) }), copies: [-2, -1, 0, 1].map(G), look: LOOKS,
     cam: { ...CAM, hollow: true, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
-    spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate() },
+    spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate().applyAxisAngle(V3(0, 1, 0), .75) },
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker, before = Math.atan2(-k.pos.z, k.pos.x); k.scale = size(); if (!rescue.step(k, 0, dt)) k.step(collider, wish, run, jump, dt);
@@ -240,6 +240,6 @@ export function townWorld(game: Game): World {
   settle({ walker: { pos: world.spawn.p, scale: 1 } } as Game); game.walker.scale = size(); sunAt(); void STEP;
   return world;
 }
-const LOOKS = { ...LOOK, sunDir: [.72, .62, -.46] as [number, number, number], sunColor: '#fff3dc', sunPower: 2.38, skyAmb: '#8fb6f2', midAmb: '#a9bcd8', lowAmb: '#c7b594', ambPower: .56, zenith: '#1557b8', horizon: '#c4e2f4', nadir: '#5f9fd0', skyPower: 1, cloud: [.42, .22, .9, 1.05] as [number, number, number, number], cloudTint: '#ffffff', fogColor: '#a8cdf2', fog: [.0015, .008, 0, .1] as [number, number, number, number], mist: [0, 0, .1, .02] as [number, number, number, number], shafts: .12, exposure: .74, contrast: 1.1, saturation: 1.16, shadowTint: '#cddcff', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .55, vignette: .26, aoTint: '#1c2c55', aoRadius: 1.5, lamp: .3 };
+const LOOKS = { ...LOOK, sunDir: [.72, .62, -.46] as [number, number, number], sunColor: '#fff3dc', sunPower: 2.38, skyAmb: '#b7caf0', midAmb: '#d3c8bd', lowAmb: '#e0c39a', ambPower: .6, zenith: '#1557b8', horizon: '#c4e2f4', nadir: '#5f9fd0', skyPower: 1, cloud: [.42, .22, .9, 1.05] as [number, number, number, number], cloudTint: '#ffffff', fogColor: '#a8cdf2', fog: [.0015, .008, 0, .1] as [number, number, number, number], mist: [0, 0, .1, .02] as [number, number, number, number], shafts: .12, exposure: .74, contrast: 1.12, saturation: 1.16, shadowTint: '#dde3f8', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .55, vignette: .26, aoTint: '#1c2c55', aoRadius: 1.5, lamp: .3 };
 /** Silver-green crown on the trunk that the stone mesh carries. */
 function olive(g: Geo, R: ReturnType<typeof rng>, h: number, lod: number) { const c = ['#8fa67c', '#a9ba92', '#77916a']; for (let i = 0; i < 6; i++) { const a = i * 2.4, r = i ? .62 + R() * .25 : 0, s = .5 + R() * .25; g.at(Math.cos(a) * r, h * .74 + (i ? R() * .7 - .35 : .35), Math.sin(a) * r, () => { bush(g, R, s, s * .85, s, c, [], lod ? .5 : 1.7); g.at(0, .02, 0, () => bush(g, R, s, s * .6, s, c, [], lod ? .4 : 1.2), 0, 1, Math.PI); }); } }

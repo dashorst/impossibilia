@@ -3,7 +3,7 @@ import type { Input } from './input';
 import type { Walker } from './walker';
 import type { Collider, Hit } from './collider';
 
-export interface CamSpec { min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean; /** The world moves the eye away from walls beside the walker itself. */ aside?: boolean }
+export interface CamSpec { /** How far the opening comes round, in radians, and which way: .5 unless something stands in the way there. */ turn?: number; min: number; max: number; start: number; pitch: number; minPitch: number; maxPitch: number; focus: THREE.Vector3; focusFrom: number; focusTo: number; fov: number; /** Up to which distance walls hold the eye back, 14 unless there is a room one should not look into from outside. */ near?: number; /** Where the opening starts, for worlds that have no outside to start from. */ from?: number; /** How far above the walker's feet the eye stays, in metres, where nothing solid keeps it there: over water, or on ground that is only drawn. */ sill?: number; /** The buildings are empty inside, so also from further away the eye stays out of them. */ hollow?: boolean; /** The world moves the eye away from walls beside the walker itself. */ aside?: boolean }
 export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch: -.5, maxPitch: 1.45, focus: new THREE.Vector3(), focusFrom: 16, focusTo: 60, fov: 46 };
 
 const FAR = 2400;
@@ -26,6 +26,8 @@ const LEAN = .2, WIDE = 2.4;
 /** Showing something: seconds on the way there and back, seconds there, and by how much the view may be turned meanwhile, in radians. */
 const UP = 1.7, STAY = 3.2, HAND = .3;
 const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
+/** How long the way down from the whole structure takes, in seconds. */
+const DESCENT = 5.4;
 /** The middle and the corners of the picture. */
 const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
@@ -53,8 +55,13 @@ export class Orbit {
     this.tour = null; this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = this.lens = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
-  /** Start wide on the whole structure and settle behind the walker. Any look or zoom input ends it at once. */
-  arrive(from: number, seconds = 6.5) { this.intro = seconds; this.dist = from; this.pitch = Math.max(this.pitch, .62); }
+  /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
+  arrive(from: number, hold = 2.4) { this.intro = 1; this.dist = from; this.pitch = Math.max(this.pitch, .62); this.fly = { from, steep: this.pitch, hold, t: 0, round: (this.spec.turn ?? .5) * (hold + DESCENT) / (2.4 + DESCENT), come: 0 }; this.dir.applyAxisAngle(this.up, -this.fly.round); }
+  private fly = { from: 0, steep: 0, hold: 0, t: 0, round: 0, come: 0 };
+  private descend(w: Walker, dt: number) {
+    const f = this.fly, off = w.speed > .5 * w.scale; f.t = off ? Math.max(f.t + dt * 2, f.hold) : f.t + dt; const k = smooth((f.t - f.hold) / DESCENT);
+    this.dist = f.from * (this.want / f.from) ** k; this.pitch = f.steep + (this.spec.pitch - f.steep) * smooth((k - .55) / .45); const come = f.round * Math.sin(Math.PI / 2 * Math.min(1, f.t / (f.hold + DESCENT))); this.dir.applyAxisAngle(this.up, come - f.come); f.come = come; if (k >= 1) this.intro = 0;
+  }
   /** How far the eye really is from the walker, walls included. */
   get reach() { return this.dist * this.pull; }
   /** 0 beside the walker, 1 looking at the whole structure. */
@@ -63,7 +70,7 @@ export class Orbit {
     const s = this.spec, tilt = inp.pitch, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
     this.idle = yaw || inp.pitch ? 0 : this.idle + dt;
-    if (this.intro > 0) { this.intro -= dt; if (yaw || inp.pitch || inp.zoom || zk || this.intro <= 0) this.intro = 0; else { this.pitch += (s.pitch - this.pitch) * (1 - Math.exp(-dt * .55)); this.dir.applyAxisAngle(this.up, dt * .1 * Math.min(1, this.intro / 3)); } }
+    if (yaw || inp.pitch || inp.zoom || zk) this.intro = 0;
     // whoever walks up a wall has the floor they came from close behind them: the eye stays where it was and tips over as they get away from it
     const near = (1 - Math.exp(-dt * this.upRate)) * (this.crowded(w, col) ? .12 : 1), q = new THREE.Quaternion();
     // between two opposite ups there is no halfway: the eye tips over forwards until there is one, or it would hang upside down for good
@@ -74,7 +81,7 @@ export class Orbit {
     this.tread(Math.abs(yaw) + Math.abs(inp.pitch), !!(inp.zoom || zk), dt);
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
     this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); inp.yaw = inp.pitch = inp.zoom = 0;
-    this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * (this.intro > 0 ? .75 : 7)));
+    if (this.intro > 0) this.descend(w, dt); else this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * 7));
     // a far view may look from below; coming back in from it, the eye returns above the walker's floor
     if (this.overview > .8) this.wasFar = true; if (this.wasFar && this.overview < .7) { if (this.pitch > .15 || tilt) this.wasFar = false; else this.pitch += (.18 - this.pitch) * (1 - Math.exp(-dt * 5)); }
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);

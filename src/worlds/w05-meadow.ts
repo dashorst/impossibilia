@@ -346,7 +346,7 @@ export function meadowWorld(game: Game): World {
     ],
     tesserae: Array.from({ length: 12 }, (_, i) => { const u = T0 + (i + .55) / 12 * ALL, v = i % 3 === 1 ? Math.max(-7.6, Math.min(7.6, -lane(u) * .8 - 2)) : lane(u); return { p: point(u, v), up: normalAt(u, v) }; }),
     look: { ...LOOK, sunDir: SUN.toArray(), sunColor: '#ffd9a0', sunPower: 2.6, skyAmb: '#6f8fc0', midAmb: '#8a8a90', lowAmb: '#30406a', ambPower: .5, fogColor: '#c9b6c4', fog: [.0011, 0, 0, .1], mist: [0, 0, .1, .02], shafts: .28, exposure: .86, contrast: 1.07, saturation: 1.12, shadowTint: '#dfe3fb', highTint: '#fff6e6', bloom: .34, hatch: .5, outline: .42, vignette: .36, aoTint: '#1b1f33', aoRadius: 1.5 },
-    cam: { ...CAM, hollow: true, start: 12, max: 105, pitch: .06, focus: new V3(0, 0, 0), focusFrom: 16, focusTo: 62 },
+    cam: { ...CAM, hollow: true, turn: -.3, start: 12, max: 105, pitch: .06, focus: new V3(0, 0, 0), focusFrom: 16, focusTo: 62 },
     fall: 5, spawn, tile: [[-1, -.35], [-.5, -.62], [0, -.35], [.5, -.08], [1, -.35], [1, .35], [.5, .62], [0, .35], [-.5, .08], [-1, .35]], tileColor: '#e2703a',
 
     move(gm: Game, wish, run, jump, dt) {

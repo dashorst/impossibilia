@@ -4,7 +4,7 @@ import { arc, type Geo } from '../../engine/geo';
 import { dome, pot, windowBay } from '../../engine/kit';
 import { rng, type Rng } from '../../engine/noise';
 
-export const T = { white: '#e6e4df', cream: '#eadfcb', blush: '#ecd2c4', sky: '#cfdfec', sand: '#d8c7a2', stone: '#9aa3ae', blue: '#1f5fb4', azure: '#2f86c8', teal: '#2a9aa6', ochre: '#dfa840', wood: '#7a5a42', pink: ['#e2307e', '#f0559a', '#c81f6a'], leaf: ['#5f8a48', '#4c7a40', '#7a9c52'], red: '#c8482f' };
+export const T = { white: '#e6e4df', cream: '#eadfcb', blush: '#ecd2c4', sky: '#cfdfec', sand: '#d8c7a2', stone: '#aaa7a2', blue: '#1f5fb4', azure: '#2f86c8', teal: '#2a9aa6', ochre: '#dfa840', wood: '#7a5a42', pink: ['#e2307e', '#f0559a', '#c81f6a'], leaf: ['#5f8a48', '#4c7a40', '#7a9c52'], red: '#c8482f' };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** `sill`: height of the ground before the wall, x metres from its middle as one faces it, where the street climbs. */
