@@ -19,6 +19,7 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 | 1 to 0 | go to another place |
 | Tab | the folio: what was found, and hints for what was not |
 | H | back to the door of this place |
+| G | what the lamp looks for: tiles, wonders, or the sheet to the next place |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
 | walk into a bench | sit down; any step gets you up again |

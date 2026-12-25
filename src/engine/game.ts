@@ -15,8 +15,10 @@ import { Rest, seats } from './seat';
 import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
 
+/** What the lamp can look for: tiles, wonders, or the sheet to the next place. */
+export type Aim = 'tiles' | 'wonders' | 'sheet';
 /** Things the game tells the outside (sound, captions, folio, tests). */
-export interface GameEvents { /** How far the next place is, from nought to one. */ loading: { part: number }; wonder: { world: World; id: string; line: string; fresh: boolean }; /** Somebody sits down on a bench. */ sit: object; /** The lamp has led somebody to where a wonder begins. */ near: { id: string }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
+export interface GameEvents { /** How far the next place is, from nought to one. */ loading: { part: number }; wonder: { world: World; id: string; line: string; fresh: boolean }; /** Somebody sits down on a bench. */ sit: object; /** The lamp has led somebody to where a wonder begins. */ near: { id: string }; /** Somebody told the lamp what to look for. `more`: whether there is something else it could look for. */ aim: { aim: Aim | ''; left: number; more: boolean }; tessera: { world: World; index: number; count: number; total: number }; complete: { world: World; count: number }; /** All twelve tiles of a place. */ framed: { world: World }; /** The way to another place hangs in the air. */ sheet: { index: number }; /** The whole of it is in the picture, and there is nothing after this. */ close: object; /** Bare paper is on the screen and the world with this index is about to be built, which holds the picture still for a second or two. */ leave: { index: number }; enter: { world: World; index: number }; step: { speed: number }; land: { speed: number }; jump: object; chime: { note: number; far: boolean; level?: number }; /** Small wings taking off. */ flutter: { count: number }; /** Somebody has been trying to walk for a while and gets nowhere. */ wedged: object; /** The tape was well out for this wonder and has run back. */ reeled: { id: string; peak: number } }
 
 /** How far along loading is once a place has been built, and once its programs are ready where those are made beforehand. The rest is drawing everything once, in this many pieces. */
 const BUILT = .25, READY = .6, PIECES = 24;
@@ -105,7 +107,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; this.aim = this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
     this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
@@ -115,9 +117,9 @@ export class Game {
   put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.rest.leave(); this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
 
   private makeTiles(w: World) {
-    const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * .3, y * .3] as [number, number]); g.extrude(o, .07, { smooth: .7 });
-    const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .085, { smooth: .7 });
-    const n = w.tesserae.length * (w.copies?.length ?? 1) + TREAD.length + w.tesserae.length; this.tread.t = this.tally = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { solid: true, rough: 0, grain: .2, common: TILE, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, '#ffe2a0', 3.2, TILE), n);
+    const g = new Geo(9); g.paint({ color: w.tileColor, rough: .35, vary: 0, collide: false }); const o = w.tile.map(([x, y]) => [x * SIZE, y * SIZE] as [number, number]); g.extrude(o, .09, { smooth: .7 });
+    const c = new Geo(9); c.paint({ color: '#fff0c8', vary: 0, collide: false }); c.extrude(o.map(([x, y]) => [x * .62, y * .62] as [number, number]), .11, { smooth: .7 });
+    const n = w.tesserae.length * (w.copies?.length ?? 1) * 2 + TREAD.length + w.tesserae.length; this.tread.t = this.tally = 9; this.spare = 0; this.tiles = new THREE.InstancedMesh(g.build(), inkMaterial(w.shader, { solid: true, rough: 0, grain: .2, common: TILE, surface: 's.emissive += s.albedo * .35;' }), n); this.tileCore = new THREE.InstancedMesh(c.build(), glowMaterial(w.shader, w.tileGlow ?? '#ffe2a0', 3.2, TILE), n);
     for (const m of [this.tiles, this.tileCore]) { m.frustumCulled = false; w.scene.add(m); }
     const got = this.save.tiles[w.key] ?? []; this.tileState = w.tesserae.map((_, i) => ({ got: got.includes(i), t: got.includes(i) ? 1 : 0 }));
   }
@@ -133,15 +135,17 @@ export class Game {
     });
     const a = this.tread, on = Math.min(1, a.t / .11), gone = Math.max(0, (a.t - .4) / .5), first = w.tesserae.length * copies.length; a.t += dt;
     TREAD.forEach(([x, z, r], i) => {
-      const late = Math.max(0, Math.min(1, on * 1.6 - (i ? .3 : 0))), k = gone < 1 ? late * (1 - gone * gone) * a.s * 1.15 : 0;
+      const late = Math.max(0, Math.min(1, on * 1.6 - (i ? .3 : 0))), k = gone < 1 ? late * (1 - gone * gone) * a.s * 1.15 * .3 / SIZE : 0;
       q.setFromAxisAngle(Y, r + gone * (i % 2 ? .9 : -.9)); c.set(x, -gone * gone * 1.4, z).multiplyScalar(a.s * (1 + .12 * on)).applyQuaternion(a.q).add(a.p); m.compose(c, q.premultiply(a.q).multiply(FLAT), S3.setScalar(k));
       this.tiles.setMatrixAt(first + i, m); this.tileCore.setMatrixAt(first + i, m);
     });
     // what there is of the plate goes round with it, and stars stand where the others belong
     const t = this.tally += dt, all = w.tesserae.length, have = this.save.tiles[w.key]?.length ?? 0, last = first + TREAD.length, up = this.walker.up; q.setFromUnitVectors(Y, up); const lie = q.clone();
     for (let i = 0; i < all; i++) {
-      const come = smooth(t * 3 - i * .07), go = smooth((t - TALLY) * 2.2), a0 = i / all * Math.PI * 2 + t * .7, k = t > TALLY + .6 ? 0 : come * (1 - go) * s, r = 1.3 * (1 - .8 * go) * (.7 + .3 * come); m.compose(c.set(Math.cos(a0) * r, .95 + .25 * go, -Math.sin(a0) * r).multiplyScalar(s).applyQuaternion(lie).add(p), q.copy(lie).multiply(TURN.setFromAxisAngle(Y, a0 + Math.PI / 2)), S3.setScalar(k * (i < have ? .85 : 0))); this.tiles.setMatrixAt(last + i, m); if (i >= have) m.compose(c, q, S3.setScalar(k * .3)); this.tileCore.setMatrixAt(last + i, m);
+      const come = smooth(t * 3 - i * .07), go = smooth((t - TALLY) * 2.2), a0 = i / all * Math.PI * 2 + t * .7, k = t > TALLY + .6 ? 0 : come * (1 - go) * s, r = 1.3 * (1 - .8 * go) * (.7 + .3 * come); m.compose(c.set(Math.cos(a0) * r, .95 + .25 * go, -Math.sin(a0) * r).multiplyScalar(s).applyQuaternion(lie).add(p), q.copy(lie).multiply(TURN.setFromAxisAngle(Y, a0 + Math.PI / 2)), S3.setScalar(k * (i < have ? .85 * .3 / SIZE : 0))); this.tiles.setMatrixAt(last + i, m); if (i >= have) m.compose(c, q, S3.setScalar(k * .3 * .3 / SIZE)); this.tileCore.setMatrixAt(last + i, m);
     }
+    // in every tile that is left stands a thread of light, for a lamp or a flower may glow like one. While the lamp looks for tiles it is tall enough to be seen over a wall
+    const beam = last + all, wide = (at: THREE.Vector3, z: number) => (.05 * z + .003 * at.distanceTo(this.orbit.cam.position)) / CORE; w.tesserae.forEach((t, i) => { const v = t.up ?? Y, z = this.tileState[i].got ? 0 : t.s ?? 1, h = LOW + (TALL - LOW) * this.beams; copies.forEach((C, j) => { c.copy(t.p).addScaledVector(v, (h / 2 + .1) * z); m.identity(); if (z) { const b = wide(c.clone().applyMatrix4(C), z); m.compose(c, q.setFromUnitVectors(Y, v), S3.set(b, h * z / 2 / CORE, b)).premultiply(C); } else m.copy(NONE); this.tileCore.setMatrixAt(beam + i * copies.length + j, m); this.tiles.setMatrixAt(beam + i * copies.length + j, NONE); }); });
     this.tiles.instanceMatrix.needsUpdate = this.tileCore.instanceMatrix.needsUpdate = true;
   }
   /** How many steps in the air the tiles hold in one jump: one for every four of this plate and one for every twelve of all, and the whole plate holds as many as one likes. */
@@ -209,16 +213,31 @@ export class Game {
   get lured() { return this.quiet > QUIET && this.avatar.lure !== null; }
   /** Whether somebody has so many tiles here that they are after the last ones. */
   get keen() { return !this.framed && (this.save.tiles[this.world.key]?.length ?? 0) >= KEEN; }
+  /** What somebody has told the lamp to look for here. Unsaid it decides for itself. */
+  aim: Aim | '' = ''; /** What it leads to now, and the place of that. */ private leads: Aim | '' = ''; mark: THREE.Vector3 | null = null;
+  /** Whether a light stands over every tile that is left, and how far it is up. */ private beams = 0;
+  /** Where the lamp leads, once it is settled on something and does not just lean to what is nearest: null when it is not, and no `p` when it is there. */
+  get settled(): { p: THREE.Vector3 | null } | null { return this.aim || this.leads === 'sheet' || this.leads === 'tiles' && this.beams > .1 ? { p: this.mark } : null; }
+  private get tilesLeft() { return this.world.tesserae.length - (this.save.tiles[this.world.key]?.length ?? 0); }
+  /** Where the wonders begin that somebody lacks here. */
+  private begins() { return Object.entries(this.world.leads?.(this) ?? {}).filter((e): e is [string, THREE.Vector3] => !!e[1] && !this.got(e[0])); }
+  private get aims(): Aim[] { return this.index >= PLATES ? [] : [...(this.tilesLeft ? ['tiles' as const] : []), ...(this.begins().length ? ['wonders' as const] : []), ...(this.sheet.shown ? ['sheet' as const] : [])]; }
+  /** Has the lamp look for the next thing it could look for. */
+  turnLamp() { const o = this.aims; this.aim = o.length ? o[(o.indexOf(this.aim || this.leads as Aim) + 1) % o.length] : ''; this.look = 0; this.emit('aim', { aim: this.aim, left: this.tilesLeft, more: o.length > 1 }); }
   private showWay(dt: number) {
-    this.quiet += dt; const keen = this.keen; if (this.quiet < QUIET && !keen) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
-    const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? [], away = 3 * this.walker.scale, all: [string, THREE.Vector3][] = [];
-    // whoever has finished here is shown the sheet that leads on, unless they leave it hanging and have only a few tiles to go
-    if (this.sheet.shown && this.finished(w.key) && !(keen && this.sheet.hung > LINGER)) { const v = this.sheet.way(this), near = v.length() < away; this.led = true; this.leanTo(near ? null : v.add(p), !!w.ways && this.ways.start(p, this.walker.up)); return; }   // the recorded ways go past the things in a place, not to wherever a sheet may hang
+    const w = this.world, p = this.walker.pos, away = 3 * this.walker.scale, over = this.sheet.shown && this.finished(w.key), stays = over && this.sheet.hung > LINGER && this.tilesLeft > 0;   // whoever has finished here and leaves the sheet hanging is after the tiles
+    this.quiet += dt; const keen = !!this.aim || stays || this.keen, dark = () => { this.avatar.lure = this.mark = null; this.led = false; this.leads = ''; };
+    this.beams += ((this.leads === 'tiles' && keen ? 1 : 0) - this.beams) * (1 - Math.exp(-dt * 2)); if (this.quiet < QUIET && !keen) return dark(); if ((this.look -= dt) > 0) return; this.look = .4;
+    if (this.aim && !this.aims.includes(this.aim)) this.aim = '';   // found, all of it: from here it decides for itself again
+    // whoever has finished here is shown the sheet that leads on
+    if (this.aim ? this.aim === 'sheet' : over && !stays) { const v = this.sheet.way(this), near = v.length() < away; this.led = true; this.leads = 'sheet'; this.leanTo(near ? null : v.add(p), !!w.ways && this.ways.start(p, this.walker.up)); return; }   // the recorded ways go past the things in a place, not to wherever a sheet may hang
     // who looks at the whole, or keeps something up, is not looking for a way to walk. Whoever is after the last tiles is, also when the tape happens to be out
-    if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12 && !keen) { this.avatar.lure = null; this.led = false; return; }
-    // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere
-    if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id) && (this.shy.get(id) ?? 0) < this.time) { if (q.distanceTo(p) > away) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); this.close(id); this.emit('near', { id }); } }
-    this.led = all.length > 0; if (!this.led) w.tesserae.forEach((t, i) => { if (!got.includes(i)) (w.copies ?? [ID]).forEach((C, j) => { const q = t.p.clone().applyMatrix4(C); if (q.distanceTo(p) < 500) all.push([`${i} ${j}`, q]); }); });
+    if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12 && !keen) { if (!keen) return dark(); this.avatar.lure = null; return; }
+    // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere, or for whoever is after them
+    const got = this.save.tiles[w.key] ?? [], all: [string, THREE.Vector3][] = [], wonders = this.aim ? this.aim === 'wonders' : !keen && this.stuck > LOST;
+    if (wonders) for (const [id, q] of this.begins()) if ((this.shy.get(id) ?? 0) < this.time) { if (q.distanceTo(p) > away) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); if (w.wonders.some((x) => x.id === id)) { this.close(id); this.emit('near', { id }); } } }
+    this.led = all.length > 0 || this.aim === 'wonders'; if (!this.led) w.tesserae.forEach((t, i) => { if (!got.includes(i)) (w.copies ?? [ID]).forEach((C, j) => { const q = t.p.clone().applyMatrix4(C); if (q.distanceTo(p) < 500) all.push([`${i} ${j}`, q]); }); });
+    this.leads = this.led ? 'wonders' : 'tiles';
     // the nearest on foot. It stays with what it pointed at, unless something else is much nearer: between two that are equally far it would send them back and forth
     const known = this.ways.start(p, this.walker.up); let best: THREE.Vector3 | null = null, d = Infinity, goal = '', walk = 0;
     for (const [id, q] of all) { const on = known ? this.ways.far(q) : null, l = (on ?? q.distanceTo(p) + (known ? 400 : 0)) * (id === this.goal ? .6 : 1); if (l < d) { d = l; best = q; goal = id; walk = on ?? 0; } } this.goal = goal;
@@ -226,7 +245,7 @@ export class Game {
     this.leanTo(best, known);
   }
   /** The lamp leans towards q: along the way there where one is known, and else straight at it. */
-  private leanTo(q: THREE.Vector3 | null, known: boolean) { this.across = !!q && known && !!this.ways.across?.(q); const to = q && known ? this.ways.next(q, 3) : q; this.avatar.lure = to ? to.clone().sub(this.walker.pos).normalize() : null; }
+  private leanTo(q: THREE.Vector3 | null, known: boolean) { this.mark = q; this.across = !!q && known && !!this.ways.across?.(q); const to = q && known ? this.ways.next(q, 3) : q; this.avatar.lure = to ? to.clone().sub(this.walker.pos).normalize() : null; }
 
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
@@ -303,6 +322,8 @@ const develop = (x: CanvasRenderingContext2D, w: number, h: number) => {
   for (let i = 0; i < d.length; i += 4) { for (const c of [0, 1, 2]) { const p = paper[c] / m; d[i + c] = p + (d[i + c] - p) * k; } if (d[i + 1] < 120) ink++; }
   x.putImageData(im, 0, 0); return ink / n;
 };
+/** How far a tile reaches from its middle, in metres, and its glowing heart. How high the light in it is, and how high while somebody looks for tiles. */
+const SIZE = .42, CORE = SIZE * .62, LOW = 2.6, TALL = 9, NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Seconds the tiles stay round the walker. */
 const TALLY = 2.3, TURN = new THREE.Quaternion(), smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** So far from where the jump began the air holds nobody any more. */

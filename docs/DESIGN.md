@@ -41,7 +41,9 @@ What has to be kept up shows on the measuring tape: it pays out and glows as far
 count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
 found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. In a finished place it leads to the
-sheet described next, and once that has hung for three quarters of a minute to the last tiles, for whoever has eight or more. A minute after the fifth wonder, or as soon as the sixth is found, a
+sheet described next, and once that has been left hanging for three quarters of a minute to the tiles that are left. G has it look for something
+else: tiles, wonders or the sheet. In every tile stands a thread of light, for a lamp or a flower may glow like one, and while the lamp
+is after tiles it is tall enough to be seen over a wall. A minute after the fifth wonder, or as soon as the sixth is found, a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
 pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is

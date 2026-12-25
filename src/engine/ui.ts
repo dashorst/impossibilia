@@ -40,7 +40,7 @@ const CSS = `
 body.print #ttl,body.print #cap,body.print #keys{opacity:0!important;transition:opacity .3s}
 #mat{position:fixed;inset:0;pointer-events:none}#mat canvas{display:block;width:100%;height:100%}#mat.negative{filter:invert(1) hue-rotate(180deg)}`;
 
-interface Line { s: string; wonder: boolean }
+interface Line { s: string; wonder: boolean; lamp?: boolean }
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
   private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** What has been explained once already. */ private told = new Set<string>(); private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
@@ -58,6 +58,7 @@ export class Ui {
     g.on('reeled', (e) => { if (!this.told.has('reeled')) this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'); else if (e.peak > .8) this.say('Nearly. The tape has run back.'); });
     g.on('tessera', (e) => { if (e.count === 4) { this.say(this.told.has('step') ? 'Four tiles. They hold a step in the air here too.' : 'Four tiles hold a step in the air. Jump, and jump again.'); this.told.add('step'); } if (e.count === 8) this.say('Eight tiles. Two steps in the air, and your lamp leans towards the four that are left.'); if (e.count === 12) this.say('All twelve. The air here holds you for as long as you keep stepping.');
       if (g.carried % DOZEN === 0) this.say(g.carried === DOZEN ? 'Twelve tiles in all. From now on they hold a step in the air wherever you go.' : 'Another twelve. That is one more step in the air, wherever you go.'); });
+    g.on('aim', (e) => this.lamp(e.aim ? `${e.aim === 'tiles' ? `Your lamp looks for tiles: ${e.left === 1 ? 'one' : e.left} to go here, each under a thread of light.` : e.aim === 'wonders' ? 'Your lamp looks for something you have not found yet.' : 'Your lamp looks for the sheet to the next place.'}${e.more ? ' G for something else.' : ''}` : 'There is nothing left here for your lamp to look for.'));
     g.on('sit', () => this.once('sit', 'Sit as long as you like. Any step gets you up again.'));
     g.on('near', (e) => { const c = CLUES[g.world.key]?.[e.id], s = c?.[1] || c?.[0]; if (s && !g.watch.on) this.say(`Here. ${s}`); });
     g.on('framed', () => this.say(g.printable ? 'Twelve tiles. They frame the print now, and a second P turns it white on black.' : 'Twelve tiles. They frame the print of this plate now.'));
@@ -94,6 +95,8 @@ export class Ui {
   say(s: string) { this.queue.push({ s, wonder: false }); }
   /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
   private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .5); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
+  /** What the lamp looks for, said at once to whoever asked: what was said about it before goes. */
+  private lamp(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .3); this.cap.style.opacity = '0'; } this.queue = this.queue.filter((q) => !q.lamp); this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: false, lamp: true }); }
   private once(what: string, s: string) { if (this.told.has(what)) return; this.told.add(what); this.say(s); }
   /** Where to go from here, and how. */
   private onward() { const i = this.g.next; return i < 0 ? '' : i >= PLATES ? 'One more sheet hangs in the air near you. Walk into it.' : `${nameOf(i)} hangs in the air near you. Walk into it, or press ${(ORDER.indexOf(i) + 1) % 10}.`; }
@@ -142,7 +145,7 @@ export class Ui {
     const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
-    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', 'Your lamp leans towards something you have not found yet. Walk that way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio.'); if (g.across) this.once('across', 'What it leans towards now is on the other side of the wall. It leads you to the way through.'); }
+    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.sheet.shown && g.finished(g.world.key) ? 'Your lamp leans towards the sheet to the next place. G has it look for something else.' : 'Your lamp leans towards something you have not found yet. Walk that way. G has it look for something else.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio. G has it look for something else.'); if (g.across) this.once('across', 'What it leans towards now is on the other side of the wall. It leads you to the way through.'); }
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

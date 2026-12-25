@@ -26,7 +26,7 @@ export interface World {
   spawn: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3 };
   wonders: Wonder[];
   /** Outline of this world's interlocking tile, unit sized, counter-clockwise. */
-  tile: [number, number][]; tileColor: THREE.ColorRepresentation;
+  tile: [number, number][]; tileColor: THREE.ColorRepresentation; /** What glows in the tiles, where a warm white would be one light among many. */ tileGlow?: THREE.ColorRepresentation;
   tesserae: Tessera[];
   lamps?: Lamp[];
   /** Where the wonders begin that begin somewhere, by name. The lamp leans that way for whoever has found nothing for a while. */

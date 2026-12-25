@@ -25,7 +25,8 @@ film or book. If someone could name the picture your scene comes from, change th
   `game.orbit.show(distance, pitch, { dir, stay })` steps back and returns, and `Laid` rolls the tape out along the way that was walked.
 - Two hints per wonder in `src/worlds/clues.ts`: one that teases, and a plain one that says where to go and what to do,
   which the folio shows after four minutes without a find.
-- Twelve tesserae that lead the walker through the whole structure. All reachable on foot.
+- Twelve tesserae that lead the walker through the whole structure. All reachable on foot. Where the place itself is full of warm lights they
+  get a glow that nothing else there has: `tileGlow`.
 - At least two kinds of passive creature: `Wickstilt` and `Foldwings` from `src/creatures`, or a new one of your own design.
 - 6 to 8 minutes of walking for someone who explores everything.
 - Budget at 1600x900 on this machine: GPU under 4.5 ms, under 2.5M triangles, under 250 draw calls.

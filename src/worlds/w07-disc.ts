@@ -270,8 +270,8 @@ export function discWorld(game: Game): World {
   /** Where the two threads and the nearest circle lie, for the lamp. */
   const lead: Record<'part' | 'ring', THREE.Vector3 | null> = { part: null, ring: null }, spot = (f: Iso | undefined, w: C) => { if (!f) return null; const q = apply(f, w); return new V3(q[0] * DISC, 0, q[1] * DISC); };
   const TILES: [number, C][] = [[0, flat(along(0), 2.5, 0)], ...[12, 84, 156, 228, 300].map(onRing), onThread(1, 2.4), onThread(-1, 2.4), onThread(1, -2.4), [31, flat(round, 5.4, 0)], [4, flat(about(2), 0, 0)], [24, flat(about(4), 0, 0)]];
-  /** One in four of those tiles, by address, really holds it: near enough to be found, far enough to be a walk. */
-  const chosen = (w: readonly number[]) => [...spell(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0) * 7) % 1009, 0) % 4 === 0;
+  /** Half of those tiles, by address, really hold it: near enough to be found, far enough to be a walk. */
+  const chosen = (w: readonly number[]) => [...spell(w)].reduce((h, c) => (h * 31 + c.charCodeAt(0) * 7) % 1009, 0) % 2 === 0;
   let shelfAt: number[] | null = null, shelf: (typeof tiles)[] = [];
   const tesserae = TILES.map(() => ({ p: new V3(0, -50, 0), s: 1 }));
 
@@ -307,7 +307,7 @@ export function discWorld(game: Game): World {
     ],
     look: { ...LOOK, sunDir: [.34, .86, .38], sunColor: '#d8f3e4', sunPower: 2.1, skyAmb: '#1f5f92', midAmb: '#16386a', lowAmb: '#0c1640', ambPower: .5, fogColor: '#0a2a55', fog: [.011, .02, 0, .12], mist: [0, 0, .1, .02], shafts: .55, exposure: 1, contrast: 1.08, saturation: 1.12, shadowTint: '#cfd8ff', highTint: '#fff2dc', bloom: .5, hatch: .5, outline: .42, vignette: .5, aoTint: '#06102e', aoRadius: 1.8, paper: '#e6e2cf', ink: '#0b1734' },
     cam: { ...CAM, start: 9.5, max: 110, pitch: .16, minPitch: -.42, sill: .35, focusFrom: 18, focusTo: 64 },
-    spawn: { p: new V3(), fwd: new V3(0, 0, 1) }, tileColor: '#2f9aa8',
+    spawn: { p: new V3(), fwd: new V3(0, 0, 1) }, tileColor: '#2f9aa8', tileGlow: '#ff6a1e',
     tile: [[0, -1], [.36, -.5], [.95, -.31], [.59, .19], [.59, .81], [0, .62], [-.59, .81], [-.59, .19], [-.95, -.31], [-.36, -.5]],
 
     move(gm: Game, wish, run, jump, dt) {

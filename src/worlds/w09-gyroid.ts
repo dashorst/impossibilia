@@ -260,16 +260,20 @@ export function gyroidWorld(game: Game): World {
   const gardens = [plan.road, plan.rail, thread.map((p) => ({ p }))];
   /** What is nearest of all that has not been found, for the light that shows the way. The door, and plates once most have rung, count as nearer than they are. */
   const wanted = (g: Game) => {
-    const p = g.walker.pos, no = (id: string) => !g.got(id), o: V3[] = [], gate = GATE, bar = [{ p: GATE, r: 3.4 }]; let door = no('cross');
-    if (no('twin')) o.push(...LENSES); if (no('chime')) o.push(...bells.filter((b) => !b.rung).map((b) => side > 0 ? b.there.p : b.here.p));
-    if (no('home')) { if (side < 0) door = true; else { const S = plan.stones, i = S.reduce((a, s, j) => near(s.p, p) < near(S[a].p, p) ? j : a, 0); o.push(line.from < 0 ? S[i].p : S[(i + 1) % S.length].p); } }
-    if (no('pool')) o.push(...falls.basins.filter((b) => b.side === side && !b.lit).map((b) => b.at)); if (no('bloom')) { const W = garden.waiting(side).filter((q) => near(q.p, p) > 4); if (W.length > 3) o.push(...W.map((q) => q.p)); else door = true; }
-    if (door) o.push(gate); const far = o.filter((q) => near(q, p) > 2.2); if (!far.length) return null; const D = paths.field(p, bar), rung = bells.filter((b) => b.rung).length > BELLS / 2, toDoor = door ? paths.field(p)[paths.nearest(gate)] * .55 : 0, cost = (q: V3) => q === gate ? toDoor : D[paths.nearest(q)] * (rung && bells.some((b) => q === b.there.p || q === b.here.p) ? .5 : 1), goal = far.reduce((a, q) => cost(q) < cost(a) ? q : a); return { p: goal, avoid: goal === gate ? [] : bar };
+    const p = g.walker.pos, no = (id: string) => !g.got(id), o: [string, V3][] = [], bar = [{ p: GATE, r: 3.4 }], add = (id: string, l: V3[]) => l.forEach((q) => o.push([id, q])); let door = no('cross');
+    if (no('twin')) add('twin', LENSES); if (no('chime')) add('chime', bells.filter((b) => !b.rung).map((b) => side > 0 ? b.there.p : b.here.p));
+    if (no('home')) { if (side < 0) door = true; else { const S = plan.stones, i = S.reduce((a, s, j) => near(s.p, p) < near(S[a].p, p) ? j : a, 0); add('home', [line.from < 0 ? S[i].p : S[(i + 1) % S.length].p]); } }
+    if (no('pool')) add('pool', falls.basins.filter((b) => b.side === side && !b.lit).map((b) => b.at)); if (no('bloom')) { const W = garden.waiting(side).filter((q) => near(q.p, p) > 4); if (W.length > 3) add('bloom', W.map((q) => q.p)); else door = true; }
+    if (door) add(no('cross') ? 'cross' : 'door', [GATE]); const far = o.filter(([, q]) => near(q, p) > 2.2); if (!far.length) return null; const D = paths.field(p, bar), rung = bells.filter((b) => b.rung).length > BELLS / 2, toDoor = door ? paths.field(p)[paths.nearest(GATE)] * .55 : 0, cost = ([id, q]: [string, V3]) => q === GATE ? toDoor : D[paths.nearest(q)] * (rung && id === 'chime' ? .5 : 1), [id, goal] = far.reduce((a, q) => cost(q) < cost(a) ? q : a); return { id, p: goal, avoid: goal === GATE ? [] : bar };
   };
-
-  const trail = new Trail(maze, () => side, tesserae.map((t) => t.p));
-  /** The nearest tile on foot, once somebody is after the last ones or there is nothing else left: both lights show the same way then. */
-  const tile = (g: Game) => { const got = g.save.tiles.gyroid ?? [], left = tesserae.filter((_, i) => !got.includes(i)); if (!left.length) return null; trail.start(g.walker.pos); const q = left.map((t) => t.p).reduce((a, b) => trail.far(b) < trail.far(a) ? b : a); return trail.across(q) ? { p: GATE } : { p: q, avoid: [{ p: GATE, r: 3.4 }] }; };
+  const trail = new Trail(maze, () => side, tesserae.map((t) => t.p)), BEYOND = [rel(GATE, 3.8, 0, 1).p, rel(GATE, 3.8, 0, -1).p];
+  /** The nearest tile on foot, for when there is nothing else left. */
+  const tile = (g: Game) => { const got = g.save.tiles.gyroid ?? [], left = tesserae.filter((_, i) => !got.includes(i)); if (!left.length) return null; trail.start(g.walker.pos); return left.map((t) => t.p).reduce((a, b) => trail.far(b) < trail.far(a) ? b : a); };
+  const footpath = (q: V3) => trail.across(q) ? { p: GATE } : { p: q, avoid: [{ p: GATE, r: 3.4 }] };
+  /** What the running light shows: the same as the lamp, once that is settled on something. */
+  const shown = (g: Game) => { const s = g.settled; if (s) return s.p && footpath(s.p); const w = wanted(g), t = w ? null : tile(g); return w ?? (t && footpath(t)); };
+  /** For the lamp, which asks more than twice a second: looked up again every other second. */
+  let asked = -9, answer1: ReturnType<typeof wanted> = null; const begins = (g: Game): Record<string, V3> => { if (g.time - asked > 2 || g.time < asked || answer1 && g.got(answer1.id)) { asked = g.time; answer1 = wanted(g); } return answer1 ? { [answer1.id]: fold(answer1.p === GATE ? BEYOND[side > 0 ? 1 : 0] : answer1.p, g.walker.pos, L, V()) } : {}; };
 
   // ---- a walk through all of it ----------------------------------------------------------------------
   const door = { p: GATE, r: 3.4 }, mine = (i: number) => (g: Game) => (g.save.tiles.gyroid ?? []).includes(i);
@@ -293,7 +297,7 @@ export function gyroidWorld(game: Game): World {
     ...gate(), visit(() => homes(0)), visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0)), ...[visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0))].map((l): Leg => (g, dt) => life.home > 7 ? null : (l as Exclude<Leg, V3>)(g, dt)), to(HUB, .4), (g: Game) => life.sang && life.plan.junctions.every((j) => j.act > 5) ? null : {}] as Leg[]).map((l) => watching(l));
 
   const world: World = {
-    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, sided: true, lean: .7, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route, ways: trail, around: lattice(L, 1),
+    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, sided: true, lean: .7, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route, ways: trail, leads: begins, around: lattice(L, 1),
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
@@ -304,7 +308,7 @@ export function gyroidWorld(game: Game): World {
     ],
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#ffe3d8', midAmb: '#e8b9b4', lowAmb: '#b8a0c0', ambPower: .09, skyPower: 1, cloud: [0, 0, 0, 0], fogColor: '#e9a79a', fog: [.017, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: .92, contrast: 1.05, saturation: 1.08, shadowTint: '#e6d2f4', highTint: '#fff6ea', bloom: .5, hatch: .4, outline: .34, vignette: .36, aoTint: '#4a1f3a', aoRadius: 2.2, ink: '#3a1a2c', paper: '#f7ebe2' },
     spawn: { p: spawnAt.p, fwd: spawnF, up: spawnAt.n },
-    tile: [[-1, 0], [-.62, -.3], [-.2, -.24], [0, -.62], [.3, -.95], [.42, -.5], [.8, -.42], [1, 0], [.62, .3], [.2, .24], [0, .62], [-.3, .95], [-.42, .5], [-.8, .42]], tileColor: '#f08a7a',
+    tile: [[-1, 0], [-.62, -.3], [-.2, -.24], [0, -.62], [.3, -.95], [.42, -.5], [.8, -.42], [1, 0], [.62, .3], [.2, .24], [0, .62], [-.3, .95], [-.42, .5], [-.8, .42]], tileColor: '#f08a7a', tileGlow: '#3dff7a',
     wrap: (g) => torus.wrap(g),
     sound(g) { // two airs, and what is near
       const p = g.walker.pos, d = .5 - extra.uSide.value * .5, ov = g.orbit.overview, fall = (q: V3, r: number) => 1 / (1 + (near(p, q) / r) ** 2); let wet = 0; for (const b of falls.basins) if (b.side === side) wet = Math.max(wet, (b.lit ? 1 : .5) * fall(b.at, 4)); const gate = fall(GATE, 3);
@@ -345,7 +349,7 @@ export function gyroidWorld(game: Game): World {
       if (line.update(g, dt, side, far, eye, keep)) { g.wonder('home'); life.sung.p.copy(w.pos); life.sung.hot = 1; [0, 2, 4, 6].forEach((note) => g.emit('chime', { note, far: false })); } g.measure('home', line.part(far));
       falls.update(g, dt, side, c, keep); if (falls.closed.some((t) => t > .5)) g.wonder('pool'); { const l = falls.last; if (l.ago < 30) g.measure('pool', l.part); }
       garden.update(g, dt, side, gateD > DOOR + .3 && g.orbit.overview < .5, c, keep); if (garden.woken >= NEED) g.wonder('bloom'); if (garden.fresh < 6) g.measure('bloom', garden.woken / NEED);
-      life.update(g, dt, side, eye, keep); extra.uAll.value = life.all + life.swell; guide.update(g, dt, side, eye, () => (g.keen ? tile(g) : null) ?? wanted(g) ?? tile(g));
+      life.update(g, dt, side, eye, keep); extra.uAll.value = life.all + life.swell; guide.update(g, dt, side, eye, () => shown(g));
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {

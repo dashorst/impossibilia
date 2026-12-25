@@ -36,7 +36,7 @@ export class Keyboard {
     this.el.replaceChildren(
       row(['.'], ...ORDER.map((i, at): Key => [String((at + 1) % 10), PLACE[i], `Digit${(at + 1) % 10}`])),
       row(['Tab', 'places, hints', 'Tab', 1.5], key('Q', 'look left'), key('W', 'forward'), key('E', 'look right'), key('R', 'closer'), ...none(5), key('P', 'print')),
-      row(['.', undefined, '', 1.75], key('A', steps ? 'step left' : 'turn left'), key('S', 'back'), key('D', steps ? 'step right' : 'turn right'), key('F', 'further'), ...none(1), key('H', 'the door'), ...none(1), key('K', 'this card'), ...none(1)),
+      row(['.', undefined, '', 1.75], key('A', steps ? 'step left' : 'turn left'), key('S', 'back'), key('D', steps ? 'step right' : 'turn right'), key('F', 'further'), key('G', 'the lamp'), key('H', 'the door'), ...none(1), key('K', 'this card'), ...none(1)),
       row(['Shift', 'run', 'ShiftLeft ShiftRight', 2.25], ...none(6), key('M', 'silence'), ...none(2), ['?', 'this card', 'Slash']),
       row(['', undefined, '', 3.25], ['Space', 'jump', 'Space', 6]), side, mouse, mk('p', '', 'Try them, they light up. A click on this card puts it away.'));
   }

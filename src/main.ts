@@ -24,7 +24,7 @@ if (q.has('manual')) { ui.bare(); game.input.aside = true; game.load(first); } e
   let last = 0;
   const frame = (t: number) => {
     const dt = Math.max(0, t - last); last = t;   // a frame can carry a time from before the world was loaded
-    for (const k of game.input.take()) { if (game.watch.on && !ui.open && TAKES.test(k) && !(k === 'Escape' && ui.board.on)) { game.watch.end(); break; } const i = DIGITS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(ORDER[i]); } if (k === 'KeyM') audio.mute(); if (!ui.open) ui.pressed(k); if (k === 'KeyP') ui.print(); if (k === 'KeyH' && !ui.open) game.home(); if (k === 'Tab') ui.toggle(); if (k === '?' || k === 'KeyK') ui.help(); if (k === 'Escape') { ui.toggle(false); ui.board.show(false); } }
+    for (const k of game.input.take()) { if (game.watch.on && !ui.open && TAKES.test(k) && !(k === 'Escape' && ui.board.on)) { game.watch.end(); break; } const i = DIGITS.indexOf(k); if (i >= 0) { ui.toggle(false); game.go(ORDER[i]); } if (k === 'KeyM') audio.mute(); if (!ui.open) ui.pressed(k); if (k === 'KeyP') ui.print(); if (k === 'KeyH' && !ui.open) game.home(); if (k === 'KeyG' && !ui.open && game.ready && !game.leaving) game.turnLamp(); if (k === 'Tab') ui.toggle(); if (k === '?' || k === 'KeyK') ui.help(); if (k === 'Escape') { ui.toggle(false); ui.board.show(false); } }
     if (game.working()) { requestAnimationFrame(frame); return; }
     ui.update(Math.min(dt, 100) / 1000); audio.update(Math.min(dt, 100) / 1000); if (!ui.open) { game.pipe.adapt(dt); game.update(dt / 1000); game.draw(); } requestAnimationFrame(frame);
   };
