@@ -63,6 +63,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/cracks.mjs [worlds]` | Does a short step ever end in a crack between two pieces of floor? |
 | `tools/zoom.mjs [worlds]` | Does the eye keep its distance behind somebody who walks? |
 | `tools/street.mjs [part of a name]` | Do the houses of the Town go by evenly for somebody who runs with only W held, or does the eye keep being pushed in? |
+| `tools/city.mjs` | Does somebody in the City get what they have earned: running after themselves, the lamp that shines up, the tile on whichever side of a tower they climb? |
 | `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
 | `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |

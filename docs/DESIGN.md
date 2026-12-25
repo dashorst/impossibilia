@@ -108,6 +108,9 @@ Along a row of houses the eye keeps its distance. What only stands a hand's brea
 brings it in no faster than five metres a second, and guards that nobody can see hold the walker but not the eye. Whoever only holds W in the
 Town goes round with the street or the quay, and away from the fronts.
 
+All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
+side somebody is on.
+
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens
