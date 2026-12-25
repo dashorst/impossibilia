@@ -10,8 +10,7 @@ const CSS = `
 #board u.down{background:#e0a02c;transform:translateY(calc(.04*var(--u)));box-shadow:0 .01em 0 #1f1a17}
 #board .side{position:absolute;right:calc(.4*var(--u));bottom:calc(.3*var(--u))}#board .r:last-of-type,#board .side .r:last-child{margin:0}#board .side .r{justify-content:center}
 #board .mouse{position:absolute;right:calc(.4*var(--u));top:calc(.32*var(--u));width:calc(3.1*var(--u));display:flex;align-items:center;gap:calc(.2*var(--u));font-style:italic;font-size:1.08em;line-height:1.22}#board .mouse svg{flex:none;height:calc(1.7*var(--u))}
-#board p{position:absolute;margin:0;width:calc(3.2*var(--u));left:calc(9.95*var(--u));bottom:calc(.42*var(--u));font-style:italic;font-size:1.08em;line-height:1.22}
-body.board #cap{bottom:calc(4.8*min(5.7vw,9.1vh) + 3vh)}`;
+#board p{position:absolute;margin:0;width:calc(3.2*var(--u));left:calc(9.95*var(--u));bottom:calc(.42*var(--u));font-style:italic;font-size:1.08em;line-height:1.22}`;
 
 /** A key: what is on it, what it does, how wide it is, and which codes light it up. */
 type Key = [cap: string, does?: string, code?: string, wide?: number];

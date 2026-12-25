@@ -37,9 +37,13 @@ still for a while may get a bird on the hat.
 The place answers what somebody does. It makes no remarks about somebody who just walks about, and it never does the same thing for
 them twice in a row to be sure that it was seen. What it does unasked, it does for a moment and then leaves alone for a good while;
 what somebody asks for with G or Tab it does at once, in full, and for as long as they want. So: an explanation is given once in a
-game (`told` in the save) and only after twenty seconds of silence; the lamp leans unasked for eleven seconds in a minute, and G can
+game (`told` in the save), only after twenty seconds of silence, and only counts as given once it has stood there for a while; the lamp leans unasked for eleven seconds in a minute, and G can
 put it to rest; small tiles climb out of the others only for whoever asked for tiles; a tile makes no ring; an animal comes to look, bows
 and goes on; notes that keep ringing get softer. `tools/fuss.mjs` measures how much of a stroll is taken up by all of this together.
+
+Whoever plays looks at the walker and sees nothing of what stands along the edges. So all that is said, counted or measured stands in one place, just under their
+feet, and goes along with them slowly. A line stays for as long as it takes to read it, twice as long for whoever runs, jumps or turns, and the folio
+repeats the last one for five minutes. `tools/word.mjs` checks that.
 
 ## Play
 
@@ -61,7 +65,7 @@ more than thirty metres away, opens again when they come back, and moves near th
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
 colours. The twelve tiles are a second layer for who wants to stay. With every fourth, which holds a step more in the air, the tiles of that plate go once round
 whoever picks it up, with a small star for each one still missing. What they are for is jumping in the air, and that has to be plain. The folio draws them as three arcs of four, a jump each, and says in words how many
-jumps there are here and what the next tiles bring; the count at the top says so when a tile brings one; and whoever tries to jump in the air and cannot is
+jumps there are here and what the next tiles bring; the count says so when a tile brings one; and whoever tries to jump in the air and cannot is
 told what it takes, once in every place. Every twelve tiles, from whatever plate, hold a step in the air in every world:
 they come together under the feet in mid jump, in the world's own tiling. Four of one plate hold one step more there, eight hold two,
 and all twelve hold as many as one likes, up to sixty metres from where the jump

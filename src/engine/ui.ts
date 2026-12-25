@@ -19,9 +19,9 @@ const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'sevent
 const PLAIN = 180;
 export const nameOf = (i: number) => i < PLATES ? NAMES[i] : LAST;
 const CSS = `
-#cap,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
-#cap{left:0;right:0;bottom:6vh;text-align:center;font-size:clamp(17px,1.55vw,25px);font-style:italic;color:#fff8ea;text-shadow:0 0 14px #1a1020cc,0 1px 3px #1a1020;opacity:0;transition:opacity 1.1s}
-#cap span{display:inline-block;max-width:80vw;padding:1.1em 3.4em;background:radial-gradient(closest-side,#1a1020a8,#1a102070 55%,#1a102000)}
+#word,#folio{position:fixed;pointer-events:none;font-family:"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none}
+#word{left:0;right:0;top:0;height:0;will-change:transform}#cap{position:absolute;left:0;right:0;top:0;text-align:center;font-size:clamp(19px,1.72vw,28px);line-height:1.32;font-style:italic;color:#fff8ea;text-shadow:0 0 14px #1a1020,0 0 5px #1a1020,0 1px 3px #1a1020;opacity:0;transition:opacity .7s}
+#cap span{display:inline-block;max-width:min(33em,84vw);text-wrap:balance;padding:.75em 3em;background:radial-gradient(closest-side,#1a1020b8,#1a102080 60%,#1a102000)}
 #ttl.end{top:auto;bottom:7vh}#ttl.end b{font-size:clamp(24px,2.7vw,46px)}
 #folio{--u:min(1vw,1.66vh);inset:0;background:#efe6d2;color:#1f1a17;opacity:0;transition:opacity .35s;display:grid;place-content:safe center;justify-items:center;gap:calc(1.15*var(--u));overflow:auto}
 #folio.on{opacity:1;pointer-events:auto}#folio .p{display:grid;grid-template-columns:repeat(5,calc(16.6*var(--u)));gap:calc(1.5*var(--u)) calc(1.7*var(--u))}
@@ -40,7 +40,7 @@ const CSS = `
 #keys u{display:grid;place-items:center;box-sizing:border-box;min-width:2.2em;height:2.2em;padding:0 .55em;text-decoration:none;font-style:normal;font-size:.95em;color:#1f1a17;text-shadow:none;background:#efe6d2;border:1.5px solid #1f1a17;border-radius:.34em;box-shadow:0 .18em 0 #1f1a17,0 .3em .9em #1a102088;transition:transform .08s,box-shadow .08s,background .08s}
 #keys u.down{background:#e0a02c;transform:translateY(.14em);box-shadow:0 .04em 0 #1f1a17}#keys.first .set u:first-child:not(.down){animation:press 2.2s ease-in-out infinite}@keyframes press{0%,62%,100%{transform:none;background:#efe6d2;box-shadow:0 .18em 0 #1f1a17}76%,86%{transform:translateY(.14em);background:#e0a02c;box-shadow:0 .04em 0 #1f1a17}}
 #folio .again{display:flex;gap:1.6em;align-items:baseline;justify-content:center}#folio .again button{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;color:#6d5c4a}#folio .again button:hover,#folio .again button:focus-visible{color:#1f1a17}#folio .again button.sure{color:#a03c17}
-body.print #ttl,body.print #cap,body.print #keys{opacity:0!important;transition:opacity .3s}
+body.print #ttl,body.print #word,body.print #keys{opacity:0!important;transition:opacity .3s}
 #mat{position:fixed;inset:0;pointer-events:none}#mat canvas{display:block;width:100%;height:100%}#mat.negative{filter:invert(1) hue-rotate(180deg)}`;
 
 /** Three jumps, and in each the four tiles that hold it. A jump that has all of them is filled. */
@@ -50,16 +50,22 @@ const arcs = (have: number) => {
 };
 /** `what`: which explanation it is. `since`: how long it has waited. */
 interface Line { s: string; wonder: boolean; lamp?: boolean; what?: Explained; since?: number }
-/** Seconds of silence before something is explained, and how long an explanation waits for them. */
-const HUSH = 20, STALE = 60;
+/** How long a line stands there: so many seconds and so many more for every letter, for somebody who has their hands free. For whoever runs, jumps or turns, that time goes by this much slower, but no line stands longer than the last of these. */
+const READ = 2.6, LETTER = .062, BUSY = .5, MOST = 16;
+/** Where on the screen it stands: this far below the walker's feet, and no higher or lower than this. Lower down while the eye shows something, or keys are drawn there. All in parts of its height, and how far it goes along with them to the side in parts of its width. */
+const BELOW = .035, HIGHEST = .56, LOWEST = .8, ASIDE = .86, ASTRAY = .14;
+/** Seconds after which the folio no longer repeats what was said last. */
+const RECENT = 300;
+/** Seconds that a line takes to go, seconds of silence before something is explained, and how long an explanation waits for them. */
+const GO = .7, HUSH = 20, STALE = 60;
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
-  private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** Seconds since anything was said. */ private hush = 0; /** When somebody last tried to jump in the air and could not. Below nought they have been told what it takes. */ private tried = 0; private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
+  /** All that is said in the picture stands here, close to the walker, for that is where whoever plays is looking. */ private word: HTMLElement; private y = LOWEST; private x = 0; /** Seconds that a line has been there, and how high it is. */ private up = 0; private tall = 0; private recent = { s: '', at: -1e9 }; private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** Seconds since anything was said. */ private hush = 0; /** When somebody last tried to jump in the air and could not. Below nought they have been told what it takes. */ private tried = 0; private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
   /** What every key does, for whoever asks. */ readonly board: Keyboard; private tally: Tally; private last = new Drawing();
   constructor(private g: Game) {
     this.board = new Keyboard(g); this.tally = new Tally(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
-    document.body.append(this.mat); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true;
+    document.body.append(this.mat); this.word = mk('word'); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.word.append(this.cap, this.tally.el); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true;
     g.on('loading', (e) => this.measure(e.part)); g.canvas.addEventListener('pointerdown', () => { this.clicks++; });
     g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `All found: the ${ORDINAL[e.count - 1]} of ten plates` : 'All found: the last of ten plates', b: this.onward() }; this.once('print', 'This plate is stitched on your cloak now, and P prints it.'); });
@@ -107,11 +113,18 @@ export class Ui {
   private out = '';
   say(s: string) { this.queue.push({ s, wonder: false }); }
   /** A wonder does not wait for a word about tiles: what stands there goes, and what was waiting comes after it. */
-  private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .5); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
+  private now(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, GO); this.cap.style.opacity = '0'; } this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: true }); }
   /** What the lamp looks for, said at once to whoever asked: what was said about it before goes. */
   private lamp(s: string) { if (this.busy > 0 && !this.shown.wonder) { this.busy = Math.min(this.busy, .3); this.cap.style.opacity = '0'; } this.queue = this.queue.filter((q) => !q.lamp); this.queue.splice(this.queue.filter((q) => q.wonder).length, 0, { s, wonder: false, lamp: true }); }
   /** Explains something, the first time that it matters and never again. It waits until nothing else has been said for a while, and goes if that takes too long: it matters again some other time. */
-  private once(what: Explained, s: string) { if (this.g.watch.on || this.told(what) || this.queue.some((q) => q.what === what)) return; this.queue.push({ s, wonder: false, what, since: 0 }); }
+  /** How fast the time of a line goes by. Whoever has their hands full reads later. */
+  private get pace() { const g = this.g, k = g.walker; return g.watch.on || g.orbit.touring || g.rest.sits || k.grounded && k.speed < 1.2 * k.walkSpeed && g.orbit.idle > .4 ? 1 : BUSY; }
+  /** Keeps what is said just under the walker. It follows them slowly, so that it can be read. */
+  private place(dt: number) {
+    const g = this.g, o = g.orbit, p = g.walker.pos.clone().project(o.cam), to = this.board.on ? .84 - 4.8 * Math.min(.057 * innerWidth / innerHeight, .091) : this.lesson || o.touring || o.overview > .3 || p.z > 1 ? ASIDE : Math.min(LOWEST, Math.max(HIGHEST, (1 - p.y) / 2 + BELOW)), side = to === ASIDE || this.board.on ? 0 : Math.max(-ASTRAY, Math.min(ASTRAY, p.x / 2)), k = this.busy > GO || this.tally.shows ? 1 - Math.exp(-dt * 1.6) : 1; this.y += (to - this.y) * k; this.x += (side - this.x) * k;
+    this.word.style.transform = `translate(${Math.round(this.x * innerWidth)}px,${Math.round(this.y * innerHeight)}px)`; this.tally.el.style.transform = this.busy > GO ? `translateY(${this.tall - 8}px)` : '';
+  }
+  private once(what: Explained, s: string) { if (this.g.watch.on || this.told(what) || this.busy > 0 && this.shown.what === what || this.queue.some((q) => q.what === what)) return; this.queue.push({ s, wonder: false, what, since: 0 }); }
   private told(what: Explained) { return this.g.save.told.includes(what); }
   private knows(what: Explained) { if (this.told(what)) return; this.g.save.told.push(what); this.g.persist(); }
   /** Where to go from here, and how. */
@@ -138,7 +151,7 @@ export class Ui {
     const W = g.world, l = mk('ul'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = CLUES[W.key]?.[x.id] ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? x.line : said ? plain : hint)); if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
     const at = ORDER.indexOf(g.index), head = mk('h2', '', nameOf(g.index)), said = mk('div', 'said'), low = mk('div', 'low'); if (at >= 0) head.prepend(mk('b', '', String((at + 1) % 10)));
     const mine = g.save.tiles[W.key]?.length ?? 0, next = g.nextTread, n = g.treads, air = mk('div', 'air'); air.append(arcs(mine), mk('span', '', `${mine} of ${W.tesserae.length} tiles here. ${n === Infinity ? 'Jump, and keep pressing Space: the air holds you for as long as you like.' : `${n ? `You have ${jumps(n)}: jump, and press Space again before you land.` : 'You cannot jump in the air here yet.'}${next ? ` ${tiles(next.more)} ${next.more === 1 ? 'gives' : 'give'} you ${next.then === Infinity ? 'as many as you like' : n ? 'one more' : 'the first jump'}.` : ''}`}`));
-    said.append(head, l, ...(g.save.found.coda ? [mk('div', 'end', `Ten plates, sixty impossibilities, ${g.carried < 120 ? `${g.carried} of 120` : 'all 120'} tiles. None of it can be built.`)] : []), ...(W.tesserae.length ? [air] : []), mk('p', '', 'Any twelve tiles give a jump in the air everywhere. All twelve of a place frame its print. The numbers are keys.'));
+    said.append(head, l, ...(g.save.found.coda ? [mk('div', 'end', `Ten plates, sixty impossibilities, ${g.carried < 120 ? `${g.carried} of 120` : 'all 120'} tiles. None of it can be built.`)] : []), ...(W.tesserae.length ? [air] : []), mk('p', '', performance.now() - this.recent.at < RECENT * 1000 ? `Said last: “${this.recent.s}”` : 'Any twelve tiles give a jump in the air everywhere. All twelve of a place frame its print. The numbers are keys.'));
     // the last sheet lies there from the beginning. The tape on it is in pencil, and gets its ink and its pictures from what is found in the ten plates
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)), part = Math.max(0, ...left.map((k) => (g.save.found[k]?.length ?? 0) / 6)), on = mk('button', `last${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`);
     this.last.set(g.save.plates.map(([k]) => ({ url: g.prints.get(k) ?? plateOf(KEYS.indexOf(k)), hue: MOODS[k].hue })), part);
@@ -159,7 +172,7 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
     if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.sheet.shown && g.finished(g.world.key) ? 'Your lamp leans towards the sheet to the next place. It will do so now and then. G has it look for something else.' : 'Your lamp leans towards something you have not found yet. It will do so now and then. G has it lead you all the way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It will do so now and then. G has it lead you all the way.'); } if ((g.lured || g.asked) && g.across) { this.once('across', 'What it leans towards now is on the other side of the wall. It leads you to the way through.'); }
@@ -167,8 +180,9 @@ export class Ui {
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';
     this.queue = this.queue.filter((q) => q.since === undefined || (q.since += dt) < STALE); this.hush += dt;
-    if (this.busy > 0) { this.hush = 0; this.busy -= dt; if (this.busy < 1.2) this.cap.style.opacity = '0'; return; } if (this.t > 0) { this.hush = 0; return; }
-    const at = this.queue.findIndex((q) => !q.what || this.hush > HUSH); if (at < 0) return;
-    this.shown = this.queue.splice(at, 1)[0]; if (this.shown.what) this.knows(this.shown.what); this.cap.replaceChildren(Object.assign(document.createElement('span'), { textContent: this.shown.s })); this.cap.style.opacity = '1'; this.busy = 6.5;
+    const pace = this.pace; this.place(dt);
+    if (this.busy > 0) { this.hush = 0; this.up += dt; this.busy = this.busy <= GO ? this.busy - dt : this.up > MOST ? GO : this.busy - dt * pace; if (this.busy <= GO) { this.cap.style.opacity = '0'; if (this.shown.what && this.up > READ) this.knows(this.shown.what); } return; } if (this.t > 0) { this.hush = 0; return; }
+    const at = this.queue.findIndex((q) => !q.what || !this.lesson && this.hush > HUSH); if (at < 0) return;
+    this.shown = this.queue.splice(at, 1)[0]; if (!this.shown.wonder && !this.shown.lamp) this.recent = { s: this.shown.s, at: performance.now() }; this.cap.replaceChildren(Object.assign(document.createElement('span'), { textContent: this.shown.s })); this.cap.style.opacity = '1'; this.tall = this.cap.offsetHeight; this.up = 0; this.busy = GO + READ + LETTER * this.shown.s.length;
   }
 }

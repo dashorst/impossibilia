@@ -54,6 +54,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
 | `tools/fuss.mjs [worlds] [minutes] [seeds] [new,half,done]` | How much of a stroll is taken up by words, circles, the leaning lamp, lights and rings that nobody asked for? |
+| `tools/word.mjs [worlds]` | Does what is said stand close to the walker, long enough to be read, and can it be read again? |
 | `tools/lamp.mjs [worlds] [minutes]` | Does the lamp bring somebody who only follows it to things, or round in circles? |
 | `tools/shaders.mjs [worlds]` | Does every world open and draw without an error? Run it before every build that goes out. |
 | `tools/brim.mjs`, `tools/seen.mjs` | Is a side of the House, or the walker in the Paper World, ever left out while it can be seen? |
