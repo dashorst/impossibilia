@@ -45,9 +45,9 @@ export class Orbit {
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
   follow = true;
   /** What the eye is showing by itself: how far out and how steep, from which side if that matters, for how long, and how much somebody has turned the view meanwhile. */
-  private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number } | null = null;
-  /** Steps back to show something and returns, to where it looked before or to where `to` points. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. */
-  show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, to = null as THREE.Vector3 | null, up = UP, stay = STAY } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, up, stay, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (to ?? this.tour?.side ?? this.dir).clone(), t: 0, hand: 0 }; }
+  private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; at: THREE.Vector3 | null; k: number; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number } | null = null;
+  /** Steps back to show something and returns, to where it looked before or to where `to` points. With `at` it looks at something else than the walker meanwhile. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. */
+  show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, to = null as THREE.Vector3 | null, at = null as THREE.Vector3 | null, up = UP, stay = STAY } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, at, up, stay, k: 0, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (to ?? this.tour?.side ?? this.dir).clone(), t: 0, hand: 0 }; }
   /** Enough of that: back to the walker from here. */
   back() { const v = this.tour; if (v && v.t < v.up + v.stay) v.t = v.up + v.stay; }
   get touring() { return this.tour !== null; }
@@ -55,7 +55,7 @@ export class Orbit {
   get own() { return { want: this.tour?.from ?? this.want, pitch: this.tour?.was ?? this.pitch, dir: this.tour?.side ?? this.dir }; }
   private tread(turned: number, zoomed: boolean, dt: number) {
     const v = this.tour; if (!v) return; v.t += dt; v.hand = v.hand * Math.exp(-dt * 1.5) + turned; if (zoomed || v.hand > HAND) { if (!zoomed) this.want = v.from; this.tour = null; return; }
-    const back = v.up + v.stay, going = v.t < back, k = going ? smooth(v.t / v.up) : 1 - smooth((v.t - back) / v.up); this.want = v.from * (v.want / v.from) ** k; this.pitch += ((going ? v.pitch : v.was) - this.pitch) * (1 - Math.exp(-dt * 2.4));
+    const back = v.up + v.stay, going = v.t < back, k = going ? smooth(v.t / v.up) : 1 - smooth((v.t - back) / v.up); v.k = k; this.want = v.from * (v.want / v.from) ** k; this.pitch += ((going ? v.pitch : v.was) - this.pitch) * (1 - Math.exp(-dt * 2.4));
     if (v.dir) { const to = (going ? v.dir : v.side).clone().addScaledVector(this.up, -(going ? v.dir : v.side).dot(this.up)); if (to.lengthSq() > 1e-4) { to.normalize(); this.dir.applyAxisAngle(this.up, Math.atan2(this.dir.clone().cross(to).dot(this.up), this.dir.dot(to)) * (1 - Math.exp(-dt * 2.4))); } }
     if (v.t > back + v.up) this.tour = null;
   }
@@ -92,7 +92,7 @@ export class Orbit {
     if (this.intro > 0) this.descend(w, dt); else this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * 7));
     // a far view may look from below; coming back in from it, the eye returns above the walker's floor
     if (this.overview > .8) this.wasFar = true; if (this.wasFar && this.overview < .7) { if (this.pitch > .15 || tilt) this.wasFar = false; else this.pitch += (.18 - this.pitch) * (1 - Math.exp(-dt * 5)); }
-    const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview);
+    const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview); if (this.tour?.at) t.lerp(this.tour.at, this.tour.k);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // a wall behind the walker holds the eye back. It climbs a little and comes round to where there is more room, and otherwise it is simply close by
     const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, turn = 0, lean = 0;

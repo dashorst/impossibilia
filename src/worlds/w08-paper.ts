@@ -258,7 +258,7 @@ export function paperWorld(game: Game): World {
   /** `from` is how high the walker came in, `left` the face from which they last went round an edge, `round` how far they have gone since, or -1, `key` the way they hold on to while they follow the line, seen from the eye. */
   type Drawn = { strip: Strip; s: number; dir: number; walked: number; from: number; left: Page | null; round: number; key: number };
   type Frame = ReturnType<Strip['at']>;
-  let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inked = 0, mapWalk = 0, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, woke = game.finished('paper') ? 1e4 : 0; const wokeAt = V();
+  let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inked = 0, mapWalk = 0, mapped = false, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, woke = game.finished('paper') ? 1e4 : 0; const wokeAt = V();
   const flatInk = figureInk(ws), spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), flatInk); spare.visible = false; scene.add(spare); // nobody wears it yet, but it has to be ready
   const ownInk = new Map<THREE.Mesh, THREE.Material>(), ahead = V(0, 0, -1), footing: Footing = { mode: 'fixed', edge: 'hold' };
   const basis = (f: { X: THREE.Vector3; Y: THREE.Vector3; N: THREE.Vector3; p: THREE.Vector3 }) => new THREE.Matrix4().makeBasis(f.X, f.Y, f.N).setPosition(f.p), carry = (a: Frame, b: Frame) => basis(b).multiply(basis(a).invert());
@@ -401,7 +401,10 @@ export function paperWorld(game: Game): World {
       // the street that has no thickness: right through it, or in and out again and then along its side
       if (card3.inside) gm.measure('thin', card3.part); else if (card3.been && Math.abs(k.pos.z - cz) < 24 && k.pos.x > cx - 22 && (card3.through ? Math.abs(k.pos.x - cx) > 1.2 : k.pos.x < cx + 1.2 && Math.abs(k.pos.z - cz) > CARD.w / 2)) gm.wonder('thin', V(cx, 4, cz)); world.mark = card3.seen;
       U.uPx.value = Math.max(4.6, gm.pipe.internalSize[1] / 900 * 5.6);
-      const nearMap = !drawn && Math.abs(k.pos.x - MAP.x) < MAP.w + 2 && Math.abs(k.pos.z - MAP.z) < MAP.d + 2 && k.pos.y < 1; if (nearMap) { mapWalk += k.speed * dt; gm.measure('table', mapWalk / 9); if (mapWalk > 9) gm.wonder('table'); } map.update(gm, k, dt);
+      const nearMap = !drawn && Math.abs(k.pos.x - MAP.x) < MAP.w + 2 && Math.abs(k.pos.z - MAP.z) < MAP.d + 2 && k.pos.y < 1; if (nearMap) { mapWalk += k.speed * dt; const me = map.at(k.pos), far = me.distanceTo(k.pos); if (!gm.got('table')) gm.measure('table', Math.min(.9, mapWalk / 9));
+        // the one on the plan lies flat and mostly far off: the eye goes up to where both of them are in the picture, and only then does it count
+        if (mapWalk > 9 && !(mapped && gm.got('table')) && !gm.orbit.touring && k.grounded) { mapped = true; mapWalk = 0; gm.orbit.show(Math.min(54, 20 + far), 1.24, { dir: V(0, 0, -1), at: me.clone().lerp(k.pos, .5).setY(0), stay: 4.6 }); }
+        if (gm.sees(me, .8, 1) && (gm.orbit.touring && gm.orbit.pitch > .9 || gm.orbit.cam.position.distanceTo(me) < 13)) gm.wonder('table'); } map.update(gm, k, dt);
       snails.forEach((s) => s.update(gm, dt)); flock.update(gm, dt);
       boats.forEach((b, i) => { const A = i * 1.257 + gm.time * .018 * (i % 2 ? 1 : -.7), q = 7 + i * 1.7; b.position.set(POOL.x + Math.cos(A) * q, .02 + Math.sin(gm.time * .9 + i) * .05, POOL.z + Math.sin(A) * q * .85); b.rotation.set(Math.sin(gm.time * .7 + i) * .05, -A + i, Math.sin(gm.time * .5 + i * 2) * .06); });
       (world as any).debug = { drawn, press, turn: recto.turn, card: card3, riding, folds };

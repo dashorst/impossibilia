@@ -96,7 +96,8 @@ looked at. Any key hands the walker over.
 A wonder counts when it is seen, not when it is passed. `game.sees(point)` says whether it is in the picture with nothing before it:
 the ball on the stair is company only then, and the large ball in the Town counts once it has been looked at. Where the thing itself is
 easily missed the eye helps for a moment, and whoever turns the view or zooms has it back at once. Over a window in the Twin Labyrinths
-it comes near to show who hangs below, in the City it leans towards the red umbrella a block ahead, and once round the Town it goes up
+it comes near to show who hangs below, in the City it leans towards the red umbrella a block ahead, on the drawing of the table in the Paper World it goes up until
+both walkers are in the picture, the drawn one with a ring round it, and once round the Town it goes up
 over the roofs, where the way that was walked lies in light: a round that does not close, three times as wide at one end.
 
 ## The ending
