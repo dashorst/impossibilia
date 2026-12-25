@@ -10,4 +10,4 @@ This branch holds the built game, as it is served. The source is on the [`main` 
 
 ## Licence
 
-[Apache License 2.0](LICENSE). The name is not part of that: whatever you make from this needs a name of its own ([NOTICE](NOTICE)). three.js and three-mesh-bvh, which the game contains, are under the [MIT License](licences.txt).
+Copyright 2026 Martijn Dashorst, licensed under the [Apache License 2.0](LICENSE). The name is not part of that: whatever you make from this needs a name of its own (section 6 of the licence), and carries the [NOTICE](NOTICE) along. three.js and three-mesh-bvh, which the game contains, are under the [MIT License](licences.txt).

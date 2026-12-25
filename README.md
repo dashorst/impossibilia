@@ -105,4 +105,4 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 
 ## Licence
 
-[Apache License 2.0](LICENSE). Take it apart, learn from it, build something of your own with it. The name is not part of that: whatever you make from this needs a name of its own ([NOTICE](NOTICE)). three.js and three-mesh-bvh, which the built game contains, are under the [MIT License](public/licences.txt).
+Copyright 2026 Martijn Dashorst, licensed under the [Apache License 2.0](LICENSE). Take it apart, learn from it, build something of your own with it. The name is not part of that: whatever you make from this needs a name of its own (section 6 of the licence), and carries the [NOTICE](NOTICE) along. three.js and three-mesh-bvh, which the built game contains, are under the [MIT License](public/licences.txt).
