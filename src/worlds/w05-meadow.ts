@@ -314,7 +314,7 @@ export function meadowWorld(game: Game): World {
   const collider = new Collider(new Float32Array([...tri, ...col.cpos])); 
   const T0 = .43 * pi, spawn = { p: point(T0, lane(T0)), up: normalAt(T0, lane(T0)), fwd: frame(T0).t };
   // ---- state ------------------------------------------------------------------------------------------------------------------------
-  let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0];
+  let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0]; /** The twin tree is being shown, and for how long both crowns have been in the picture. */ let twins = -1;
   /** How far they have walked along the lane, and the furthest ends of it. After a fall through the well the lap before it is kept for the way back. */
   const laid = new Laid(scene, ws), lapWay = (a: number, b: number): Lay[] => Array.from({ length: 181 }, (_, i) => { const u = a + (b - a) * i / 180, v = lane(u), f = frame(u); return { p: point(u, v, .16), side: f.a.multiplyScalar(.5 * Math.sign(b - a)), m: Math.abs(b - a) * R * i / 180 }; }); let /** The light on its way round the fence has been shown. */ shown = false, /** What is shown is looked at from the side, along the ground. */ beside = false;
   let cover = T0, lap = { lo: T0, hi: T0 }, kept: { at: number; lap: typeof lap } | null = null;
@@ -344,7 +344,7 @@ export function meadowWorld(game: Game): World {
       { id: 'well', line: 'At the bottom of the well there is another sky.' },
       { id: 'through', line: 'The well has two tops and no bottom.' },
       { id: 'fence', line: 'The fence on your left is the fence on your right.' },
-      { id: 'twin', line: 'Its roots are branches. They bear fruit at midnight.' },
+      { id: 'twin', line: 'One trunk, two trees. The roots of the one are the branches of the other.' },
       { id: 'edge', line: 'You followed the only edge there is.' },
     ],
     tesserae: Array.from({ length: 12 }, (_, i) => { const u = T0 + (i + .55) / 12 * ALL, v = i % 3 === 1 ? Math.max(-7.6, Math.min(7.6, -lane(u) * .8 - 2)) : lane(u); return { p: point(u, v), up: normalAt(u, v) }; }),
@@ -375,7 +375,7 @@ export function meadowWorld(game: Game): World {
     step: () => Math.abs(here.v - lane(here.u)) < 1.1 ? 'stone' : 'grass',
     /** Seen from far off the band is neither edge-on nor a flat ring, and the eye does not stare up into the sun. */
     camera(gm: Game, dt) {
-      well.camera(gm, dt); const o = gm.orbit, a = o.overview; if (o.touring && beside) { o.cam.position.addScaledVector(o.up, -2 * Math.min(1, a * 3)).addScaledVector(o.cam.getWorldDirection(new V3()), -22 * a); o.cam.updateMatrixWorld(); }   // both crowns in one picture
+      well.camera(gm, dt); const o = gm.orbit, a = o.overview; 
       if (a < .05 || (o.touring && beside)) return; const v = o.cam.getWorldDirection(new V3()), y = v.y, lim = Math.max(.42, Math.min(y > 0 ? .62 : .8, Math.abs(y))) * (y > 0 ? 1 : -1); if (Math.abs(lim - y) < .005) return;
       const h = Math.sqrt((1 - lim * lim) / Math.max(1e-6, 1 - y * y)), want = new V3(v.x * h, lim, v.z * h); if (want.lengthSq() < .5) want.set(Math.sqrt(1 - lim * lim), lim, 0); v.lerp(want.normalize(), 1 - Math.exp(-dt * 3 * a)).normalize();
       const s = v.dot(o.up); o.pitch = Math.asin(Math.max(-1, Math.min(1, -s))); const d = v.addScaledVector(o.up, -s); if (d.lengthSq() > 1e-4) o.dir.copy(d.normalize());
@@ -404,7 +404,13 @@ export function meadowWorld(game: Game): World {
       { const x = edgeAt(here.u, here.v), n = uRound.value.x, best = [0, 1, 2].map((i) => wrapU(n + i * ALL / 3 - x)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a), u = mod(x + best - (here.v > 0 ? 0 : LAP), ALL); round.p.copy(point(u, Math.sign(here.v || 1) * (fv - .3), 1.2)); round.c.set('#ffb765').multiplyScalar(3.2 * woke); if (woke > .5 && passed * best < 0 && Math.abs(best) < .1) gm.emit('chime', { note: 4, far: true, level: .4 }); passed = best; }
       // the well: the eye has to look right through it
       const s0 = cos(here.u / 2) > 0 ? 1 : -1, brim = wellC.clone().addScaledVector(SUN, s0 * 1.5), sees = !well.falling && k.pos.distanceTo(brim) < 6 && cam.position.distanceTo(brim) < 34 && well.open(cam.position, s0) && Math.max(...brim.clone().project(cam).toArray().slice(0, 2).map(Math.abs)) < .7; lookIn = sees ? lookIn + dt : Math.max(0, lookIn - dt * .5); if (sees) gm.measure('well', lookIn / .4); if (lookIn > .4) gm.wonder('well', brim); well.update(dt);
-      for (const i of [0, 1]) { const p = point(TWIN.u + i * LAP, i ? -TWIN.v : TWIN.v); if (k.up.dot(normalAt(TWIN.u + i * LAP, 0)) > 0 && p.distanceTo(k.pos) < 7.5) crowns[i] = 1; } if (crowns[0] && crowns[1]) { if (!gm.got('twin')) { const f = frame(TWIN.u); beside = true; gm.orbit.show(44, .02, { dir: f.a.multiplyScalar(gm.orbit.dir.dot(f.a) < 0 ? -1 : 1), stay: 3.6 }); } gm.wonder('twin'); } laid.update(dt);
+      // a tree counts when somebody has looked at it, not when they brush past, unless the walker goes by itself and whoever watches looks where they like. With the second one the eye goes out beside the strip, where one trunk is seen with a crown at either end, and then it is found
+      if (!gm.got('twin')) {
+        for (const i of [0, 1]) { const u = TWIN.u + i * LAP, v = i ? -TWIN.v : TWIN.v; if (crowns[i] < 1 && k.up.dot(normalAt(u, 0)) > 0 && point(u, v).distanceTo(k.pos) < 11 && (gm.watch.on || [1.4, 3, 4.6].some((h) => gm.sees(point(u, v, h), .92, 2)))) crowns[i] = Math.min(1, crowns[i] + dt / .7); }
+        if (twins < 0 && crowns[0] === 1 && crowns[1] === 1 && !gm.orbit.touring) { twins = 0; beside = true; gm.orbit.show(38, 0, { dir: frame(TWIN.u).a, at: point(TWIN.u, TWIN.v, 0).addScaledVector(k.up, -2.2), stay: 5.4 }); }
+        else if (twins >= 0) { if (!gm.orbit.touring) twins = 9; else if (gm.sees(point(TWIN.u, TWIN.v, 9), .97, 6) && gm.sees(point(TWIN.u + LAP, -TWIN.v, 9), .97, 6)) twins += dt; if (twins > .5) gm.wonder('twin'); }
+      }
+      laid.update(dt);
       herd.forEach((d, i) => { d.t -= dt; const du = wrapU(d.u - here.u) * R, dv = d.v - here.v, near = Math.hypot(du, dv); if (d.t < 0) { d.t = 2 + r() * 6; d.go = r() < .55 ? .35 : 0; d.w = d.yaw + (r() - .5) * 2.6; if (Math.abs(wrapU(d.u - d.u0)) > .22) d.w = wrapU(d.u - d.u0) > 0 ? pi : 0; } if (near < 2.2) { d.w = Math.atan2(dv, du); d.go = 1.1; d.t = 1.2; }
         const w = Math.atan2(sin(d.w - d.yaw), cos(d.w - d.yaw)); d.yaw += w * Math.min(1, dt * 2.4); const nu = d.u + cos(d.yaw) * d.go * dt / R, nv = d.v + sin(d.yaw) * d.go * dt; if (Math.abs(nv) < W - 1.6 && clear(nu, nv, -.4)) { d.u = nu; d.v = nv; } else { d.w = d.yaw + 2; d.t = 1.5; }
         const hop = d.go ? Math.abs(sin(t * (5 + d.go * 4) + i)) * .07 * Math.min(1, d.go * 1.6) : 0; herdM.setMatrixAt(i, stand(d.u, d.v, { yaw: d.yaw, h: hop, s: d.s })); }); herdM.instanceMatrix.needsUpdate = true;
