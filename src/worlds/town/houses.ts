@@ -71,10 +71,12 @@ export function caique(g: Geo, lod: number, color: string, mast: boolean) {
 /** A cat asleep or sitting on a warm wall. */
 export function cat(g: Geo, color: string, up: boolean) { g.with({ color, rough: .9, vary: .03, collide: false }, () => { if (up) { g.at(0, 0, 0, () => g.lathe([[0, 0], [.12, .02], [.13, .12], [.08, .27], [.05, .32], [0, .33]], 10)); g.sphere(.075, .02, .37, 0, 10, .9); for (const s of [-1, 1]) g.at(.02, .42, s * .042, () => g.lathe([[.028, 0], [0, .055]], 4)); g.tube([V(-.1, .03, 0), V(-.2, .03, .06), V(-.24, .04, .16), V(-.18, .05, .24)], (t) => .024 * (1 - t * .4), 6, { flex: (t) => t * .5 }); } else { g.at(0, 0, 0, () => g.lathe([[0, 0], [.2, .02], [.21, .08], [.12, .15], [0, .16]], 12)); g.sphere(.07, .13, .13, .08, 10, .85); for (const s of [-1, 1]) g.at(.14 + s * .03, .175, .08 + s * .02, () => g.lathe([[.026, 0], [0, .05]], 4)); g.tube([V(-.15, .05, -.08), V(-.05, .05, -.21), V(.12, .05, -.18), V(.2, .05, -.04)], .024, 6); } }); }
 
-/** A brass telescope on three legs, its eyepiece over the origin at 1.45 m, looking along +x and `tilt` upward. Whoever stands behind it is seen past it, so the cut round the walker leaves it whole. */
+/** How high the eyepiece is: at the eyes of the walker with their head tipped back a little. */
+export const EYEPIECE = 1.3;
+/** A brass telescope on three legs, its eyepiece over the origin, looking along +x and `tilt` upward. Whoever stands behind it is seen past it, so the cut round the walker leaves it whole. */
 export function telescope(g: Geo, lod: number, tilt: number) {
-  const n = lod ? 8 : 20; g.with({ color: T.wood, collide: false, pattern: -1 }, () => { for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; g.tube([new THREE.Vector3(.62 + Math.cos(a) * .1, 1.3, Math.sin(a) * .1), new THREE.Vector3(.62 + Math.cos(a) * .55, 0, Math.sin(a) * .55)], .035, 6); } });
-  g.with({ color: '#c9962f', rough: .28, collide: false, pattern: -1 }, () => g.at(0, 1.45, 0, () => g.lathe([[0, 0], [.07, 0], [.08, .05], [.05, .09], [.05, .4], [.075, .42], [.075, .85], [.1, .87], [.1, 1.42], [.13, 1.44], [.13, 1.5], [.09, 1.5], [.085, 1.38], [0, 1.37]], n), 0, 1, 0, tilt - Math.PI / 2));
+  const n = lod ? 8 : 20; g.with({ color: T.wood, collide: false, pattern: -1 }, () => { for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5; g.tube([new THREE.Vector3(.62 + Math.cos(a) * .1, EYEPIECE - .15, Math.sin(a) * .1), new THREE.Vector3(.62 + Math.cos(a) * .55, 0, Math.sin(a) * .55)], .035, 6); } });
+  g.with({ color: '#c9962f', rough: .28, collide: false, pattern: -1 }, () => g.at(0, EYEPIECE, 0, () => g.lathe([[0, 0], [.07, 0], [.08, .05], [.05, .09], [.05, .4], [.075, .42], [.075, .85], [.1, .87], [.1, 1.42], [.13, 1.44], [.13, 1.5], [.09, 1.5], [.085, 1.38], [0, 1.37]], n), 0, 1, 0, tilt - Math.PI / 2));
 }
 
 /** A garden wall with a coping that closes the space between two houses; where there is room, with a door in it. Its face looks to -z, or to +z for side 1. */

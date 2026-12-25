@@ -101,6 +101,12 @@ easily missed the eye helps for a moment, and whoever turns the view or zooms ha
 it comes near to show who hangs below, in the City it leans towards the red umbrella a block ahead, on the drawing of the table in the Paper World it goes up until
 both walkers are in the picture, the drawn one with a ring round it, and once round the Town it goes up
 over the roofs, where the way that was walked lies in light: a round that does not close, three times as wide at one end.
+At the telescope in the Town the walker steps to the eyepiece by themselves before the eye looks through it, for what is seen there is somebody
+at a telescope.
+
+Along a row of houses the eye keeps its distance. What only stands a hand's breadth proud of the next front does not push it in, what comes near
+brings it in no faster than five metres a second, and guards that nobody can see hold the walker but not the eye. Whoever only holds W in the
+Town goes round with the street or the quay, and away from the fronts.
 
 ## The ending
 

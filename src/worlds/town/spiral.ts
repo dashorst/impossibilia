@@ -47,6 +47,10 @@ export class Period {
       } a = b;
     }
   }
+  private guards = new Geo(1);
+  /** Something at x that stops the walker and that nobody sees: the eye takes no notice of it. */
+  guard(x: number, f: (g: Geo) => void) { this.guards.mat4(frame(x), () => f(this.guards)); }
+  get unseen() { return this.guards.cpos; }
   collision() { return [...this.stone, ...this.wide].flatMap((s) => s[0].cpos); }
 }
 

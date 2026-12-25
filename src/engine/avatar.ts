@@ -34,6 +34,7 @@ export class Avatar {
   lure: THREE.Vector3 | null = null;
   /** A point in the world the head turns to, as far as a neck goes, or null to look about. */
   gaze: THREE.Vector3 | null = null; private look = V();
+  /** The shoulder the lamp hangs at: 1 or -1. */ hand = 1;
   /** Something the surveyor holds, in the frame of the body: y up, z ahead, the feet at 0. */ carry(m: THREE.Mesh) { m.frustumCulled = false; this.body.add(m); }
   /** How far they sit, 0 to 1, and how high the seat is. */ sit = 0; seat = .5;
   /** The cloak of somebody who sits: behind them it lies on the seat, before them it goes over the knees and hangs down. */
@@ -148,7 +149,7 @@ export class Avatar {
     });
     this.cloth(M, w, time, dt, first, s); this.tail(M, w, col, time, dt, first, s);
 
-    const lt = this.hip.clone().addScaledVector(rb, .42 * s).addScaledVector(ub, (1.22 + Math.sin(time * 1.9) * .05) * s).addScaledVector(fb, .22 * s);
+    const lt = this.hip.clone().addScaledVector(rb, .42 * s * this.hand).addScaledVector(ub, (1.22 + Math.sin(time * 1.9) * .05) * s).addScaledVector(fb, .22 * s);
     if (this.lure) { const beat = (time * .19) % 1, out = THREE.MathUtils.smoothstep(beat, 0, .3) * (1 - THREE.MathUtils.smoothstep(beat, .72, .95)); lt.lerp(this.hip.clone().addScaledVector(ub, 1.3 * s).addScaledVector(this.lure, 1.9 * s), out); }
     if (first) { this.lampPos.copy(lt); this.lampV.set(0, 0, 0); }
     this.lampV.addScaledVector(lt.clone().sub(this.lampPos), dt * 46).multiplyScalar(Math.exp(-dt * 8.5)); this.lampPos.addScaledVector(this.lampV, dt); if (this.lampPos.distanceTo(lt) > 2 * s) this.lampPos.copy(lt);

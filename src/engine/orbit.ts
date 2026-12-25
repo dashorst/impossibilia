@@ -15,6 +15,10 @@ const RAISES = [0, .2, .4, .6, .8], ROOM = 4.2, HIGH = 1, COST = 2.4;
 const SIDES = [.45, -.45, .95, -.95, 1.5, -1.5];
 /** A wall that is not in the way yet, but this many radians beside it, already holds the eye to this many metres behind it. So it comes in smoothly. */
 const SOON: [number, number][] = [[.14, .9], [.3, 2.8]];
+/** What stands beside the way back to the eye only counts when it reaches this many metres further in than where it was felt. In a row of houses every corner that stands a hand's breadth proud of the next front would pull the eye in, once a house. */
+const SLIVER = .35;
+/** What only comes near the way back, and is not in it yet, brings the eye in no faster than this many metres a second. */
+const EASE = 5;
 /** Closest the eye comes to the walker, in metres, and below which distance the walker is no longer drawn. */
 const LEAST = .5; export const ALONE = .85;
 /** So thick, in metres, a trunk or a post may be that the eye looks past it. */
@@ -51,6 +55,8 @@ export class Orbit {
   /** Enough of that: back to the walker from here. */
   back() { const v = this.tour; if (v && v.t < v.up + v.stay) v.t = v.up + v.stay; }
   get touring() { return this.tour !== null; }
+  /** The way itself goes round by this much, and the view of whoever goes along it does too, also the one that a showing comes back to. */
+  bend(a: number) { this.dir.applyAxisAngle(this.up, a); this.tour?.side.applyAxisAngle(this.up, a); }
   /** How far out and how steep the eye is and where it looks when it is not showing something. */
   get own() { return { want: this.tour?.from ?? this.want, pitch: this.tour?.was ?? this.pitch, dir: this.tour?.side ?? this.dir }; }
   private tread(turned: number, zoomed: boolean, dt: number) {
@@ -95,7 +101,7 @@ export class Orbit {
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview); if (this.tour?.at) t.lerp(this.tour.at, this.tour.k);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // a wall behind the walker holds the eye back. It climbs a little and comes round to where there is more room, and otherwise it is simply close by
-    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, turn = 0, lean = 0;
+    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, soon = 99, turn = 0, lean = 0;
     if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); v = this.view(this.pitch + this.raise); far = this.room(v.clone().negate()); }
     else if (still) {
       const need = Math.min(this.dist, ROOM); let up = 0, best = -9, room = 0;
@@ -105,12 +111,14 @@ export class Orbit {
       const shut = this.reach < ALONE + .3;
       if (room < need && (shut ? yaw || this.idle > .3 : this.idle > .5 && w.vel.length() > .6 * w.scale)) { let most = room + .6; for (const a of SIDES) { if (yaw * a < 0) continue; const f = Math.min(need, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, a))) - Math.abs(a) * .5 + (a * this.swing > .1 ? .6 : 0); if (f > most) { most = f; turn = Math.sign(a) * (shut ? 3 : 1.5) * (1 - room / need); } } }
       if (!s.aside && this.up.dot(w.up) > .9) { const side = this.up.clone().cross(v).normalize(), [l, r] = [1, -1].map((m) => Math.min(WIDE, this.look(w, col, side.clone().multiplyScalar(m * WIDE * w.scale)))); if (Math.max(l, r) >= WIDE) lean = (l > r ? 1 : -1) * LEAN * (1 - THREE.MathUtils.smoothstep(Math.min(l, r), .5, 1.7)); }
-      for (const [a, more] of SOON) for (const q of [a, -a]) far = Math.min(far, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, q), .45) + more);
-      this.caught = far < PINNED ? this.caught + dt : 0; this.past = this.dist > FREE && far < FREE && (this.past || this.caught > CAUGHT) && this.beyond(w, col, v, D); if (this.past) far = this.dist;
+      for (const [a, more] of SOON) for (const q of [a, -a]) soon = Math.min(soon, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, q), .45) + more);
+      this.caught = Math.min(far, soon) < PINNED ? this.caught + dt : 0; this.past = this.dist > FREE && Math.min(far, soon) < FREE && (this.past || this.caught > CAUGHT) && this.beyond(w, col, v, D); if (this.past) far = soon = this.dist;
     } else { this.past = false; this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) far = this.dist * this.outside(col, v, D); }
     this.swing += (turn - this.swing) * (1 - Math.exp(-dt * 4)); this.dir.applyAxisAngle(this.up, this.swing * dt);
     if (s.sill !== undefined && this.overview < .02) far = Math.min(far, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise)));
-    const pull = Math.min(1, Math.max(still ? LEAST / this.dist : 0, far / this.dist)); this.open = pull < this.pull - .02 ? 0 : this.open + dt; this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (pull < this.pull ? 40 : this.past || before ? 16 : this.room ? 9 : 2.6 * THREE.MathUtils.smoothstep(this.open, ...WAIT))));
+    const least = still ? LEAST / this.dist : 0, firm = Math.min(1, Math.max(least, far / this.dist)), pull = Math.min(firm, Math.max(least, soon / this.dist)); this.open = pull < this.pull - .02 ? 0 : this.open + dt;
+    if (pull < this.pull) { this.pull -= Math.min((this.pull - pull) * (1 - Math.exp(-dt * 6)), EASE * dt / this.dist); if (firm < this.pull) this.pull += (firm - this.pull) * (1 - Math.exp(-dt * 40)); }
+    else this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (this.past || before ? 16 : this.room ? 9 : 2.6 * THREE.MathUtils.smoothstep(this.open, ...WAIT))));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
     this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (this.dip > 1e-4) this.cam.rotateX(-this.dip);
@@ -153,6 +161,7 @@ export class Orbit {
   /** The same along one line, `back` from the walker. What moves does not count: it is gone again before the eye has got out of its way. With `across` only what stands that much across the line counts, not a wall that runs along it. */
   private look(w: Walker, col: Collider, back: THREE.Vector3, across = 0) {
     const d = back.clone(), far = d.length(); d.divideScalar(far); const h = col.cast(this.target, d, far + .3 * w.scale, true);
+    if (h && across) { const v = this.view(this.pitch + this.raise).negate(), inward = v.addScaledVector(d, -v.dot(d)).normalize(); if (!col.cast(h.p.clone().addScaledVector(inward, SLIVER * w.scale).addScaledVector(d, -.4 * w.scale), d, .9 * w.scale, true)) return 99; }
     return !h || Math.abs(h.n.dot(d)) < across || Math.abs(h.n.dot(this.up)) <= .55 && this.slight(w, col, d, far, h.dist) ? 99 : Math.max(0, h.dist / w.scale - .3);
   }
   /** Which part of the way back to the eye there is when it may not end inside something: it stays before the wall it would be behind. */
