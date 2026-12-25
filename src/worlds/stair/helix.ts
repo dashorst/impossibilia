@@ -18,6 +18,7 @@ const LEAD = .85, SLOW = .36;
  */
 export class Helix {
   phi = 0; r = 0; /** 1 for whoever is going down, -1 for up. */ heading: 1 | -1 = 1; /** The way the view faces: walking backwards does not turn it. */ private facing: 1 | -1 = 1; private turned = 0; private wish = V(); /** They changed their mind near a door: only then do they turn round there. */ private fresh = false; private ending = false;
+  /** Which way somebody goes who has just come in through a door, 1 for down. It holds until the view has come round to where the stair leads, or they press something else: before that, straight ahead may be out again. */ private entering: 1 | -1 | 0 = 0;
   constructor(readonly s: HelixShape, private gates: [Gate, Gate]) {}
   angle(phi = this.phi) { return this.s.a0 + this.s.dir * phi; }
   out(phi = this.phi) { const a = this.angle(phi); return V(Math.cos(a), 0, Math.sin(a)); }
@@ -34,7 +35,7 @@ export class Helix {
   /** Step onto the stair at its top (0) or its bottom (1) from where the walker is now. */
   board(p: THREE.Vector3, end: 0 | 1) {
     const d = p.clone().sub(this.s.c), a = Math.atan2(d.z, d.x), g = end ? this.s.end : 0, off = Math.atan2(Math.sin(a - this.angle(g)), Math.cos(a - this.angle(g))) * this.s.dir;
-    this.phi = g + off; this.r = Math.hypot(d.x, d.z); this.heading = end ? -1 : 1; this.facing = this.heading; this.turned = this.angle(); this.fresh = true;
+    this.phi = g + off; this.r = Math.hypot(d.x, d.z); this.heading = end ? -1 : 1; this.facing = this.heading; this.turned = this.angle(); this.fresh = true; this.entering = this.heading; this.wish.set(0, 0, 0);
   }
   /** Takes up whoever stands on one of the steps, wherever they came from. Crossing the foot of the stair is not yet going up it. */
   catches(p: THREE.Vector3, wish: THREE.Vector3) {
@@ -44,13 +45,15 @@ export class Helix {
   }
   /** One step of walking. Says through which end the walker has left. */
   walk(k: Walker, wish: THREE.Vector3, dt: number): 'top' | 'bottom' | null {
-    if (wish.dot(this.wish) < .6) this.fresh = true; this.wish.copy(wish); const s = this.s, rad = this.out(), tan = this.along(), sp = k.vel.length(), wt = wish.dot(tan), wr = wish.dot(rad), lo = s.r0 + .36, hi = s.r1 - .4, was = V(Math.cos(this.angle()) * this.r, this.level(), Math.sin(this.angle()) * this.r);
+    const pushes = wish.lengthSq() > .1, held = this.wish.lengthSq() > .1; if (wish.dot(this.wish) < .6) { this.fresh = true; if (pushes && (held || wish.dot(this.out()) > .3)) this.entering = 0; } this.wish.copy(wish); const s = this.s, rad = this.out(), tan = this.along(), sp = k.vel.length(), wt = wish.dot(tan), wr = wish.dot(rad), lo = s.r0 + .36, hi = s.r1 - .4, was = V(Math.cos(this.angle()) * this.r, this.level(), Math.sin(this.angle()) * this.r);
     const near = this.phi < s.flat[0] + .25 ? 0 : this.phi > s.end - s.flat[1] - .25 ? 1 : -1, gate = near < 0 ? null : this.gates[near as 0 | 1], g = near === 1 ? s.end : 0, off = (this.phi - g) * this.r, door = !!gate?.out && this.r > hi + 1e-3;
     let vt = k.vel.dot(tan), vr = k.vel.dot(rad);
-    const last = near ? 1 : -1, ends = !!gate?.out && wish.lengthSq() > .1 && ((wt * last > .3 && wr > -.55) || (this.heading === last && !this.fresh));   // the stair stops here: who was on their way to this end goes out of the door
+    if (near < 0 ? wt * this.entering > .3 : near === (this.entering > 0 ? 1 : 0)) this.entering = 0;   // and at the other end it is over in any case
+    const last = near ? 1 : -1, ends = !this.entering && !!gate?.out && pushes && ((wt * last > .3 && wr > -.55) || (this.heading === last && !this.fresh));   // the stair stops here: who was on their way to this end goes out of the door
     this.ending = ends; if (near < 0) this.fresh = false; if (ends) { vt = clamp(-off * 5, -2.5, 2.5); vr = Math.abs(off) < gate!.half ? sp : 0; this.heading = last; this.fresh = false; }
     else if (door && Math.abs(wr) < .3 && Math.abs(wt) > .3) vr = -sp;   // whoever turns early in the doorway is already on their way in
-    if (!door && !ends && wish.lengthSq() > .1) {
+    if (this.entering && pushes) { this.heading = this.entering; if (door) { vr = -sp; vt = 0; } else { vt = this.entering * sp; vr *= .3; } }
+    else if (!door && !ends && pushes) {
       // the stair leads: a push along it goes along it, one straight across it goes on the way they were going, and one straight in from a landing goes in
       if (near >= 0 && gate?.out && wr > .55) vt = clamp(-off * 5, -2.5, 2.5); else if (near >= 0 && wr < -.3 && (Math.abs(wt) < .3 || wt * last > 0)) vt = -last * sp; else { vt = (Math.abs(wt) > .3 ? Math.sign(wt) : this.heading) * sp; vr *= .5; }
       if (Math.abs(vt) > SLOW && !(near >= 0 && wr > .55)) this.heading = vt > 0 ? 1 : -1;

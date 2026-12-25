@@ -108,6 +108,10 @@ Along a row of houses the eye keeps its distance. What only stands a hand's brea
 brings it in no faster than five metres a second, and guards that nobody can see hold the walker but not the eye. Whoever only holds W in the
 Town goes round with the street or the quay, and away from the fronts.
 
+The way into a winding stair of the endless stair is as wide as it looks: the balustrades of both flights end a tread and a half before it, and
+nothing bends out into the steps. Whoever heads for the doorway gets in, from the landing and from the first steps; whoever comes off a flight and
+goes on round the corner does not. Once inside they go down until the view has come round.
+
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
