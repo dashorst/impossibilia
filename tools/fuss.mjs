@@ -1,7 +1,7 @@
 // node tools/fuss.mjs [worlds] [minutes] [seeds] [new,half,done] : how much the game makes of whoever just walks about. Somebody without a plan strolls, turns, stops to look and never presses G or Tab.
 // Three visits to every place: `new` for whoever never played, `half` for whoever comes back to it with three finds and nine tiles, and `done` for whoever has finished it and has three tiles.
-// Counts the part of the time that words stand on the picture, the lamp leans, the tall lights are up and the eye goes its own way, how many lines are said, the longest time without any of that, and the wonders that came without being looked for.
-// Exits 1 when over all places the lamp leans more than a sixth of the time, tall lights are up at all, rings run more than a thirtieth of it, or more than two fifths of a visit is taken up.
+// Counts the part of the time that words stand on the picture, the lamp leans, small tiles climb out of the others (tall) and the eye goes its own way, how many lines are said, the longest time without any of that, and the wonders that came without being looked for.
+// Exits 1 when over all places the lamp leans more than a sixth of the time, small tiles climb at all, rings run more than a thirtieth of it, or more than two fifths of a visit is taken up.
 import { open } from './harness.mjs';
 const [list = '1,2,3,4,5,6,7,8,9,10', minutes = 5, seeds = 1, visits = 'new,half,done', json] = process.argv.slice(2), todo = list.split(',').flatMap((w) => visits.split(',').flatMap((as) => Array.from({ length: +seeds }, (_, s) => [+w, as, s + 1]))), all = [];
 const one = async () => { for (let job; (job = todo.shift());) { const [w, as, seed] = job, { browser, page, errors } = await open({ w, width: 160, height: 90 });

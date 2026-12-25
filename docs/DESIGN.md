@@ -38,7 +38,7 @@ The place answers what somebody does. It makes no remarks about somebody who jus
 them twice in a row to be sure that it was seen. What it does unasked, it does for a moment and then leaves alone for a good while;
 what somebody asks for with G or Tab it does at once, in full, and for as long as they want. So: an explanation is given once in a
 game (`told` in the save) and only after twenty seconds of silence; the lamp leans unasked for eleven seconds in a minute, and G can
-put it to rest; tall lights over the tiles are only for whoever asked for tiles; a tile makes no ring; an animal comes to look, bows
+put it to rest; small tiles climb out of the others only for whoever asked for tiles; a tile makes no ring; an animal comes to look, bows
 and goes on; notes that keep ringing get softer. `tools/fuss.mjs` measures how much of a stroll is taken up by all of this together.
 
 ## Play
@@ -52,15 +52,17 @@ count breaks. On the screen it is drawn for whoever stands and waits, and for wh
 found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp helps as well: whoever has found nothing for a minute and a half sees it drift, for a moment once a minute, to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. In a finished place it points to the
 sheet described next, and once that has been left hanging for three quarters of a minute to the tiles that are left. G has it lead all the way,
-to tiles, wonders or the sheet, or stay at rest. In every tile stands a thread of light, for a lamp or a flower may glow like one, and for whoever
-asked for tiles it is tall enough to be seen over a wall. A minute after the fifth wonder, or as soon as the sixth is found, a
+to tiles, wonders or the sheet, or stay at rest. A tile is drawn a little larger from afar, so that it stays something to be seen, and for whoever
+asked for tiles small ones climb out of every one that is left, up a winding stair that is seen over a wall. A minute after the fifth wonder, or as soon as the sixth is found, a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
 pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
 more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them, or at once by the door for whoever goes back there with H. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
 colours. The twelve tiles are a second layer for who wants to stay. With every fourth, which holds a step more in the air, the tiles of that plate go once round
-whoever picks it up, with a small star for each one still missing. Every twelve tiles, from whatever plate, hold a step in the air in every world:
+whoever picks it up, with a small star for each one still missing. What they are for is jumping in the air, and that has to be plain. The folio draws them as three arcs of four, a jump each, and says in words how many
+jumps there are here and what the next tiles bring; the count at the top says so when a tile brings one; and whoever tries to jump in the air and cannot is
+told what it takes, once in every place. Every twelve tiles, from whatever plate, hold a step in the air in every world:
 they come together under the feet in mid jump, in the world's own tiling. Four of one plate hold one step more there, eight hold two,
 and all twelve hold as many as one likes, up to sixty metres from where the jump
 began. All twelve also frame the print, in the folio and on the screen, and turn it white on black.

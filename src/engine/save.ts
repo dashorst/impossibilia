@@ -1,7 +1,7 @@
 /** What the game remembers between visits. */
 export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** They have walked by themselves, and need not be shown how. */ walks: boolean; /** What has been explained to them, by name. Nothing is explained twice. */ told: string[]; /** Whether A and D step aside, once somebody has said so. */ aside: boolean | null; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
 /** All there is to explain. Whoever finished a place before the save kept this has heard it. */
-export const EXPLAINED = ['sheet', 'tile', 'reeled', 'step', 'eight', 'twelve', 'dozen', 'sit', 'folio', 'more', 'led', 'tile way', 'across', 'print'] as const;
+export const EXPLAINED = ['sheet', 'tile', 'reeled', 'step', 'twelve', 'dozen', 'sit', 'folio', 'more', 'led', 'tile way', 'across', 'print'] as const;
 export type Explained = typeof EXPLAINED[number];
 const KEY = 'impossibilia.v1', PRINT = `${KEY}.print.`, /** Where the game before this one is put away. */ BEFORE = 'impossibilia.before';
 

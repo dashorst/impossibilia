@@ -1,4 +1,5 @@
 import type { Game } from './game';
+import { jumps } from './ui';
 import { ORDER, PLATES } from './world';
 
 const CSS = `
@@ -20,10 +21,10 @@ const MARKS = [.5, .75], STAYS = 4, NEARLY = .88;
  * whoever stands and waits for something, and half way and near the end for whoever has to keep something up.
  */
 export class Tally {
-  private el = Object.assign(document.createElement('div'), { id: 'tally' }); private line = document.createElement('p'); private gauge = Object.assign(document.createElement('div'), { id: 'gauge' }); private left = 0; private still = 0; private since = AGAIN; private tiles = false; private said = ''; private shown = false; /** How far the tape was out when that was last looked at, and for how long yet it counts as growing and as just past a mark. */ private out = 0; private grows = 0; private passed = 0;
+  private el = Object.assign(document.createElement('div'), { id: 'tally' }); private line = document.createElement('p'); private gauge = Object.assign(document.createElement('div'), { id: 'gauge' }); private left = 0; private still = 0; private since = AGAIN; private tiles = false; private said = ''; private shown = false; /** How many jumps in the air there were before this tile, and whether it brought one more. */ private held = 0; private more = false; /** How far the tape was out when that was last looked at, and for how long yet it counts as growing and as just past a mark. */ private out = 0; private grows = 0; private passed = 0;
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const tape = document.createElement('div'); tape.append(document.querySelector('#tape p svg')!.cloneNode(true)); this.gauge.append(tape); this.gauge.setAttribute('aria-hidden', 'true'); this.el.append(this.line, this.gauge); document.body.append(this.el);
-    g.on('wonder', () => { this.left = 6; this.tiles = false; }); g.on('tessera', () => { if (this.left <= 0 || this.tiles) { this.left = 3; this.tiles = true; } }); g.on('enter', () => { this.left = 6; this.still = 0; this.tiles = false; });
+    g.on('wonder', () => { this.left = 6; this.tiles = false; }); g.on('tessera', () => { if (this.left <= 0 || this.tiles) { this.more = g.treads > this.held; this.left = this.more ? 6 : 3; this.tiles = true; } this.held = g.treads; }); g.on('enter', () => { this.left = 6; this.still = 0; this.tiles = false; this.held = g.treads; });
   }
   /** `clear`: whether nothing else is being said about keys or shown in the place of the picture. `named`: whether the name of the place is on the screen, which comes first. */
   update(dt: number, clear: boolean, named: boolean) {
@@ -35,7 +36,7 @@ export class Tally {
   private write(wonders: boolean) {
     const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on && !g.save.told.includes('folio'), said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
     const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = 'Tab';
-    this.line.replaceChildren(c, ...(!wonders ? [`${t} of ${g.world.tesserae.length} tiles`] : n < all ? [n ? `${n} of ${all} found` : `${all} impossible things to find here`, ...(hint ? [tab, n ? 'hints for the rest' : 'hints'] : [])] : [g.sheet.shown ? 'All found. Walk into the hanging sheet to go on' : `All found. ${this.on()}`]));
+    this.line.replaceChildren(c, ...(!wonders ? [`${t} of ${g.world.tesserae.length} tiles${this.more ? `: ${jumps(g.treads)}` : ''}`] : n < all ? [n ? `${n} of ${all} found` : `${all} impossible things to find here`, ...(hint ? [tab, n ? 'hints for the rest' : 'hints'] : [])] : [g.sheet.shown ? 'All found. Walk into the hanging sheet to go on' : `All found. ${this.on()}`]));
   }
   private on() { const i = this.g.next; return i < 0 || i >= PLATES ? 'The number keys go anywhere' : `Press ${(ORDER.indexOf(i) + 1) % 10} to go on`; }
 }
