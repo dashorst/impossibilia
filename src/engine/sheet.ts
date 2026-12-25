@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { inkMaterial, type WorldShader } from './material';
 import type { Game } from './game';
-import { nameOf } from './ui';
+import { nameOf } from '../lang';
 import { ORDER, PLATES, type Tessera } from './world';
 
 const W = 4.2, H = 2.36, RIM = .13;

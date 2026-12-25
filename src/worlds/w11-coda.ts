@@ -6,7 +6,8 @@ import { leafMaterial } from '../engine/flora';
 import { Collider } from '../engine/collider';
 import type { WorldShader } from '../engine/material';
 import { CAM } from '../engine/orbit';
-import { LAST } from '../engine/ui';
+import { en } from '../lang/en';
+import { lineOf } from '../lang';
 import { U } from '../engine/uniforms';
 import type { World } from '../engine/world';
 import { Air } from './coda/air';
@@ -52,14 +53,15 @@ export function codaWorld(game: Game): World {
   };
   // u counts on where the figures start again: 0 to L going up, 0 to -L going back down
   let u = SPAWN, last = SPAWN, off = 0, end = -1, back = false, mine = 0; /** Whether the eye still moves on its own, and whether the view of the whole is kept as a print. */ let led = false, kept = false;
-  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p, true); g.emit('wonder', { world, id: 'zero', line: world.wonders[0].line, fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = kept = false; led = true; mine = g.orbit.want; };
+  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p, true); g.emit('wonder', { world, id: 'zero', line: lineOf('coda', world.wonders[0]), fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = kept = false; led = true; mine = g.orbit.want; };
   const measure = (g: Game) => {
     const d = along(here, last); last = here; if (Math.abs(d) < 3 && Math.abs(off) < 4) u += d; if (here > sheetAt(1) && here < sheetAt(8)) tapeU.uBare.value = 0;
     if (u >= L || u <= -L) { u -= Math.sign(u) * L; arrive(g); } const z = tapeU.uZero.value; if (z.w >= 0) z.w = g.pipe.ring.w > 0 && z.w < 400 ? g.pipe.ring.w : 1e4;
   };
   const f0 = frame(SPAWN), away = V(0, 0, -1);
   const world: World = {
-    key: 'coda', name: LAST, look: EMPTY.look, shader: ws, scene, collider: new Collider(hull),
+    dispose() { sheets.dispose(); },
+    key: 'coda', name: en.last, look: EMPTY.look, shader: ws, scene, collider: new Collider(hull),
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => upAt(locate(p, here).s, n), climb: () => false, round: false },
     cam: { ...CAM, start: 8, pitch: .1, minPitch: -.55, max: 190, focus: V(0, -17, 0), focusFrom: 24, focusTo: 105, fov: 52, from: 45 },
     spawn: { p: f0.p, up: f0.n, fwd: f0.t }, wonders: [{ id: 'zero', line: 'All of it measured. It comes to nothing.' }], tile: [[-1, -.5], [1, -.5], [1, .5], [-1, .5]], tileColor: '#f3b21c', tesserae: [], lamps: [...emblems.lamps, ...parade.lamps],

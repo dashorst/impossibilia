@@ -1,0 +1,163 @@
+import type { Lines, Words } from './en';
+
+const COUNT = ['', 'Eén', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen'], ORDINAL = ['eerste', 'tweede', 'derde', 'vierde', 'vijfde', 'zesde', 'zevende', 'achtste', 'negende'];
+const jumps = (n: number) => n === Infinity ? 'zoveel sprongen in de lucht als je wilt' : n === 1 ? 'één sprong in de lucht' : `${n ? COUNT[n]?.toLowerCase() ?? n : 'geen'} sprongen in de lucht`;
+const tiles = (n: number) => `${n === 1 ? 'Nog één' : `Nog ${COUNT[n]?.toLowerCase() ?? n}`} ${n === 1 ? 'tegel' : 'tegels'}`;
+const bring = (more: number, have: number, then: number) => `${more === 1 ? 'geeft' : 'geven'} je ${then === Infinity ? 'er zoveel als je wilt' : have ? 'er een bij' : 'de eerste sprong'}`;
+/** Eén van de plekken is er twee. */
+const hang = (name: string) => name === 'De tweelingdoolhoven' ? 'hangen' : 'hangt';
+
+export const nl: Words & { lines: Lines } = {
+  language: 'Nederlands',
+  names: ['De trap die nooit boven komt', 'Het eeuwige kanaal', 'Het huis met drie vloeren', 'De stad zonder beneden', 'De wei met één kant', 'Het stadje in zichzelf', 'De schijf zonder rand', 'De papieren wereld', 'De tweelingdoolhoven', 'De toren van draaiende jaren'],
+  last: 'Waar het op uitkomt',
+  short: ['Trap', 'Kanaal', 'Huis', 'Stad', 'Wei', 'Stadje', 'Schijf', 'Papier', 'Doolhof', 'Toren'],
+  loading: 'Laden', noWebgl: 'Deze plek wordt getekend met WebGL 2, en dat kent deze browser niet. Een recente Chrome, Edge, Firefox of Safari met hardwareversnelling wel.',
+
+  complete: (n) => n < 10 ? `Alles gevonden: de ${ORDINAL[n - 1]} van tien prenten` : 'Alles gevonden: de laatste van tien prenten',
+  onward: (name, key) => `${name} ${hang(name)} vlak bij je in de lucht. Loop erin, of druk op ${key}.`,
+  onwardLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin.',
+  stitched: 'Deze prent staat nu op je mantel geborduurd, en met P druk je hem af.',
+  sheet: (name) => `${name} ${hang(name)} vlak bij je in de lucht. Loop erin en loop door om erheen te gaan, of blijf zo lang je wilt.`,
+  sheetLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin en loop door.',
+  wedged: 'Met H ga je terug naar de deur.',
+  reeled: 'Het meetlint is teruggerold. In de map staat wat het aan het meten was, en hoe ver je kwam.',
+  tile: 'Op elke plek liggen twaalf tegels. Elke vier geven je daar een sprong in de lucht.',
+  step: 'Vier tegels zijn goed voor een sprong in de lucht: druk nog eens op de spatiebalk voor je landt.',
+  dozen: 'Twaalf tegels bij elkaar. Vanaf nu zijn ze overal goed voor een sprong in de lucht.',
+  tooFew: (have, more, then) => `${have ? `Dat ${have === 1 ? 'was' : 'waren'} ${jumps(have)}` : 'Je kunt hier nog niet in de lucht springen'}. ${tiles(more)} hier ${bring(more, have, then)}.`,
+  twelve: (prints) => `Alle twaalf. Je kunt hier in de lucht blijven springen zo lang je wilt, en ze vormen de lijst om de afdruk van deze prent${prints ? ': P, en nog eens P voor wit op zwart' : ''}.`,
+  aim: { none: 'Je lamp heeft hier niets meer om naar te zoeken.', rest: 'Je lamp blijft nu bij je en zoekt niets. Met G wek je hem weer.', tiles: (left) => `Je lamp zoekt tegels: hier nog ${left === 1 ? 'één' : left}, en uit elke tegel klimmen kleine tegeltjes omhoog. G voor iets anders.`, wonders: 'Je lamp zoekt iets wat je nog niet gevonden hebt. G voor iets anders.', sheet: 'Je lamp zoekt het vel naar de volgende plek. G voor iets anders.' },
+  sit: 'Blijf zitten zo lang je wilt. Bij elke stap sta je weer op.',
+  near: (clue) => `Hier is het. ${clue}`,
+  close: ['Tien prenten, zestig onmogelijkheden.', 'Niets ervan is te bouwen.'],
+  watch: 'Leun achterover. De wandelaar kent de weg. Sleep en scrol om rond te kijken; met elke toets neem je het over.',
+  dry: 'De sluis is dicht, en daaronder valt het kanaal droog. Kijk maar hoe ver dat gaat.',
+  folio: 'In de map, onder Tab, staat iets over alles wat hier nog te vinden is.', more: 'De map heeft nu meer te zeggen.',
+  led: 'Je lamp helt naar iets wat je nog niet gevonden hebt. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.', ledSheet: 'Je lamp helt naar het vel naar de volgende plek. Dat doet hij af en toe. Met G gaat hij iets anders zoeken.', ledTile: 'Je lamp helt naar de dichtstbijzijnde tegel. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.',
+  across: 'Waar hij nu naartoe helt, dat is aan de andere kant van de muur. Hij brengt je naar de doorgang.',
+
+  caps: { space: 'Spatie', enter: 'Enter', shift: 'Shift', tab: 'Tab' },
+  lesson: { walk: 'op je toetsenbord: lopen en draaien', watch: 'of leun achterover en kijk', keys: 'alle toetsen', jump: 'springen', run: 'rennen', hints: 'aanwijzingen en alle plekken', mouse: 'Sleep met de muis om rond te kijken, scrol om achteruit te gaan en alles te zien' },
+  board: { title: 'Wat de toetsen doen', forward: 'vooruit', back: 'achteruit', turnLeft: 'linksom', turnRight: 'rechtsom', stepLeft: 'stap links', stepRight: 'stap rechts', lookLeft: 'kijk links', lookRight: 'kijk rechts', closer: 'dichterbij', further: 'verder weg', print: 'afdruk', lamp: 'de lamp', door: 'de deur', card: 'deze kaart', silence: 'stil', run: 'rennen', places: 'plekken, tips', jump: 'springen', jumpAgain: 'springen, en in de lucht nog eens', drag: 'Sleep om rond te kijken.', scroll: 'Scrol om alles van ver te zien.', tryThem: 'Probeer ze, ze lichten op. Een klik sluit deze kaart.' },
+
+  tally: { tiles: (t, all, now) => `${t} van ${all} tegels${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} van ${all} gevonden`, none: (all) => `${all} onmogelijke dingen te vinden`, hints: 'aanwijzingen', rest: 'aanwijzingen voor de rest', sheet: 'Alles gevonden. Loop het hangende vel in om verder te gaan', any: 'Alles gevonden. Met de cijfertoetsen kom je overal', press: (key) => `Alles gevonden. Druk op ${key} om verder te gaan` },
+
+  card: (name, found, t) => `${name}: ${found} van 6 gevonden, ${t} van 12 tegels`,
+  didIt: (plain) => `Zo gaat het: ${plain[0].toLowerCase()}${plain.slice(1)}`,
+  tilesHere: (mine, all, have, next) => `${mine} van ${all} tegels hier. ${have === Infinity ? 'Spring, en blijf op de spatiebalk drukken: de lucht draagt je zo lang je wilt.' : `${have ? `Je hebt ${jumps(have)}: spring, en druk nog eens op de spatiebalk voor je landt.` : 'Je kunt hier nog niet in de lucht springen.'}${next ? ` ${tiles(next.more)} ${bring(next.more, have, next.then)}.` : ''}`}`,
+  total: (carried) => `Tien prenten, zestig onmogelijkheden, ${carried < 120 ? `${carried} van de 120` : 'alle 120'} tegels. Niets ervan is te bouwen.`,
+  foundLast: (s) => `Laatst gevonden: “${s}” Wijs het aan om te zien hoe het ging.`, saidLast: (s) => `Laatst gezegd: “${s}”`,
+  point: 'Wijs aan wat je vond om te zien hoe het ging. Elke twaalf tegels geven overal een sprong. De cijfers zijn toetsen.',
+  eleventh: { pencil: 'Een elfde vel, nog in potlood. Het is voor wie ze alle tien afmaakt.', draws: 'Een elfde vel. Het tekent zichzelf terwijl jij loopt.', left: (n) => `Het elfde vel tekent zichzelf terwijl jij loopt. Nog ${COUNT[n].toLowerCase()} ${n > 1 ? 'prenten' : 'prent'} te gaan.` },
+  again: { ask: 'Je begint dan met niets. Wat je gevonden hebt wordt opgeborgen, en je kunt het hier weer terughalen.', keep: 'Alles houden', over: 'Opnieuw beginnen', walk: 'Zelf lopen', watch: 'Achterover leunen en kijken', aside: 'A en D stappen opzij', turn: 'A en D draaien de blik', keys: 'Wat de toetsen doen', before: (n) => `Terug naar het vorige spel${n ? `, ${n} ${n > 1 ? 'prenten' : 'prent'}` : ''}`, about: 'Over dit spel' },
+
+  about: {
+    title: 'Over Impossibilia',
+    text: [
+      'Begin 2026 verwachtte ik niet dat ik zoiets zou kunnen maken. Er leken een heleboel onmogelijkheden in de weg te staan.',
+      'Maar geïnspireerd door Slopwater van Theo Browne en de prompt daarachter, en door wat er te zien was bij de lancering van Astra van OpenAI, wilde ik weten hoe ver mijn AI-agent zou komen met een ontdekkingsspel vol onmogelijkheden, als ik het ontwerp en het maken aan de AI overliet.',
+      'Dit is het resultaat: een dag bouwen, twee dagen spelen, testen en herstellen, en een beetje bijsturen door een mens.',
+      'Doe het rustig aan. Ontdek de sfeer, en beleef hoe hard het gaat in deze reeks onmogelijkheden.',
+    ],
+    made: 'Ontworpen, getekend, op muziek gezet en geprogrammeerd door een AI: Claude Opus 5.6 van Anthropic. Bijgestuurd en gespeeld door een mens.',
+    keeps: 'Wat je vindt wordt in deze browser bewaard en gaat nergens anders heen. Getekend met three.js en three-mesh-bvh.', licences: 'Hun licenties', back: 'Terug naar de map',
+  },
+
+  lines: {
+    stair: { up: 'Vier trappen op, en de eerste trede ligt te wachten.', tower: 'Zesendertig treden naar beneden, en er bovenaan weer uit.', turn: 'Draai hem zoals je wilt. Hij sluit.', level: 'De vlakke weg en de klimmende trap delen een deur.', ball: 'De bal valt al van voor de trap gebouwd werd.', leaves: 'Hier gaan de bladeren naar huis.' },
+    canal: { down: 'Het water valt de hele weg rond, terug naar waar het begon.', sluice: 'Hier tegengehouden, en ook bovenstrooms viel het kanaal droog.', moon: 'Je staat op de maan. Kijk, daarboven.', wake: 'De boot heeft zijn eigen kielzog ingehaald.', season: 'De vijver loopt een half jaar voor.', well: 'De put in is de weg omhoog naar de bron.' },
+    house: { floors: 'Drie vloeren, en ze zijn allemaal beneden.', pane: 'Hier stond je eerder, aan de andere kant van het glas.', tea: 'Ingeschonken op de ene vloer, opgediend op de volgende.', book: 'Het viel van deze vloer en kwam op die daar terecht.', ladder: 'Daar een ladder. Hier een spoorlijn.', well: 'De put in die vloer is het dakraam van deze.' },
+    city: { return: 'Rechtdoor, helemaal tot waar je begon.', fall: 'Je viel van de straat, en erop.', round: 'Vier straten, één huis.', back: 'Iemand met jouw paraplu, altijd één blok voor je.', tram: 'Hij vertrok naar het oosten en kwam uit het westen binnen.', lamp: 'De lamp staat daar. Zijn licht valt hier.' },
+    meadow: { under: 'Eén ronde, en je staat onder de plek waar je vertrok.', well: 'Op de bodem van de put is nog een hemel.', through: 'De put heeft twee bovenkanten en geen bodem.', fence: 'Het hek links van je is het hek rechts van je.', twin: 'Eén stam, twee bomen. De wortels van de een zijn de takken van de ander.', edge: 'Je bent de enige rand gevolgd die er is.' },
+    town: { in: 'Eén keer rond. Het stadje werd anders van grootte, en jij niet.', ball: 'Hij ging klein naar beneden, en kwam vier keer zo groot van boven.', zoom: 'Ga ver genoeg achteruit en je bent er weer.', giant: 'Iemand die heel groot is heeft dezelfde telescoop gevonden.', fountain: 'Het water komt uit een kleinere fontein.', gate: 'Met een omweg krijg je de maat die je nodig had.' },
+    disc: { four: 'Vier gelijke zijden, vier rechte hoeken, en niet terug.', five: 'Vijf rechte hoeken, en thuis.', far: 'Honderdzestig meter, en de rand is niet dichterbij.', part: 'Twee rechte paden vertrekken naast elkaar, en gaan uiteen.', ring: 'Dertig meter naar het midden, 268 helemaal rond.', whole: 'Alles wat er is, voor altijd, in één cirkel.' },
+    paper: { flat: 'Inkt, en nogal dunner dan anders.', climb: 'De trap was maar getekend. De hoogte niet.', door: 'De ene tekening in, de andere uit.', leaf: 'Elk vel heeft nog een kant. Daar ben je nu.', thin: 'Veertig meter diep, en helemaal geen dikte.', table: 'Daar ben je, op de tafel, op de tafel.' },
+    gyroid: { twin: 'Zool aan zool met iemand die nooit boven je is geweest.', cross: 'Twee doolhoven die elkaar nooit raken. Toch kwam je erdoor.', home: 'Je liep ervan weg, en hier is je eigen meetlint.', chime: 'Jij loopt hier. Daar klinkt het.', pool: 'Het klimt van vijver naar vijver, en stroomt in de eerste.', bloom: 'Dit pad heb je geplant vanaf de andere kant van de muur.' },
+    tower: { year: 'Een heel jaar is om je heen gegaan, en het is weer dezelfde dag.', self: 'Dat ben jij. Je bent hier eerder geweest.', door: 'Een minuut binnen, en buiten is een seizoen voorbij.', prints: 'Je eigen voetstappen. Ze hebben een jaar gewacht.', seed: 'Dit heb je een paar minuten geleden geplant.', rooms: 'Eén deur, vier kamers.' },
+    coda: { zero: 'Alles is gemeten. Het komt uit op niets.' },
+  },
+  clues: {
+    stair: {
+      up: ['Klim, en stop niet als je boven bent.', 'Loop de vierkante trap in het midden op, alle vier de stukken, tot je weer bij de eerste trede bent. Naar beneden mag ook.'],
+      tower: ['De vuurtoren heeft twee deuren, de een boven de ander.', 'Ga onder in de vuurtoren naar binnen en neem de trap naar beneden. Een andere is er niet. Ga door de deur onderaan naar buiten.'],
+      turn: ['Ga achteruit tot hij klein is, en loop er dan met je ogen omheen.', 'Zoom met het wiel helemaal uit, en sleep de blik dan één keer rond de trap.'],
+      level: ['Een trap klimt van het ene ronde terras naar het volgende. Een galerij tussen diezelfde twee loopt vlak. Neem ze allebei.', 'Neem de trap van het ene ronde terras naar het volgende, en loop daarna tussen diezelfde twee terrassen over de rechte galerij.'],
+      ball: ['Er rolt iets de trap af. Hou het gezelschap.', 'Er rolt een gouden bal van de vierkante trap. Blijf een paar tellen in de buurt. Hij wacht op je.'],
+      leaves: ['De tuin ligt beneden. Ga naar waar de bladeren omhoog gaan.', 'Neem een van de wenteltrappen naar de tuin en stap in de ring waar bladeren opstijgen.'],
+    },
+    canal: {
+      down: ['Volg het water, de hele weg.', 'Loop langs het kanaal in één richting, ruim 140 meter, tot je weer bent waar je begon.'],
+      sluice: ['Bij de rode sluis komt het water nergens vandaan. Ga daar staan en kijk.', 'Ga op de ronde steen bij de rode sluis staan, bij de eerste brug. Blijf erop, en blijf kijken naar het water boven de sluis.'],
+      moon: ['Achter één ronde poort is het avond. De maan legt een weg over het water.', 'Ga door de ronde poort voorbij de put. Loop aan de overkant van het avondeiland over de streep maanlicht het water op, tot het eind.'],
+      wake: ['De boten nemen passagiers mee.', 'Loop naar het water. Er komt een boot; loop door en je zit erin. Blijf één ronde aan boord.'],
+      season: ['De ronde vijver leeft in een andere tijd dan jij.', 'Ga naar het eiland met de esdoorn, blijf bij de ronde vijver staan en kijk in het water.'],
+      well: ['Niet elke put is voor water.', 'Op het eiland met de betegelde lijst is een open put. Loop erin.'],
+    },
+    house: {
+      floors: ['Sta op alle drie de vloeren.', 'Elke vloer eindigt in een gebogen boekenkast. Loop er recht tegenop naar de volgende vloer, en dan nog een keer.'],
+      pane: ['Er zit een raam in de vloer. Het heeft twee kanten.', 'Ga op de ronde ruit in de houten vloer staan. Ga dan weg door de opening in het hek, over de rand, en ga er aan de andere kant op staan.'],
+      tea: ['Er schenkt iemand in. Zoek de pot, en zoek dan het kopje.', 'De pot hangt boven het vuur tussen de planten, het kopje staat op de houten vloer, onder dezelfde straal. Ga naar allebei.'],
+      book: ['In de kaartenkamer ligt een boek klaar om te vallen. Voor een boek is beneden ergens anders.', 'In de blauwe kaartenkamer ligt een rood boek klaar. Loop erheen en kijk waar het blijft.'],
+      ladder: ['De ladder daarginds is van dichtbij iets anders. Hij neemt passagiers mee.', 'Op de houten vloer begint een rail die een muur op gaat. Ga op het karretje staan en wacht.'],
+      well: ['Binnen, tussen de planten, is een put. Trek je van de val niets aan.', 'De put is in de hoek van de kamer met de planten, het verst van de boekenkasten. Loop erin.'],
+    },
+    city: {
+      return: ['Kies een straat en blijf erop.', 'Veertig meter in één rechte lijn door één straat, zonder af te slaan.'],
+      fall: ['Bij de plek waar je begon steekt een springplank over de rand. Hij is er om gebruikt te worden.', 'Zoek de groene neonpijl die naar beneden wijst, aan de rand van de straat waar je begon. De plank ernaast steekt uit boven niets. Loop eraf.'],
+      round: ['Over de rand van de straat ligt nog een straat. Na vier ben je rond.', 'Loop dwars over een straat, over de rand, over de volgende, enzovoort, steeds dezelfde kant op. Loop om wat er in de weg staat heen. Over de vierde rand ben je terug.'],
+      back: ['Kijk een lange straat in: ver voor je draagt iemand jouw paraplu. Blijf erbij.', 'Loop midden over een straat, kijk over je paraplu heen recht vooruit, en blijf lopen. Dat ben jij, een blok verderop.'],
+      tram: ['Neem de tram, en blijf zitten voorbij de laatste halte.', 'Stap bij de halte in een tram, en stap pas uit als die halte weer langskomt.'],
+      lamp: ['Eén straatlantaarn schijnt recht omhoog. Zoek de plek waar zijn licht valt.', 'Blijf staan bij de lantaarn waarvan de bundel recht omhoog gaat. Loop dan de klokkentoren ernaast op, naar de straat boven je, en ga in het licht staan.'],
+    },
+    meadow: {
+      under: ['Volg het pad één keer rond.', 'Loop over het pad een hele ronde in één richting. Je komt uit onder de plek waar je begon.'],
+      well: ['Stop bij de put en kijk erin.', 'Blijf even stil naast de put staan. De blik buigt zich eroverheen en kijkt langs het licht naar beneden, naar de hemel aan de andere kant.'],
+      through: ['Er komt iets uit de put omhoog dat niet aan deze kant hoort.', 'Loop de treden van de put op, bij dag of bij nacht, en spring erin.'],
+      fence: ['Leun tegen het hek, stuur er een lichtje langs, en wacht tot het terugkomt.', 'Loop tegen het hek aan tot er een lichtje langs wegloopt. Blijf daar tien tellen.'],
+      twin: ['Er is een boom met een boom eronder. Maak kennis met allebei.', 'Loop naar de reuzenboom bij de put van de dag, en naar de reuzenboom bij de put van de nacht.'],
+      edge: ['Volg het hek. De lampjes gaan aan waar je geweest bent.', 'Loop langs het hek tot de helft van de lampjes brandt; de rest volgt. Dat is één keer rond. Je mag weggaan en terugkomen: een lampje blijft branden.'],
+    },
+    town: {
+      in: ['Volg de straat helemaal rond.', 'Loop door de bovenste straat, een van beide kanten op, tot je één keer om het hele stadje bent geweest.'],
+      ball: ['Er heeft iemand een bal op het plein laten liggen.', 'De gestreepte bal ligt op het plein met de fontein, bij het lage muurtje. Loop ertegenaan, en blijf daar.'],
+      zoom: ['Ga achteruit. Verder. Nog verder.', 'Scrol uit, of hou F ingedrukt, en ga door tot het stadje waar je vandaan kwam er weer is.'],
+      giant: ['Boven aan de treden staat een telescoop. Wacht op je beurt.', 'Loop de treden op naar de telescoop tussen de twee windmolens. Blijf er stil naast staan.'],
+      fountain: ['Waar komt het water in het bekken vandaan?', 'Ga bij de fontein op het plein staan en kijk omhoog langs het water dat erin valt.'],
+      gate: ['Het poortje op de pier heeft de verkeerde maat. Jij ook.', 'Ga van het eind van de pier terug en volg de straat één keer rond, naar het midden toe. Loop dan door het kleine poortje op de kade naar buiten.'],
+    },
+    disc: {
+      four: ['Loop een vierkant: vier gelijke zijden, vier keer rechtsaf.', 'De brede paden kruisen elkaar om de eenentwintig meter, bij een bloem in de vloer. Ga bij elke kruising rechtsaf, vier zijden lang. Na twee rolt het meetlint uit.'],
+      five: ['Loop het vierkant nog eens, en stop niet bij vier.', 'Ga bij elke kruising rechtsaf tot je vijf zijden hebt gelopen, elk van eenentwintig meter. De vijfde eindigt waar je begon.'],
+      far: ['Loop recht naar de rand.', 'Blijf honderdzestig meter op één breed pad, en sla niet af.'],
+      part: ['Twee lijnen van licht beginnen naast elkaar, een roze en een groene. Blijf op een ervan.', 'Bij de eerste kruising voor de deur liggen twee lijnen van licht over het pad, een roze en een groene, een paar stappen uit elkaar. Volg een ervan, naar links of naar rechts, dertig meter lang.'],
+      ring: ['Loop één keer rond over een grote cirkel.', 'Om elke spits ligt een cirkel van licht. Volg die voor twee derde rond.'],
+      whole: ['Ga achteruit tot alles erop past.', 'Scrol zo ver uit als het gaat, en sleep dan tot je er recht van boven op kijkt.'],
+    },
+    paper: {
+      flat: ['De tekeningen staan open. Stap erin.', 'Loop recht een tekening in die rechtop staat, en loop erin verder. Met een sprong kom je er weer uit.'],
+      climb: ['Iemand heeft een trap getekend.', 'Waar de straat eindigt staat een hoge gevouwen plaat. Stap erin en volg de trap naar boven.'],
+      door: ['In de grote prenten langs de linkerkant van de tafel gaat een getekende trap naar een deur.', 'Langs de linkerkant van de tafel hangen grote prenten. Stap er een in, hou bij de trap omhoog ingedrukt, en loop bovenaan de deur in.'],
+      leaf: ['Een vel papier heeft twee kanten.', 'Stap in een tekening die rechtop staat, loop naar de zijkant van het vel, en loop door.'],
+      thin: ['Eén straat is langer dan het papier waar hij op staat.', 'Ver langs de linkerkant van de tafel staat een witte lijst met een straat erin. Loop die straat uit en aan het eind de poort door.'],
+      table: ['Op deze tafel ligt een tekening van deze tafel.', 'Hij ligt helemaal achteraan rechts, waar de lange rol naar beneden komt. Loop er maar op rond.'],
+    },
+    gyroid: {
+      twin: ['Ga op het glas staan, en blijf stil.', 'Loop op een van de ronde ramen in de vloer, blijf staan en kijk wat er onder je voeten is.'],
+      cross: ['Volg de draad tot waar hij eindigt, en ga verder.', 'De lichte draad naast het eerste raam eindigt bij een rond gat. Loop over de rand, of spring erin.'],
+      home: ['Haak je meetlint aan een mijlpaal, en keer nooit om.', 'Loop langs een ronde mijlpaal en volg dan de rij stenen. Ga door tot je je eigen gele meetlint vindt.'],
+      chime: ['De ronde platen om een raam klinken ergens anders. Stap ze allemaal aan.', 'Om een rond raam liggen ronde platen. Stap op elke plaat van één raam, en wacht op de klokken achter het glas.'],
+      pool: ['Hier valt het water omhoog. Ga het achterna, van vijver naar vijver.', 'Stap in een vijver. Het water stijgt naar de volgende. Loop daar ook heen. Na de derde vindt het water de laatste vanzelf.'],
+      bloom: ['Waar jij loopt groeit iets, aan de andere kant.', 'Ga door het gat in de muur. Volg daar de bloemen: ze staan onder de weg die je gekomen bent.'],
+    },
+    tower: {
+      year: ['Loop om de toren heen. Tel tot vier.', 'Loop over het stenen pad om de toren, vier keer dezelfde kant op. Stoppen en omlopen geeft niet, en rondjes om de pilaar binnen tellen ook mee.'],
+      self: ['Er kwam hier al iemand langs voor jou. Ga terug en ontmoet die.', 'Loop half om de toren, keer om, en ga terug zoals je kwam. Blijf staan voor wie je tegemoet komt.'],
+      door: ['Dicht bij het midden is het jaar het kortst.', 'Ga de deur van de toren in, loop één keer om de pilaar en ga weer naar buiten.'],
+      prints: ['Sneeuw onthoudt wie erin liep.', 'Loop wat rond in de sneeuw voor de toren. Ga vier keer rond, tot het weer die winter is, en stap in je eigen voetstappen. Rondjes om de pilaar binnen tellen ook mee.'],
+      seed: ['In een rond perk van kale aarde naast het pad ligt een zaadje.', 'Stap op het zaadje in het ronde perk naast het pad. Kom twee keer om de toren later terug om te kijken.'],
+      rooms: ['De toren heeft één deur. Tel de kamers erachter.', 'Ga de toren in en loop om de pilaar, onder de boog door, tot je alle vier de kamers hebt gezien.'],
+    },
+    coda: { zero: ['Volg het meetlint tot er niets meer van over is om te meten.'] },
+  },
+};

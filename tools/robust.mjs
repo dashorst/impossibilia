@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { open, BASE } from './harness.mjs';
 // three parts that have nothing to do with each other, side by side unless one is asked for
 const part = Number(process.argv[2]); if (!part) { const ends = await Promise.all([1, 2, 3].map((n) => new Promise((f) => spawn(process.execPath, [process.argv[1], String(n)], { stdio: 'inherit' }).on('exit', (c) => f(c ?? 1))))); process.exit(Math.max(...ends)); }
-const CLUES = new Function(`return ${readFileSync(new URL('../src/worlds/clues.ts', import.meta.url), 'utf8').replace(/^[^]*?= \{/, '{')}`)();
+const CLUES = (await import('../src/worlds/clues.ts')).CLUES;
 const { browser, page, errors } = await open({ w: 1, width: 640, height: 360 }); let bad = 0;
 const say = (ok, what, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${more ? `   ${more}` : ''}`); };
 

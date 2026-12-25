@@ -1,3 +1,4 @@
+import { lineOf } from '../lang';
 import * as THREE from 'three';
 import { Avatar } from './avatar';
 import { Geo } from './geo';
@@ -6,7 +7,7 @@ import { glowMaterial, inkMaterial } from './material';
 import { ALONE, Orbit } from './orbit';
 import { Pipeline } from './pipeline';
 import { MAX_LAMPS, U } from './uniforms';
-import { CLUES } from '../worlds/clues';
+import { wondersOf } from '../worlds/clues';
 import { Watch } from './watch';
 import { bringBack, forget, Prints, parseSave, putAway, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
@@ -47,7 +48,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, readonly factories: WorldFactory[], o: { fresh?: boolean } = {}) {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
     this.save = o.fresh ? parseSave(null) : readSave();
-    for (const k in this.save.found) if (CLUES[k]) this.save.found[k] = this.save.found[k].filter((id) => id in CLUES[k]);   // an older save may name wonders that are no longer there
+    for (const k in this.save.found) { const all = wondersOf(k); if (all) this.save.found[k] = this.save.found[k].filter((id) => all.includes(id)); }   // an older save may name wonders that are no longer there
     this.prints = new Prints(!o.fresh); this.watch = new Watch(this); this.input.aside = this.save.aside;
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
@@ -175,7 +176,7 @@ export class Game {
   wonder(id: string, at?: THREE.Vector3) {
     const w = this.world, def = w.wonders.find((x) => x.id === id); if (!def) throw new Error(`${w.key} has no wonder ${id}`);
     if (this.got(id)) return; this.stuck = 0; (this.save.found[w.key] ??= []).push(id); this.persist(); this.keep();
-    this.ripple(at ?? this.walker.pos, this.index >= PLATES); this.emit('wonder', { world: w, id, line: def.line, fresh: true }); this.checkComplete();
+    this.ripple(at ?? this.walker.pos, this.index >= PLATES); this.emit('wonder', { world: w, id, line: lineOf(w.key, def), fresh: true }); this.checkComplete();
   }
   /** Worlds tell here how far something is that has to be kept up: a lap, a ride, standing still. The surveyor's tape pays out and glows with it, and reels in when it breaks. It stays in where it would hang before what there is to see. Safe to call every frame. */
   measure(id: string, part: number, tape = true) {

@@ -1,3 +1,4 @@
+import { words } from '../lang';
 import * as THREE from 'three';
 import { Rescue } from '../engine/rescue';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
@@ -319,7 +320,7 @@ export function canalWorld(game: Game): World {
       // the gate, and the water behind it
       sluice.update(gm, dt, stoneOn, boats.every((b) => Math.abs(gapTo(b.s, GATE)) > 1.75), (s, v, y) => frameOf(s, v, y, 0, 0, new THREE.Matrix4())); flow.shut = sluice.shut;
       // once it is shut the eye steps back over the gate, to see the dry stretch go round, and is beside the walker again when that comes down on the gate from above
-      const running = stoneOn >= 0 && flow.part > 0; if (running && !ran && !gm.got('sluice')) { const at = ring.at(GATE, 0, 0); lain = bedWay; laid.lay(bedWay(), 4, L / Flow.SPEED + 4, L / Flow.SPEED); gm.orbit.show(68, 1.08, { up: 1.5, stay: L / Flow.SPEED - 4.2, dir: at.clone().setY(0).negate().normalize().applyAxisAngle(Y, 1.35), to: ring.at(GATE - 5, 0, 0).sub(gm.walker.pos).setY(0).normalize() }); gm.emit('tell', { line: 'The gate is shut, and the canal below it runs dry. Watch how far that goes.' }); } else if (!running && ran && stoneOn < 0) { gm.orbit.back(); if (lain === bedWay) laid.lift(); } ran = running;
+      const running = stoneOn >= 0 && flow.part > 0; if (running && !ran && !gm.got('sluice')) { const at = ring.at(GATE, 0, 0); lain = bedWay; laid.lay(bedWay(), 4, L / Flow.SPEED + 4, L / Flow.SPEED); gm.orbit.show(68, 1.08, { up: 1.5, stay: L / Flow.SPEED - 4.2, dir: at.clone().setY(0).negate().normalize().applyAxisAngle(Y, 1.35), to: ring.at(GATE - 5, 0, 0).sub(gm.walker.pos).setY(0).normalize() }); gm.emit('tell', { line: words().dry }); } else if (!running && ran && stoneOn < 0) { gm.orbit.back(); if (lain === bedWay) laid.lift(); } ran = running;
       flow.step(dt, (i, full) => { const d = ring.at(ring.weirs[i], 0, 0, p0).distanceTo(gm.walker.pos), turn = Math.floor(mod(ring.weirs[i] - GATE, L) / L * 12); gm.emit('chime', { note: full ? turn - 2 : 7 - turn, far: d > 16, level: .75 }); });
       if (stoneOn >= 0 || flow.part > .12) gm.measure('sluice', Math.max(.04, flow.part)); if (flow.arrived) dry = 9; if (dry > 0) { dry -= dt; const at = ring.at(GATE, 0, 0), q = at.clone().project(gm.orbit.cam); if (q.z < 1 && Math.abs(q.x) < .85 && Math.abs(q.y) < .9 && at.distanceTo(gm.walker.pos) < 26) { dry = 0; gm.wonder('sluice', at); } } fountain(flow.mean);
       // boats: a stem lamp that ducks under the bridges, and a passenger who does the same

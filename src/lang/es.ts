@@ -1,0 +1,163 @@
+import type { Lines, Words } from './en';
+
+const COUNT = ['', 'Una', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve'], ORDINAL = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava', 'novena'];
+const jumps = (n: number) => n === Infinity ? 'todos los saltos en el aire que quieras' : n === 1 ? 'un salto en el aire' : `${n ? COUNT[n]?.toLowerCase() ?? n : 'ningún'} ${n ? 'saltos' : 'salto'} en el aire`;
+const tiles = (n: number) => `${COUNT[n] ?? n} ${n === 1 ? 'tesela' : 'teselas'} más`;
+const bring = (more: number, have: number, then: number) => `te ${more === 1 ? 'da' : 'dan'} ${then === Infinity ? 'todos los que quieras' : have ? 'uno más' : 'el primer salto'}`;
+/** Uno de los lugares son dos. */
+const hang = (name: string) => name.startsWith('Los ') ? 'cuelgan' : 'cuelga';
+
+export const es: Words & { lines: Lines } = {
+  language: 'Español',
+  names: ['La escalera que nunca llega', 'El canal perpetuo', 'La casa de los tres suelos', 'La ciudad sin abajo', 'El prado de una sola cara', 'El pueblo dentro de sí mismo', 'El disco sin borde', 'El mundo de papel', 'Los laberintos gemelos', 'La torre de los años que giran'],
+  last: 'En lo que queda',
+  short: ['Escalera', 'Canal', 'Casa', 'Ciudad', 'Prado', 'Pueblo', 'Disco', 'Papel', 'Laberintos', 'Torre'],
+  loading: 'Cargando', noWebgl: 'Este lugar se dibuja con WebGL 2, y este navegador no lo ofrece. Un Chrome, Edge, Firefox o Safari actual con aceleración por hardware sí.',
+
+  complete: (n) => n < 10 ? `Todo encontrado: la ${ORDINAL[n - 1]} de diez láminas` : 'Todo encontrado: la última de diez láminas',
+  onward: (name, key) => `${name} ${hang(name)} en el aire cerca de ti. Entra caminando, o pulsa ${key}.`,
+  onwardLast: 'Una hoja más cuelga en el aire cerca de ti. Entra caminando.',
+  stitched: 'Esta lámina ya está bordada en tu capa, y con P la imprimes.',
+  sheet: (name) => `${name} ${hang(name)} en el aire cerca de ti. Entra y sigue caminando para ir allí, o quédate cuanto quieras.`,
+  sheetLast: 'Una hoja más cuelga en el aire cerca de ti. Entra y sigue caminando.',
+  wedged: 'Con H vuelves a la puerta.',
+  reeled: 'La cinta métrica se ha recogido. La carpeta muestra qué estaba midiendo y hasta dónde llegaste.',
+  tile: 'En cada lugar hay doce teselas. Cada cuatro te dan allí un salto en el aire.',
+  step: 'Cuatro teselas sostienen un salto en el aire: pulsa Espacio otra vez antes de caer.',
+  dozen: 'Doce teselas en total. Desde ahora sostienen un salto en el aire vayas donde vayas.',
+  tooFew: (have, more, then) => `${have ? `${have === 1 ? 'Ese era' : 'Esos eran'} ${jumps(have)}` : 'Aquí todavía no puedes saltar en el aire'}. ${tiles(more)} aquí ${bring(more, have, then)}.`,
+  twelve: (prints) => `Las doce. Aquí puedes seguir saltando en el aire cuanto quieras, y forman el marco de la estampa de esta lámina${prints ? ': P, y otra vez P para blanco sobre negro' : ''}.`,
+  aim: { none: 'Aquí ya no queda nada que tu lámpara pueda buscar.', rest: 'Tu lámpara se queda ahora contigo y no busca nada. G la despierta.', tiles: (left) => `Tu lámpara busca teselas: ${left === 1 ? 'queda una' : `quedan ${left}`} aquí, y de cada una suben otras pequeñas. G para otra cosa.`, wonders: 'Tu lámpara busca algo que aún no has encontrado. G para otra cosa.', sheet: 'Tu lámpara busca la hoja que lleva al siguiente lugar. G para otra cosa.' },
+  sit: 'Siéntate cuanto quieras. Con cualquier paso te levantas.',
+  near: (clue) => `Es aquí. ${clue}`,
+  close: ['Diez láminas, sesenta imposibilidades.', 'Nada de esto se puede construir.'],
+  watch: 'Siéntate y mira. El caminante conoce el camino. Arrastra y usa la rueda para mirar alrededor; con cualquier tecla lo llevas tú.',
+  dry: 'La compuerta está cerrada y, más abajo, el canal se seca. Mira hasta dónde llega.',
+  folio: 'La carpeta, con Tab, dice algo sobre todo lo que aún queda por encontrar aquí.', more: 'La carpeta tiene ahora más que decir.',
+  led: 'Tu lámpara se inclina hacia algo que aún no has encontrado. Lo hará de vez en cuando. Con G te lleva hasta allí.', ledSheet: 'Tu lámpara se inclina hacia la hoja que lleva al siguiente lugar. Lo hará de vez en cuando. Con G busca otra cosa.', ledTile: 'Tu lámpara se inclina hacia la tesela más cercana. Lo hará de vez en cuando. Con G te lleva hasta allí.',
+  across: 'Aquello hacia lo que se inclina ahora está al otro lado del muro. Te lleva hasta el paso.',
+
+  caps: { space: 'Espacio', enter: 'Intro', shift: 'Mayús', tab: 'Tab' },
+  lesson: { walk: 'en tu teclado: caminar y girar', watch: 'o siéntate y mira', keys: 'todas las teclas', jump: 'saltar', run: 'correr', hints: 'pistas y todos los lugares', mouse: 'Arrastra el ratón para mirar alrededor, usa la rueda para alejarte y verlo entero' },
+  board: { title: 'Qué hacen las teclas', forward: 'adelante', back: 'atrás', turnLeft: 'girar izq.', turnRight: 'girar der.', stepLeft: 'paso izq.', stepRight: 'paso der.', lookLeft: 'mirar izq.', lookRight: 'mirar der.', closer: 'acercar', further: 'alejar', print: 'imprimir', lamp: 'la lámpara', door: 'la puerta', card: 'esta ficha', silence: 'silencio', run: 'correr', places: 'lugares, pistas', jump: 'saltar', jumpAgain: 'saltar, y otra vez en el aire', drag: 'Arrastra para mirar.', scroll: 'Con la rueda te alejas y lo ves entero.', tryThem: 'Pruébalas, se iluminan. Un clic en esta ficha la guarda.' },
+
+  tally: { tiles: (t, all, now) => `${t} de ${all} teselas${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} de ${all} encontradas`, none: (all) => `${all} cosas imposibles por encontrar aquí`, hints: 'pistas', rest: 'pistas para el resto', sheet: 'Todo encontrado. Entra en la hoja que cuelga para seguir', any: 'Todo encontrado. Con los números vas a cualquier parte', press: (key) => `Todo encontrado. Pulsa ${key} para seguir` },
+
+  card: (name, found, t) => `${name}: ${found} de 6 encontradas, ${t} de 12 teselas`,
+  didIt: (plain) => `Se hace así: ${plain[0].toLowerCase()}${plain.slice(1)}`,
+  tilesHere: (mine, all, have, next) => `${mine} de ${all} teselas aquí. ${have === Infinity ? 'Salta y sigue pulsando Espacio: el aire te sostiene cuanto quieras.' : `${have ? `Tienes ${jumps(have)}: salta, y pulsa Espacio otra vez antes de caer.` : 'Aquí todavía no puedes saltar en el aire.'}${next ? ` ${tiles(next.more)} ${bring(next.more, have, next.then)}.` : ''}`}`,
+  total: (carried) => `Diez láminas, sesenta imposibilidades, ${carried < 120 ? `${carried} de 120` : 'las 120'} teselas. Nada se puede construir.`,
+  foundLast: (s) => `Lo último encontrado: «${s}» Señálalo para ver cómo fue.`, saidLast: (s) => `Lo último dicho: «${s}»`,
+  point: 'Señala lo encontrado para ver cómo fue. Cada doce teselas dan un salto en todas partes. Los números son teclas.',
+  eleventh: { pencil: 'Una undécima hoja, aún a lápiz. Es para quien termine las diez.', draws: 'Una undécima hoja. Se dibuja sola mientras caminas.', left: (n) => `La undécima hoja se dibuja sola mientras caminas. ${n > 1 ? 'Faltan' : 'Falta'} ${COUNT[n].toLowerCase()} ${n > 1 ? 'láminas' : 'lámina'}.` },
+  again: { ask: 'Empezarías sin nada. Lo que has encontrado se guarda, y puedes recuperarlo desde aquí.', keep: 'Conservarlo todo', over: 'Empezar de nuevo', walk: 'Caminar yo', watch: 'Sentarse y mirar', aside: 'A y D: pasos de lado', turn: 'A y D: girar la vista', keys: 'Qué hacen las teclas', before: (n) => `Volver a la partida anterior${n ? `, ${n} ${n > 1 ? 'láminas' : 'lámina'}` : ''}`, about: 'Sobre este juego' },
+
+  about: {
+    title: 'Sobre Impossibilia',
+    text: [
+      'A principios de 2026 no esperaba ser capaz de hacer algo así. Parecía haber un montón de imposibilidades en el camino.',
+      'Pero, inspirado por Slopwater, de Theo Browne, y por el prompt que hay detrás, y también por lo que se mostró en el lanzamiento de Astra, de OpenAI, quise ver hasta dónde llegaría mi agente de IA con un juego sobre descubrir lo imposible, dejando el diseño y la realización en manos de la IA.',
+      'Este es el resultado: un día de construir, dos de jugar, probar y arreglar, y un poco de timón humano.',
+      'Tómatelo con calma. Descubre el ambiente, y vive lo exponencial en esta serie de imposibilidades.',
+    ],
+    made: 'Diseñado, dibujado, musicado y programado por una IA: Claude Opus 5.6, de Anthropic. Guiado y jugado por un ser humano.',
+    keeps: 'Lo que encuentras se guarda en este navegador y no va a ninguna otra parte. Dibujado con three.js y three-mesh-bvh.', licences: 'Sus licencias', back: 'Volver a la carpeta',
+  },
+
+  lines: {
+    stair: { up: 'Cuatro tramos, y el primer escalón te está esperando.', tower: 'Treinta y seis escalones hacia abajo, y sales por arriba.', turn: 'Gírala como quieras. Se cierra.', level: 'El camino llano y la escalera que sube comparten una puerta.', ball: 'La bola cae desde antes de que se construyera la escalera.', leaves: 'Aquí las hojas vuelven a casa.' },
+    canal: { down: 'El agua cae durante toda la vuelta, hasta donde empezó.', sluice: 'Detenida aquí, el canal se secó también aguas arriba.', moon: 'Estás de pie en la luna. Mira, ahí arriba.', wake: 'La barca ha alcanzado su propia estela.', season: 'El estanque va medio año adelantado.', well: 'Bajar por el pozo es subir al manantial.' },
+    house: { floors: 'Tres suelos, y los tres están abajo.', pane: 'Ya estuviste aquí, al otro lado del cristal.', tea: 'Servido en un suelo, recibido en el siguiente.', book: 'Se cayó de este suelo y aterrizó en aquel.', ladder: 'Allí, una escalera de mano. Aquí, un ferrocarril.', well: 'El pozo de aquel suelo es la claraboya de este.' },
+    city: { return: 'Todo recto, hasta volver al principio.', fall: 'Te caíste de la calle, y en la calle.', round: 'Cuatro calles, una casa.', back: 'Alguien con tu paraguas, siempre una manzana por delante.', tram: 'Salió hacia el este y entró por el oeste.', lamp: 'La farola está allí. Su luz cae aquí.' },
+    meadow: { under: 'Una vuelta, y estás debajo del lugar que dejaste.', well: 'En el fondo del pozo hay otro cielo.', through: 'El pozo tiene dos bocas y ningún fondo.', fence: 'La valla de tu izquierda es la valla de tu derecha.', twin: 'Un tronco, dos árboles. Las raíces de uno son las ramas del otro.', edge: 'Has seguido el único borde que hay.' },
+    town: { in: 'Una vuelta. El pueblo cambió de tamaño, y tú no.', ball: 'Bajó pequeña, y llegó desde arriba cuatro veces más grande.', zoom: 'Aléjate lo bastante y estarás de vuelta.', giant: 'Alguien muy grande ha encontrado el mismo telescopio.', fountain: 'El agua viene de una fuente más pequeña.', gate: 'El camino largo te da el tamaño que necesitabas.' },
+    disc: { four: 'Cuatro lados iguales, cuatro ángulos rectos, y no has vuelto.', five: 'Cinco ángulos rectos, y en casa.', far: 'Ciento sesenta metros, y el borde no se ha movido.', part: 'Dos caminos rectos salen juntos, y se separan.', ring: 'Treinta metros hasta el centro, 268 para dar la vuelta.', whole: 'Todo lo que hay, para siempre, en un círculo.' },
+    paper: { flat: 'Tinta, y bastante más delgada que de costumbre.', climb: 'La escalera solo estaba dibujada. La altura no.', door: 'Entras por un dibujo y sales por otro.', leaf: 'Toda hoja tiene otra cara. Estás en ella.', thin: 'Cuarenta metros de fondo, y ningún grosor.', table: 'Ahí estás, sobre la mesa, sobre la mesa.' },
+    gyroid: { twin: 'Suela con suela con alguien que nunca ha estado encima de ti.', cross: 'Dos laberintos que nunca se tocan. Y aun así has pasado.', home: 'Te alejaste de ella, y aquí está tu propia cinta.', chime: 'Tú caminas aquí. Suena allí.', pool: 'Sube de estanque en estanque, y se vierte en el primero.', bloom: 'Plantaste este sendero desde el otro lado del muro.' },
+    tower: { year: 'Un año entero ha girado a tu alrededor, y vuelve a ser el mismo día.', self: 'Eres tú. Ya habías estado aquí.', door: 'Un minuto dentro, y fuera ha pasado una estación.', prints: 'Tus propias huellas. Han esperado un año.', seed: 'Plantaste esto hace unos minutos.', rooms: 'Una puerta, cuatro habitaciones.' },
+    coda: { zero: 'Todo medido. Queda en nada.' },
+  },
+  clues: {
+    stair: {
+      up: ['Sube, y no te pares al llegar arriba.', 'Sube por la escalera cuadrada del centro, los cuatro tramos, hasta volver al primer escalón. Bajando también vale.'],
+      tower: ['El faro tiene dos puertas, una encima de la otra.', 'Entra por el pie del faro y toma la escalera que baja. No hay otra. Sal por la puerta del fondo.'],
+      turn: ['Aléjate hasta verla pequeña, y luego rodéala con la mirada.', 'Aleja la vista del todo con la rueda y luego arrastra para dar una vuelta entera a la escalera.'],
+      level: ['Una escalera sube de una terraza redonda a la siguiente. Una galería entre esas mismas dos es llana. Toma las dos.', 'Toma la escalera de una terraza redonda a la siguiente, y luego camina entre esas mismas dos terrazas por la galería recta.'],
+      ball: ['Algo rueda escaleras abajo. Hazle compañía.', 'Una bola dorada baja rodando por la escalera cuadrada. Quédate cerca unos segundos. Te espera.'],
+      leaves: ['El jardín está abajo. Ve adonde suben las hojas.', 'Baja al jardín por una de las escaleras de caracol y entra en el anillo donde se elevan las hojas.'],
+    },
+    canal: {
+      down: ['Sigue el agua hasta el final.', 'Camina junto al canal en una sola dirección, más de 140 m, hasta volver a donde empezaste.'],
+      sluice: ['Junto a la compuerta roja el agua no viene de ninguna parte. Párate allí y mira.', 'Ponte sobre la piedra redonda junto a la compuerta roja, en el primer puente. Quédate en ella y sigue mirando el agua que hay por encima de la compuerta.'],
+      moon: ['Detrás de una de las puertas redondas es de noche. La luna tiende un camino sobre el agua.', 'Pasa por la puerta redonda que hay más allá del pozo. En el lado opuesto de la isla del anochecer, camina sobre el agua por la franja de luz de luna, hasta el final.'],
+      wake: ['Las barcas llevan pasajeros.', 'Acércate al agua. Viene una barca; sigue caminando y estarás dentro. Quédate a bordo una vuelta entera.'],
+      season: ['El estanque redondo no lleva la misma hora que tú.', 'Ve a la isla del arce, párate junto al estanque redondo y mira el agua.'],
+      well: ['No todos los pozos son para el agua.', 'En la isla del marco de azulejos hay un pozo abierto. Entra en él.'],
+    },
+    house: {
+      floors: ['Pisa cada uno de los tres suelos.', 'Cada suelo termina en una librería curva. Sube por ella todo recto hasta el siguiente suelo, y hazlo una vez más.'],
+      pane: ['Hay una ventana en el suelo. Tiene dos caras.', 'Ponte sobre el cristal redondo del suelo de madera. Luego sal por el hueco de la barandilla, pasa por encima del borde y ponte sobre él desde el otro lado.'],
+      tea: ['Alguien está sirviendo té. Busca la tetera, y luego la taza.', 'La tetera está al fuego entre las plantas, y la taza en el suelo de madera, bajo el mismo chorro. Ve a las dos.'],
+      book: ['En la sala de los mapas hay un libro a punto de caer. Para un libro, abajo está en otra parte.', 'En la sala azul de los mapas hay un libro rojo sobre un atril. Acércate y mira adónde va.'],
+      ladder: ['La escalera de allí es otra cosa vista de cerca. Lleva pasajeros.', 'En el suelo de madera empieza un raíl que sube por una pared. Súbete a la vagoneta y espera.'],
+      well: ['Dentro, entre las plantas, hay un pozo. No te preocupes por la caída.', 'El pozo está en el rincón de la sala de las plantas, en el más alejado de las librerías. Entra en él.'],
+    },
+    city: {
+      return: ['Elige una calle y no la dejes.', 'Cuarenta metros en línea recta por una sola calle, sin torcer.'],
+      fall: ['Cerca de donde empezaste, un trampolín asoma sobre el borde. Está ahí para usarlo.', 'Busca la flecha verde de neón que señala hacia abajo, al borde de la calle donde empezaste. La tabla que hay al lado asoma sobre la nada. Camina hasta caer.'],
+      round: ['Más allá del borde de la calle hay otra calle. Hacen falta cuatro para dar la vuelta.', 'Cruza una calle, pasa el borde, cruza la siguiente, y así, siempre en el mismo sentido. Rodea lo que estorbe. Tras el cuarto borde estás de vuelta.'],
+      back: ['Mira al fondo de una calle larga: alguien, muy adelante, lleva tu paraguas. No lo pierdas.', 'Camina por el centro de una calle, mira recto por encima de tu paraguas y sigue caminando. Eres tú, una manzana más allá.'],
+      tram: ['Toma el tranvía, y no te bajes en la última parada.', 'Sube a un tranvía en su parada, y no te bajes hasta que esa parada vuelva a pasar.'],
+      lamp: ['Una farola alumbra hacia arriba. Busca el lugar donde cae su luz.', 'Párate junto a la farola cuyo haz sube recto. Luego sube por la torre del reloj que está al lado, hasta la calle de arriba, y ponte bajo la luz.'],
+    },
+    meadow: {
+      under: ['Sigue el sendero una vuelta entera.', 'Camina por el sendero en una sola dirección durante una vuelta entera. Acabas debajo del lugar donde empezaste.'],
+      well: ['Párate junto al pozo y mira dentro.', 'Quédate un momento junto al pozo sin moverte. La mirada se asoma y baja siguiendo la luz, hasta el cielo del otro extremo.'],
+      through: ['Del pozo sale algo que no es de este lado.', 'Sube los escalones del pozo, de día o de noche, y salta dentro.'],
+      fence: ['Apóyate en la valla, manda una luz a lo largo de ella y espera a que vuelva.', 'Camina contra la valla hasta que una luz salga corriendo por ella. Quédate ahí diez segundos.'],
+      twin: ['Hay un árbol con un árbol debajo. Conoce a los dos.', 'Acércate al árbol gigante que está junto al pozo del día, y al que está junto al pozo de la noche.'],
+      edge: ['Sigue la valla. Sus faroles se encienden por donde has pasado.', 'Camina junto a la valla hasta que la mitad de sus faroles estén encendidos; los demás los siguen. Eso es una vuelta. Puedes irte y volver: un farol no se apaga.'],
+    },
+    town: {
+      in: ['Sigue la calle hasta dar toda la vuelta.', 'Camina por la calle alta, en cualquier sentido, hasta haber dado una vuelta a todo el pueblo.'],
+      ball: ['Alguien dejó una pelota en la plaza.', 'La pelota de rayas está en la plaza de la fuente, junto al muro bajo. Camina contra ella y quédate ahí.'],
+      zoom: ['Aléjate. Más. Más aún.', 'Aleja la vista con la rueda, o mantén pulsada la F, hasta que vuelva el pueblo del que saliste.'],
+      giant: ['Al final de los escalones hay un telescopio. Espera tu turno.', 'Sube los escalones hasta el telescopio, entre los dos molinos de viento. Quédate a su lado sin moverte.'],
+      fountain: ['¿De dónde viene el agua de la pila?', 'Ponte junto a la fuente de la plaza y mira hacia arriba, siguiendo el agua que cae en ella.'],
+      gate: ['La puertecita del muelle tiene el tamaño equivocado. Tú también.', 'Desde el final del muelle, vuelve y sigue la calle una vuelta entera hacia el centro. Luego sal por la puertecita del paseo del puerto.'],
+    },
+    disc: {
+      four: ['Camina un cuadrado: cuatro lados iguales, cuatro giros a la derecha.', 'Los caminos anchos se cruzan cada veintiún metros, en una flor del suelo. Gira a la derecha en cada cruce, durante cuatro lados. Tras dos, la cinta empieza a salir.'],
+      five: ['Repite el cuadrado, y no te pares en cuatro.', 'Gira a la derecha en cada cruce hasta haber caminado cinco lados de veintiún metros. El quinto termina donde empezaste.'],
+      far: ['Camina recto hacia el borde.', 'No dejes un mismo camino ancho durante ciento sesenta metros, y no gires.'],
+      part: ['Dos líneas de luz empiezan juntas, una rosa y otra verde. No dejes la tuya.', 'En el primer cruce frente a la puerta, dos líneas de luz atraviesan el camino, una rosa y otra verde, a pocos pasos una de otra. Sigue una de ellas, a izquierda o derecha, durante treinta metros.'],
+      ring: ['Da una vuelta a un círculo grande.', 'Alrededor de cada aguja hay un círculo de luz. Síguelo dos tercios de la vuelta.'],
+      whole: ['Aléjate hasta que quepa todo.', 'Aleja la vista todo lo que puedas y luego arrastra hasta mirarlo desde arriba.'],
+    },
+    paper: {
+      flat: ['Los dibujos están abiertos. Entra.', 'Camina de frente hacia un dibujo que esté de pie y sigue por él. Con un salto sales.'],
+      climb: ['Alguien ha dibujado una escalera.', 'Donde termina la calle hay una lámina alta y plegada. Entra en ella y sigue su escalera hasta arriba.'],
+      door: ['En las grandes estampas del lado izquierdo de la mesa, una escalera dibujada sube hasta una puerta.', 'A lo largo del lado izquierdo de la mesa cuelgan grandes estampas. Entra en una, mantén pulsado arriba al llegar a la escalera y cruza la puerta del final.'],
+      leaf: ['Una hoja de papel tiene dos caras.', 'Entra en un dibujo que esté de pie, ve hasta el borde lateral de la hoja y sigue caminando.'],
+      thin: ['Hay una calle más larga que el papel en el que está.', 'Lejos, en el lado izquierdo de la mesa, hay un marco blanco con una calle dentro. Recorre esa calle y sal por la puerta del final.'],
+      table: ['Sobre esta mesa hay un dibujo de esta mesa.', 'Está al fondo a la derecha, donde baja el rollo largo. Paséate por él.'],
+    },
+    gyroid: {
+      twin: ['Ponte sobre el cristal y no te muevas.', 'Camina hasta una ventana redonda del suelo, no te muevas y mira qué hay bajo tus pies.'],
+      cross: ['Sigue el hilo hasta donde termina, y continúa.', 'El hilo brillante que hay junto a la primera ventana termina en un agujero redondo. Pasa por encima del borde, o salta dentro.'],
+      home: ['Engancha tu cinta a un mojón, y no des nunca la vuelta.', 'Pasa junto a un mojón redondo y sigue la hilera de piedras. Continúa hasta encontrar tu propia cinta amarilla.'],
+      chime: ['Las placas redondas que rodean una ventana suenan en otra parte. Písalas todas.', 'Alrededor de una ventana redonda hay placas redondas. Pisa todas las de una misma ventana y espera las campanas tras el cristal.'],
+      pool: ['Aquí el agua cae hacia arriba. Síguela, de estanque en estanque.', 'Entra en un estanque. Su agua sube hasta el siguiente. Ve también a ese. Después del tercero, el agua encuentra sola el último.'],
+      bloom: ['Algo crece por donde caminas, al otro lado.', 'Pasa por el agujero del muro. Sigue allí las flores: están debajo del camino por el que viniste.'],
+    },
+    tower: {
+      year: ['Camina alrededor de la torre. Cuenta hasta cuatro.', 'Camina por el sendero de piedra alrededor de la torre, cuatro veces en el mismo sentido. No importan las paradas ni los rodeos, y las vueltas al pilar de dentro también cuentan.'],
+      self: ['Alguien pasó por aquí antes que tú. Vuelve y sal a su encuentro.', 'Ve hasta el otro lado de la torre, gira y vuelve por donde viniste. Párate ante quien venga.'],
+      door: ['Cerca del centro es donde el año es más corto.', 'Entra por la puerta de la torre, da una vuelta al pilar y vuelve a salir.'],
+      prints: ['La nieve recuerda a quien pasó por ella.', 'Paséate por la nieve delante de la torre. Da cuatro vueltas, hasta que vuelva aquel invierno, y pisa tus propias huellas. Las vueltas al pilar de dentro también cuentan.'],
+      seed: ['Hay una semilla en un arriate redondo de tierra desnuda, junto al sendero.', 'Pisa la semilla del arriate redondo que está junto al sendero. Dos vueltas a la torre después, vuelve a mirar.'],
+      rooms: ['La torre tiene una sola puerta. Cuenta las habitaciones que hay detrás.', 'Entra en la torre y camina alrededor del pilar, pasando por el arco, hasta haber visto las cuatro habitaciones.'],
+    },
+    coda: { zero: ['Sigue la cinta hasta que no quede nada que medir.'] },
+  },
+};

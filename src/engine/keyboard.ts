@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { ORDER } from './world';
+import { words } from '../lang';
 
 const CSS = `
 #board{--u:min(5.7vw,9.1vh);position:fixed;left:50%;bottom:3.2vh;transform:translate(-50%,8%);box-sizing:content-box;width:calc(16.35*var(--u));padding:calc(.3*var(--u)) calc(.4*var(--u));background:#efe6d2f2;border:1.5px solid #1f1a17;border-radius:calc(.16*var(--u));box-shadow:0 .5em 2.4em #1a102090;color:#1f1a17;font:calc(.225*var(--u))/1.1 "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;user-select:none;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s .3s}
@@ -16,27 +17,26 @@ const CSS = `
 type Key = [cap: string, does?: string, code?: string, wide?: number];
 /** How far the eye looks down past the walker while the board is there, in radians, so that they stand above it. */
 const LOW = .17;
-const PLACE = ['Stair', 'Canal', 'House', 'City', 'Meadow', 'Town', 'Disc', 'Paper', 'Labyrinths', 'Tower'];
 
 /** The keyboard, drawn with what every key does here. The place goes on behind it, so that a key can be tried: it lights up when it is pressed. */
 export class Keyboard {
   private el = Object.assign(document.createElement('div'), { id: 'board' }); private caps: { e: HTMLElement; codes: string[] }[] = []; on = false;
   constructor(private g: Game) {
-    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); this.el.setAttribute('role', 'note'); this.el.setAttribute('aria-label', 'What the keys do'); document.body.append(this.el); this.el.onclick = () => this.show(false); g.on('leave', () => this.show(false));
+    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); this.el.setAttribute('role', 'note'); document.body.append(this.el); this.el.onclick = () => this.show(false); g.on('leave', () => this.show(false));
   }
   show(on = !this.on) { if (on) this.draw(); this.on = on; this.el.classList.toggle('on', on); document.body.classList.toggle('board', on); this.g.orbit.low = on ? LOW : 0; }
   update() { if (this.on) for (const { e, codes } of this.caps) e.classList.toggle('down', this.g.input.held(...codes)); }
   private draw() {
-    this.caps = []; const steps = this.g.input.steps, mk = (t: string, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
+    this.caps = []; const { board: w, caps: c, short } = words(); this.el.setAttribute('aria-label', w.title); const steps = this.g.input.steps, mk = (t: string, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
     const row = (...keys: Key[]) => { const r = mk('div', 'r'); for (const [cap, does, code, wide = 1] of keys) { const e = mk('u'); e.classList.add(...[does === undefined ? cap ? 'no' : 'gap' : /^(Key[WASD]|Arrow)/.test(code ?? '') ? 'w' : '', (does?.length ?? 0) > 9 && wide === 1 ? 'long' : ''].filter(Boolean)); e.style.setProperty('--w', String(wide)); if (does !== undefined) { e.append(mk('b', '', cap)); if (does) e.append(mk('i', '', does)); if (code) this.caps.push({ e, codes: code.split(' ') }); } r.append(e); } return r; };
     const none = (n: number): Key[] => Array.from({ length: n }, () => ['.'] as Key), key = (c: string, does: string): Key => [c, does, `Key${c}`], side = mk('div', 'side'), mouse = mk('div', 'mouse'), text = mk('span');
-    side.append(row(['↑', 'forward', 'ArrowUp']), row(['←', 'turn left', 'ArrowLeft'], ['↓', 'back', 'ArrowDown'], ['→', 'turn right', 'ArrowRight']));
-    mouse.innerHTML = '<svg viewBox="0 0 40 62" fill="#fbf5e6" stroke="#1f1a17" stroke-width="1.7"><rect x="2" y="2" width="36" height="58" rx="18"/><path d="M2 25h36M20 2v23" fill="none"/><rect x="16.5" y="9" width="7" height="12" rx="3.5" fill="#e0a02c"/></svg>'; text.append('Drag to look round.', mk('br'), 'Scroll to step back and see it whole.'); mouse.append(text);
+    side.append(row(['↑', w.forward, 'ArrowUp']), row(['←', w.turnLeft, 'ArrowLeft'], ['↓', w.back, 'ArrowDown'], ['→', w.turnRight, 'ArrowRight']));
+    mouse.innerHTML = '<svg viewBox="0 0 40 62" fill="#fbf5e6" stroke="#1f1a17" stroke-width="1.7"><rect x="2" y="2" width="36" height="58" rx="18"/><path d="M2 25h36M20 2v23" fill="none"/><rect x="16.5" y="9" width="7" height="12" rx="3.5" fill="#e0a02c"/></svg>'; text.append(w.drag, mk('br'), w.scroll); mouse.append(text);
     this.el.replaceChildren(
-      row(['.'], ...ORDER.map((i, at): Key => [String((at + 1) % 10), PLACE[i], `Digit${(at + 1) % 10}`])),
-      row(['Tab', 'places, hints', 'Tab', 1.5], key('Q', 'look left'), key('W', 'forward'), key('E', 'look right'), key('R', 'closer'), ...none(5), key('P', 'print')),
-      row(['.', undefined, '', 1.75], key('A', steps ? 'step left' : 'turn left'), key('S', 'back'), key('D', steps ? 'step right' : 'turn right'), key('F', 'further'), key('G', 'the lamp'), key('H', 'the door'), ...none(1), key('K', 'this card'), ...none(1)),
-      row(['Shift', 'run', 'ShiftLeft ShiftRight', 2.25], ...none(6), key('M', 'silence'), ...none(2), ['?', 'this card', 'Slash']),
-      row(['', undefined, '', 3.25], ['Space', this.g.treads ? 'jump, and again in the air' : 'jump', 'Space', 6]), side, mouse, mk('p', '', 'Try them, they light up. A click on this card puts it away.'));
+      row(['.'], ...ORDER.map((i, at): Key => [String((at + 1) % 10), short[i], `Digit${(at + 1) % 10}`])),
+      row([c.tab, w.places, 'Tab', 1.5], key('Q', w.lookLeft), key('W', w.forward), key('E', w.lookRight), key('R', w.closer), ...none(5), key('P', w.print)),
+      row(['.', undefined, '', 1.75], key('A', steps ? w.stepLeft : w.turnLeft), key('S', w.back), key('D', steps ? w.stepRight : w.turnRight), key('F', w.further), key('G', w.lamp), key('H', w.door), ...none(1), key('K', w.card), ...none(1)),
+      row([c.shift, w.run, 'ShiftLeft ShiftRight', 2.25], ...none(6), key('M', w.silence), ...none(2), ['?', w.card, 'Slash']),
+      row(['', undefined, '', 3.25], [c.space, this.g.treads ? w.jumpAgain : w.jump, 'Space', 6]), side, mouse, mk('p', '', w.tryThem));
   }
 }

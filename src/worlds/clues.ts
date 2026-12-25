@@ -1,5 +1,5 @@
 /** What the folio says about a wonder that has not been found yet, and what it says to somebody who has been looking for minutes. By world, then by wonder. */
-export const CLUES: Record<string, Record<string, [hint: string, plain?: string]>> = {
+export const CLUES = {
   stair: {
     up: ['Climb, and do not stop at the top.', 'Walk up the square stair in the middle, all four flights, until you are back at the first step. Down works too.'],
     tower: ['The lighthouse has two doors, one above the other.', 'Go in at the foot of the lighthouse and take the stair down. There is no other. Leave by the door at its bottom.'],
@@ -83,4 +83,6 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   coda: {
     zero: ['Follow the tape until there is no more of it to measure.'],
   },
-};
+} satisfies Record<string, Record<string, [hint: string, plain?: string]>>;
+/** The names of the wonders of a place, or null where there is no such place. */
+export const wondersOf = (world: string) => world in CLUES ? Object.keys(CLUES[world as keyof typeof CLUES]) : null;

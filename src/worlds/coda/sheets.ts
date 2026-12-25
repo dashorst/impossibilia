@@ -3,7 +3,8 @@ import type { Game } from '../../engine/game';
 import { Geo } from '../../engine/geo';
 import { inkMaterial, type WorldShader } from '../../engine/material';
 import { rng } from '../../engine/noise';
-import { NAMES } from '../../engine/ui';
+import { nameOf, onSpeak } from '../../lang';
+import { en } from '../../lang/en';
 import { along, place, sheetAt, SHEETS } from './tape';
 
 /** A sheet in metres: how wide, how far it hangs below the tape, how high it stands above it. */
@@ -11,15 +12,15 @@ const W = 15.6, LOW = 1.25, HIGH = 8.9, PX = 76, LIP = .5;
 const INKED = '#141017', PAPER = '#fdf8ec';
 
 /** The plate as it hangs: the player's own print, its name and its number. Whoever lost the print finds a rosette, wound differently for every world. */
-function plate(url: string | undefined, name: string, n: number) {
+function plate(url: string | undefined, place: number, n: number, stop: (() => void)[]) {
   const c = document.createElement('canvas'); c.width = Math.round(W * PX); c.height = Math.round((LOW + HIGH) * PX); const x = c.getContext('2d')!, X = LIP * PX, Y = LIP * PX, w = c.width - 2 * X, h = w * 9 / 16 - 12, t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
-  const bare = () => { x.fillStyle = PAPER; x.fillRect(0, 0, c.width, c.height); }, letter = () => { x.strokeStyle = x.fillStyle = INKED; x.lineWidth = 2.5; x.strokeRect(X - 7, Y - 7, w + 14, h + 14); x.font = 'italic 33px "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif'; x.fillText(name, X, Y + h + 45); const r = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n]; x.fillText(r, X + w - x.measureText(r).width, Y + h + 45); t.needsUpdate = true; };
+  const bare = () => { x.fillStyle = PAPER; x.fillRect(0, 0, c.width, c.height); }, letter = () => { x.strokeStyle = x.fillStyle = INKED; x.lineWidth = 2.5; x.strokeRect(X - 7, Y - 7, w + 14, h + 14); x.font = 'italic 33px "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif'; x.fillText(nameOf(place), X, Y + h + 45); const r = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n]; x.fillText(r, X + w - x.measureText(r).width, Y + h + 45); t.needsUpdate = true; };
   const rosette = () => {
-    bare(); const R = rng(n * 77 + name.length * 13), k = 7 + (R() * 9 | 0), l = 3 + (R() * 5 | 0); x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.fillStyle = '#cfc3a8'; x.fillRect(X, Y, w, h); x.strokeStyle = INKED; x.lineWidth = 1.3; x.translate(X + w / 2, Y + h / 2);
+    bare(); const R = rng(n * 77 + en.names[place].length * 13), k = 7 + (R() * 9 | 0), l = 3 + (R() * 5 | 0); x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.fillStyle = '#cfc3a8'; x.fillRect(X, Y, w, h); x.strokeStyle = INKED; x.lineWidth = 1.3; x.translate(X + w / 2, Y + h / 2);
     for (const [r0, r1, m] of [[430, 760, k + 5], [250, 420, k], [70, 240, l]]) for (let j = 0; j < 14; j++) { x.beginPath(); for (let i = 0; i <= 900; i++) { const a = i / 900 * Math.PI * 2, r = (r0 + r1) / 2 + (r1 - r0) / 2 * Math.sin(a * m + j / 14 * Math.PI * 2) * (.72 + .28 * Math.cos(a * l)); x.lineTo(Math.cos(a) * r, Math.sin(a) * r * .72); } x.stroke(); }
     x.fillStyle = PAPER; x.beginPath(); x.ellipse(0, 0, 66, 48, 0, 0, 7); x.fill(); x.stroke(); x.restore(); letter();
   };
-  rosette(); if (url) { const im = new Image(); im.onload = () => { bare(); x.imageSmoothingQuality = 'high'; x.drawImage(im, X, Y, w, h); letter(); }; im.src = url; } return t;
+  let draw = rosette; draw(); if (url) { const im = new Image(); im.onload = () => { draw = () => { bare(); x.imageSmoothingQuality = 'high'; x.drawImage(im, X, Y, w, h); letter(); }; draw(); }; im.src = url; } stop.push(onSpeak(() => draw())); return t;
 }
 
 /** The sheet tears from the tape upward. uOpen runs 0..1, uWay is the side the walker pushes to, uShake what is left of the shock. */
@@ -44,6 +45,7 @@ const PAGE = /* glsl */ `{
 interface Sheet { open: { value: number }; way: { value: number }; shake: { value: number }; edge: { value: number }; torn: boolean }
 /** Ten sheets across the tape, in the order in which the plates were finished. */
 export class Sheets {
+  /** What keeps the names on them in the language of the moment. */ private stops: (() => void)[] = []; dispose() { for (const f of this.stops.splice(0)) f(); }
   private all: Sheet[] = []; private bits: THREE.InstancedMesh; /** What the paper gives of itself, so that a print can be read against the light. */ readonly glow = { value: .2 }; private burst = { uBurst: { value: 99 }, uPush: { value: 1 } };
   constructor(scene: THREE.Scene, ws: WorldShader, g: Game, order: string[], keys: string[], colors: string[]) {
     const nx = 28, ny = 60, P: number[] = [], N: number[] = [], C: number[] = [], A: number[] = [], I: number[] = [];
@@ -51,8 +53,8 @@ export class Sheets {
     const page = new THREE.BufferGeometry(); page.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); page.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); page.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); page.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(A), 4)); page.setIndex(I); page.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 10);
     const f = new Geo(12), box = (m: number): [number, number][] => [[-W / 2 - m, -LOW - m], [W / 2 + m, -LOW - m], [W / 2 + m, HIGH + m], [-W / 2 - m, HIGH + m]]; f.paint({ collide: false, vary: .03 });
     for (let k = 0; k < SHEETS; k++) {
-      const s: Sheet = { open: { value: 0 }, way: { value: 1 }, shake: { value: 0 }, edge: { value: 0 }, torn: false }; this.all.push(s); const M = place(sheetAt(k)), name = NAMES[keys.indexOf(order[k])];
-      const m = new THREE.Mesh(page, inkMaterial(ws, { side: THREE.DoubleSide, solid: true, grain: 0, uniforms: { tPlate: { value: plate(g.prints.get(order[k]), name, k) }, uOpen: s.open, uWay: s.way, uShake: s.shake, uEdge: s.edge, uGlow: this.glow }, common: `${TEAR} uniform sampler2D tPlate; uniform float uEdge, uGlow;`, vertex: BEND, surface: PAGE })); m.matrixAutoUpdate = false; m.matrix.copy(M); scene.add(m);
+      const s: Sheet = { open: { value: 0 }, way: { value: 1 }, shake: { value: 0 }, edge: { value: 0 }, torn: false }; this.all.push(s); const M = place(sheetAt(k)), at = keys.indexOf(order[k]);
+      const m = new THREE.Mesh(page, inkMaterial(ws, { side: THREE.DoubleSide, solid: true, grain: 0, uniforms: { tPlate: { value: plate(g.prints.get(order[k]), at, k, this.stops) }, uOpen: s.open, uWay: s.way, uShake: s.shake, uEdge: s.edge, uGlow: this.glow }, common: `${TEAR} uniform sampler2D tPlate; uniform float uEdge, uGlow;`, vertex: BEND, surface: PAGE })); m.matrixAutoUpdate = false; m.matrix.copy(M); scene.add(m);
       f.mat4(M, () => { f.with({ color: colors[k], rough: .42 }, () => { f.extrude(box(.62), .34, { holes: [box(.12)] }); f.extrude(box(.5), .5, { holes: [box(.24)] }); }); f.with({ color: '#d9a441', rough: .28 }, () => { f.extrude(box(.15), .42, { holes: [box(-.02)] }); for (const x of [-1, 1]) for (const y of [-LOW - .37, HIGH + .37]) f.at(x * (W / 2 + .37), y, 0, () => { f.at(0, 0, -.42, () => f.lathe([[.5, 0], [.5, .1], [.34, .16], [.34, .68], [.5, .74], [.5, .84], [0, .84]], 28), 0, 1, Math.PI / 2); for (const z of [-.45, .45]) f.sphere(.2, 0, 0, z, 14); }); }); });
     }
     const fm = new THREE.Mesh(f.build(), inkMaterial(ws, { grain: .8, solid: true })); fm.frustumCulled = false; scene.add(fm);

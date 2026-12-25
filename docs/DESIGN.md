@@ -115,6 +115,14 @@ goes on round the corner does not. Once inside they go down until the view has c
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
+## Languages
+
+Everything the game says is in `src/lang`, a file for each language of the same shape: what is missing in one does not build. Text is asked for with
+`words()` at the moment it is said and never kept, so that another language can be chosen at any time, in the folio. The browser's own language comes
+up by itself, and `?lang=es` asks for one. Whole sentences are translated, never pieces that are put together, for every language orders them its own way. In Dutch
+the folio is de map, a plate een prent, a sheet een vel; in Spanish la carpeta, la lámina, la hoja. A new line may not be longer than the longest one in
+its place: `tools/lang.mjs` looks.
+
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens

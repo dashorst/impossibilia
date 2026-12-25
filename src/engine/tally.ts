@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import { jumps } from './ui';
+import { words } from '../lang';
 import { ORDER, PLATES } from './world';
 
 const CSS = `
@@ -37,8 +37,10 @@ export class Tally {
   }
   private write(wonders: boolean) {
     const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on && !g.save.told.includes('folio'), said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
-    const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = 'Tab';
-    this.line.replaceChildren(c, ...(!wonders ? [`${t} of ${g.world.tesserae.length} tiles${this.more ? `: ${jumps(g.treads)}` : ''}`] : n < all ? [n ? `${n} of ${all} found` : `${all} impossible things to find here`, ...(hint ? [tab, n ? 'hints for the rest' : 'hints'] : [])] : [g.sheet.shown ? 'All found. Walk into the hanging sheet to go on' : `All found. ${this.on()}`]));
+    const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = words().caps.tab; const w = words().tally;
+    this.line.replaceChildren(c, ...(!wonders ? [w.tiles(t, g.world.tesserae.length, this.more ? g.treads : null)] : n < all ? [n ? w.found(n, all) : w.none(all), ...(hint ? [tab, n ? w.rest : w.hints] : [])] : [g.sheet.shown ? w.sheet : this.on()]));
   }
-  private on() { const i = this.g.next; return i < 0 || i >= PLATES ? 'The number keys go anywhere' : `Press ${(ORDER.indexOf(i) + 1) % 10} to go on`; }
+  private on() { const i = this.g.next; return i < 0 || i >= PLATES ? words().tally.any : words().tally.press((ORDER.indexOf(i) + 1) % 10); }
+  /** In another language it says the same again. */
+  rewrite() { this.said = ''; if (this.shows) this.write(!this.tiles); }
 }
