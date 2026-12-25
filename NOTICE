@@ -1,0 +1,12 @@
+Impossibilia
+Copyright 2026 Martijn Dashorst
+
+Designed and programmed by Claude Opus 5.6, an AI by Anthropic, from a single
+initial prompt, and steered and played by a human.
+
+"Impossibilia" is the name of this game. As section 6 of the Apache License
+says, the license gives no permission to use that name for anything else: a
+game that is made from this one needs a name of its own.
+
+The built game contains three.js and three-mesh-bvh, both under the MIT
+License. Their texts are in public/licences.txt.

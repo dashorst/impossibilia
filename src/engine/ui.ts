@@ -3,6 +3,7 @@ import { ORDER, PLATES } from './world';
 import { clueOf, lang, LANGS, lineOf, nameOf, onSpeak, speak, words, type Lang } from '../lang';
 import { before, type Explained } from './save';
 import { plateOf } from './sheet';
+import { PROMPT } from '../lang/prompt';
 import { Keyboard } from './keyboard';
 import { Tally } from './tally';
 import { Drawing } from '../worlds/coda/drawing';
@@ -32,7 +33,9 @@ const CSS = `
 #keys u{display:grid;place-items:center;box-sizing:border-box;min-width:2.2em;height:2.2em;padding:0 .55em;text-decoration:none;font-style:normal;font-size:.95em;color:#1f1a17;text-shadow:none;background:#efe6d2;border:1.5px solid #1f1a17;border-radius:.34em;box-shadow:0 .18em 0 #1f1a17,0 .3em .9em #1a102088;transition:transform .08s,box-shadow .08s,background .08s}
 #keys u.down{background:#e0a02c;transform:translateY(.14em);box-shadow:0 .04em 0 #1f1a17}#keys.first .set u:first-child:not(.down){animation:press 2.2s ease-in-out infinite}@keyframes press{0%,62%,100%{transform:none;background:#efe6d2;box-shadow:0 .18em 0 #1f1a17}76%,86%{transform:translateY(.14em);background:#e0a02c;box-shadow:0 .04em 0 #1f1a17}}
 #folio :is(.again,.tongues){display:flex;gap:1.6em;align-items:baseline;justify-content:center}#folio :is(.again,.tongues) button{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;color:#6d5c4a}#folio :is(.again,.tongues) button:hover,#folio :is(.again,.tongues) button:focus-visible{color:#1f1a17}#folio :is(.again,.tongues) button.sure{color:#a03c17}#folio .side{display:flex;flex-direction:column;justify-content:space-between;gap:calc(.6*var(--u))}#folio .tongues{gap:1.2em}#folio .tongues button[aria-pressed=true]{color:#1f1a17;text-decoration:none}
-#folio .about{display:flex;flex-direction:column;gap:1.05em;max-width:min(35em,86vw);padding:4vh 0;font-size:clamp(16px,calc(1.62*var(--u)),30px);line-height:1.42}#folio .about h2{font-size:1.75em}#folio .about p{font-size:.8em}#folio .about .made{color:#1f1a17;border-top:1px solid #1f1a1766;padding-top:1.1em}#folio .about a{color:inherit}#folio .about :is(.again,.tongues){justify-content:flex-start;font-size:.86em}#folio .about .tongues{margin-top:-.6em}
+#folio .by{display:flex;justify-content:space-between;align-items:baseline;gap:1em}#folio .about{display:grid;grid-template-columns:minmax(0,25em) minmax(0,33em);gap:3.6em;padding:3vh 3vw;font-size:clamp(14px,calc(1.42*var(--u)),27px);line-height:1.4}#folio .about section{display:flex;flex-direction:column;gap:.78em}#folio .about h2{font-size:1.62em;margin-bottom:.1em}#folio .about p{font-size:.84em}#folio .about a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}#folio .about strong{font-weight:400;font-size:1.18em}
+#folio .about .initial{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}#folio .about .initial:focus-visible{outline:1px solid #1f1a17;outline-offset:3px}#folio .about.asked{grid-template-columns:minmax(0,20em) minmax(0,42em)}#folio .about .prompt{white-space:pre-wrap;font-style:normal;font-size:.9em;line-height:1.36}
+#folio .about blockquote{margin:0 0 .3em;padding-left:1.1em;border-left:2px solid #e0a02c;font-style:italic}#folio .about footer{font-style:normal;font-size:.86em;color:#6d5c4a;margin-top:.25em}#folio .about .foot{margin-top:auto;display:flex;flex-direction:column;gap:.8em}#folio .about .made{color:#1f1a17;border-top:1px solid #1f1a1766;padding-top:1em}#folio .about :is(.again,.tongues){justify-content:flex-start}@media (max-width:900px),(max-aspect-ratio:1/1){#folio .about{grid-template-columns:minmax(0,34em)}#folio .about .foot{margin-top:.6em}}
 body.print #ttl,body.print #word,body.print #keys{opacity:0!important;transition:opacity .3s}
 #mat{position:fixed;inset:0;pointer-events:none}#mat canvas{display:block;width:100%;height:100%}#mat.negative{filter:invert(1) hue-rotate(180deg)}`;
 
@@ -47,6 +50,8 @@ interface Line { s: string; wonder: boolean; lamp?: boolean; what?: Explained; s
 const READ = 2.6, LETTER = .062, BUSY = .5, MOST = 16;
 /** Where on the screen it stands: this far below the walker's feet, and no higher or lower than this. Lower down while the eye shows something, or keys are drawn there. All in parts of its height, and how far it goes along with them to the side in parts of its width. */
 const BELOW = .035, HIGHEST = .56, LOWEST = .8, ASIDE = .86, ASTRAY = .14;
+/** Where the page about the game leads. */
+const LINKS = { karpathy: 'https://x.com/karpathy/status/1886192184808149383', slopwater: 'https://games.tslop.org/slopwater/', prompt: 'https://developers.openai.com/showcase/slopwater', source: 'https://github.com/dashorst/impossibilia' };
 /** Seconds after which the folio no longer repeats what was said last. */
 const RECENT = 300;
 /** Seconds that a line takes to go, seconds of silence before something is explained, and how long an explanation waits for them. */
@@ -82,7 +87,7 @@ export class Ui {
   /** What stands on the screen is written again in the language that was just chosen. What was said before in another one is not repeated. */
   private retell() {
     this.recent = { s: '', at: -1e9, found: false }; this.queue = this.queue.filter((q) => q.wonder); this.later = null; this.tape.setAttribute('aria-label', words().loading); const n = this.lesson, left = this.left; this.lesson = 0; this.show(n, left); this.tally.rewrite(); if (this.board.on) this.board.show(true);
-    if (this.open) if (this.folio.querySelector('.about')) this.about(); else this.fill();
+    if (this.open) if (this.folio.querySelector('.about')) this.about(!!this.folio.querySelector('.asked')); else this.fill();
   }
   /** Without the name and the tape of the opening, for whoever steps the game themselves. */
   bare() { this.ttl.replaceChildren(); this.ttl.style.opacity = '0'; this.ttl.classList.remove('paper'); this.tape.classList.remove('on', 'boot'); }
@@ -155,14 +160,23 @@ export class Ui {
     const open = g.open(PLATES), left = KEYS.filter((k) => !g.finished(k)), part = Math.max(0, ...left.map((k) => (g.save.found[k]?.length ?? 0) / 6)), on = mk('button', `last${g.index >= PLATES ? ' here' : ''}${open ? '' : ' shut'}`);
     this.last.set(g.save.plates.map(([k]) => ({ url: g.prints.get(k) ?? plateOf(KEYS.indexOf(k)), hue: MOODS[k].hue })), part);
     on.append(this.last.canvas, mk('span', '', open ? words().last : left.length === PLATES ? part ? words().eleventh.draws : words().eleventh.pencil : words().eleventh.left(left.length))); if (open) on.onclick = () => { this.toggle(false); g.go(PLATES); }; else on.disabled = true;
-    const side = mk('div', 'side'); side.append(on, this.tongues()); low.append(said, side); this.folio.replaceChildren(p, low, this.again());
+    const side = mk('div', 'side'); const by = mk('div', 'by'); by.append(mk('p', '', words().by), this.tongues()); side.append(on, by); low.append(said, side); this.folio.replaceChildren(p, low, this.again());
   }
   /** The languages it speaks, each in its own. */
   private tongues() { const p = document.createElement('p'); p.className = 'tongues'; for (const l of Object.keys(LANGS) as Lang[]) { const b = Object.assign(document.createElement('button'), { textContent: LANGS[l].language, lang: l, onclick: () => { speak(l); (this.folio.querySelector(`[lang=${l}]`) as HTMLElement | null)?.focus(); } }); b.setAttribute('aria-pressed', String(l === lang())); p.append(b); } return p; }
-  /** Who made this, and how it came about. It lies in the place of the folio, and Tab or Escape puts both away. */
-  private about() {
-    const w = words().about, mk = (t: string, text = '', c = '') => Object.assign(document.createElement(t), { textContent: text, className: c }), page = mk('div', '', 'about'), back = mk('button', w.back) as HTMLButtonElement, by = mk('p', w.made, 'made'), keeps = mk('p', `${w.keeps} `), more = Object.assign(document.createElement('a'), { textContent: `${w.licences}.`, href: 'licences.txt', target: '_blank', rel: 'noopener' });
-    keeps.append(more); back.onclick = () => { this.fill(); (this.folio.querySelector('.again .who') as HTMLElement | null)?.focus(); }; const foot = mk('p', '', 'again'); foot.append(back); page.append(mk('h2', w.title), ...w.text.map((s) => mk('div', s)), by, keeps, foot, this.tongues()); this.folio.replaceChildren(page); this.folio.scrollTop = 0; back.focus();
+  /** Who made this, and how it came about, or with `asked` what the game was made from. Both lie in the place of the folio, and Tab or Escape puts them away. */
+  private about(asked = false) {
+    const w = words().about, mk = (t: string, text = '', c = '') => Object.assign(document.createElement(t), { textContent: text, className: c }), link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+    const initial = (text: string) => { const e = Object.assign(document.createElement('button'), { textContent: text, className: 'initial', onclick: () => this.about(true) }); return e; };
+    /** Slanted, strong and linked words in a paragraph, as the language files have them. */
+    const put = (e: HTMLElement, s: string) => { for (const q of s.split(/(\*\*.+?\*\*|\[.+?\]\(\w+\)|\*.+?\*)/)) { const l = /^\[(.+)\]\((\w+)\)$/.exec(q); if (l && l[2] === 'initial') e.append(initial(l[1])); else if (l) { const a = link('', LINKS[l[2] as keyof typeof LINKS]); put(a, l[1]); e.append(a); } else if (q.startsWith('**')) e.append(mk('strong', q.slice(2, -2))); else if (q.startsWith('*') && q.length > 1) e.append(mk('em', q.slice(1, -1))); else e.append(q); } return e; };
+    const part = ([title, ...text]: string[]) => [mk('h2', title), ...text.map((s) => put(mk('div'), s))], page = mk('div', '', `about${asked ? ' asked' : ''}`), left = mk('section'), right = mk('section'), foot = mk('p', '', 'again'), low = mk('div', '', 'foot'), back = mk('button', asked ? w.return : w.back) as HTMLButtonElement; foot.append(back);
+    if (asked) { const said = mk('blockquote', PROMPT, 'prompt'); said.lang = 'en'; back.onclick = () => { this.about(); (this.folio.querySelector('.initial') as HTMLElement | null)?.focus(); }; low.append(foot, this.tongues()); left.append(...part(w.prompt), low); right.append(said); }
+    else {
+      const quote = mk('blockquote'), by = mk('footer', '— Andrej Karpathy, '), keeps = mk('p', `${w.keeps} `), making = part(w.making); quote.lang = 'en'; back.onclick = () => { this.fill(); (this.folio.querySelector('.again .who') as HTMLElement | null)?.focus(); };
+      by.append(link(w.when, LINKS.karpathy)); quote.append(mk('div', '“…where you fully give in to the vibes, embrace exponentials, and forget that the code even exists.”'), by); keeps.append(link(`${w.licences}.`, 'licences.txt'), ' ', link(`${w.source}.`, LINKS.source)); making.splice(1, 0, quote); low.append(mk('p', w.made, 'made'), keeps, foot, this.tongues()); left.append(...part(w.imagination), low); right.append(...making);
+    }
+    page.append(left, right); this.folio.replaceChildren(page); this.folio.scrollTop = 0; back.focus({ preventScroll: true });
   }
   /** To watch instead of walk, what A and D do, and the way back to the beginning. That asks once, and what it offers first is to leave everything as it is. */
   private again() {

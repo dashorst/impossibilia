@@ -1,5 +1,7 @@
 /** The question mark, wherever it is on this keyboard, also for whoever forgets the Shift. */
 const HELP = ['?', '/'];
+/** Whether something is meant for a page that lies over the picture, which scrolls by itself where it does not fit. */
+const onPage = (e: Event) => e.target instanceof Element && !!e.target.closest('#folio');
 /** Keyboard, mouse and trackpad, reduced to intents. */
 export class Input {
   private down = new Set<string>();
@@ -15,7 +17,7 @@ export class Input {
       if (e.metaKey || e.ctrlKey || e.altKey) { this.clear(); return; }   // macOS sends no keyup for a key let go while Cmd is down
       // an Enter that chooses a line of the folio is for that line, and for nothing after it
       this.press(); if (!e.repeat && !(e.code === 'Enter' && e.target instanceof HTMLButtonElement)) { this.pressed.push(HELP.includes(e.key) ? '?' : e.code); if (e.code === 'Space') this.jump = true; } this.down.add(e.code);
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || HELP.includes(e.key)) e.preventDefault();
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || HELP.includes(e.key)) if (!(onPage(e) && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.clear());
@@ -23,6 +25,7 @@ export class Input {
     addEventListener('pointerup', () => { this.drag = false; });
     addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; if (!this.quiet) this.looked += Math.abs(e.movementX) * .0028; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
     addEventListener('wheel', (e) => {
+      if (onPage(e) && !e.ctrlKey) return;
       e.preventDefault(); const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.yaw -= e.deltaX * u * .0022;   // sideways only when meant: a trackpad never scrolls quite straight
     }, { passive: false });

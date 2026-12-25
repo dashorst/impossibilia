@@ -65,17 +65,34 @@ export const en = {
   eleventh: { pencil: 'An eleventh sheet, still in pencil. It is for whoever finishes all ten.', draws: 'An eleventh sheet. It draws itself while you walk.', left: (n: number) => `The eleventh sheet draws itself while you walk. ${COUNT[n]} ${n > 1 ? 'plates' : 'plate'} to go.` },
   again: { ask: 'You would begin with nothing. What you found is put away, and can be brought back from here.', keep: 'Keep everything', over: 'Start over', walk: 'Walk yourself', watch: 'Sit back and watch', aside: 'A and D step aside', turn: 'A and D turn the view', keys: 'What the keys do', before: (n: number) => `Back to the game before${n ? `, ${n} ${n > 1 ? 'plates' : 'plate'}` : ''}`, about: 'About this game' },
 
-  // ---- who made it
+  // ---- who made it. *so* is slanted, **so** stands out, and [so](slopwater) leads to one of the addresses in ui.ts. The quotation stays in English everywhere
+  by: 'Made by Claude',
   about: {
-    title: 'About Impossibilia',
-    text: [
-      'At the beginning of 2026 I did not expect to be able to make anything like this. Lots of impossibilities seemed to stand in the way.',
-      'But inspired by Theo Browne’s Slopwater and the prompt behind it, and by what was shown at the launch of OpenAI’s Astra, I tried to see how far my AI agent could go with an impossible discovery game, leaving the design and the making of it to the AI.',
-      'This is the result: a day of building, two of playing, testing and mending, and a little steering by a human.',
-      'Have a relaxing time. Discover the vibes, and experience the exponentials in this series of impossibilities.',
+    imagination: ['On imagination',
+      'What would M.C. Escher have given to walk through the impossible worlds he imagined?',
+      'To climb a staircase that never ends. To follow a canal downhill, back to where it began. To discover that down is merely a matter of perspective.',
+      '*Impossibilia* is a game of discovery and a tribute to his imagination.',
     ],
-    made: 'Designed, drawn, set to music and programmed by an AI: Claude Opus 5.6, by Anthropic. Steered and played by a human.',
-    keeps: 'What you find is kept in this browser and goes nowhere else. Drawn with three.js and three-mesh-bvh.', licences: 'Their licences', back: 'Back to the folio',
+    when: 'February 2025',
+    making: ['On the making of Impossibilia',
+      'At the end of 2025, I was quite frustrated with AI-assisted programming. I certainly hadn’t managed to forget that the code even existed.',
+      'The thought that I’d be able to create something like this a year later seemed quite impossible.',
+      'And yet, here we are.',
+      'Inspired by Theo Browne’s [*Slopwater*](slopwater) and [the prompt behind it](prompt), and by what I saw at the launch of OpenAI’s Astra, I decided to explore one more impossibility.',
+      'How far could Claude get with [a single initial prompt](initial) and the freedom to design and build an entire game of discovery?',
+      '*Impossibilia* is the result.',
+      'One day of building, two days of playing, testing and mending, and a little steering by a human.',
+      '**Ten worlds. Sixty-one impossibilities.**',
+      '*Sixty are yours to discover.*',
+      'Take your time. Discover the vibes. Experience the exponentials.',
+    ],
+    prompt: ['The initial prompt',
+      'This is the original, unedited prompt that started the experiment. No design document, concept art or technical specification accompanied it.',
+      'What followed was a day of autonomous development, in which the human asked only one thing about the game: “is anything being done?”',
+      'Then came two days of playing, testing and mending, and some seventy remarks from the human.',
+    ],
+    made: 'Designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic. Steered and played by a human.',
+    keeps: 'What you find is kept in this browser and goes nowhere else. Drawn with three.js and three-mesh-bvh.', licences: 'Their licences', source: 'The source is on GitHub', back: 'Back to the folio', return: 'Back to the making of Impossibilia',
   },
 };
 export type Words = Omit<typeof en, 'lines'> & { lines: Lines | null };

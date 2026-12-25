@@ -6,6 +6,10 @@ A third-person game in the browser about walking through ten places that cannot 
 
 The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
 
+**Play it at [dashorst.github.io/impossibilia](https://dashorst.github.io/impossibilia/)**, in English, Spanish or Dutch, with a keyboard and a mouse.
+
+The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic, from [a single initial prompt](src/lang/prompt.ts), and then steered and played by a human. How that went is told in the game: Tab, "About this game".
+
 ## Playing
 
 | Key | |
@@ -64,7 +68,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/zoom.mjs [worlds]` | Does the eye keep its distance behind somebody who walks? |
 | `tools/street.mjs [part of a name]` | Do the houses of the Town go by evenly for somebody who runs with only W held, or does the eye keep being pushed in? |
 | `tools/lang.mjs [folder for pictures]` | Is everything said in English, Spanish and Dutch, does it all fit on three sizes of screen, does the right language come up by itself and does a chosen one stay? |
-| `tools/publish.sh [--dry]` | Puts the version that is live on the `gh-pages` branch of github.com/dashorst/impossibilities: the built game only |
+| `tools/publish.sh [--dry]` | Puts the version that is live on the `gh-pages` branch of github.com/dashorst/impossibilia: the built game only |
 | `tools/city.mjs` | Does somebody in the City get what they have earned: running after themselves, the lamp that shines up, the tile on whichever side of a tower they climb? |
 | `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
 | `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
@@ -98,3 +102,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
 | `tools/plates.mjs` | Makes the pictures of the places for the folio and the sheets. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |
+
+## Licence
+
+[Apache License 2.0](LICENSE). Take it apart, learn from it, build something of your own with it. The name is not part of that: whatever you make from this needs a name of its own ([NOTICE](NOTICE)). three.js and three-mesh-bvh, which the built game contains, are under the [MIT License](public/licences.txt).

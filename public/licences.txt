@@ -1,4 +1,7 @@
-Impossibilia uses the following libraries.
+Impossibilia is under the Apache License 2.0. The license gives no permission to use its name.
+Source: https://github.com/dashorst/impossibilia
+
+It contains the following libraries.
 
 ---- three 0.188.0 ----
 
