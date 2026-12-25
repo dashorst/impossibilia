@@ -35,6 +35,8 @@ export class Laid {
     N.needsUpdate = C.needsUpdate = true; g.setDrawRange(0, (n - 1) * 6); this.mesh.position.set(0, 0, 0); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(1); this.mesh.visible = true; this.move(way);
     this.t = 0; this.secs = secs; this.roll = roll; this.out.value.set(0, 0, whole, every);
   }
+  /** Enough of that: it goes from here. */
+  lift() { this.secs = Math.min(this.secs, this.t); }
   /** The same way somewhere else, for worlds whose ground moves under the walker. */
   move(way: Lay[]) { const a = this.mesh.geometry.attributes.position; this.fit(way).forEach((q, i) => { for (const [k, s] of [[0, 1], [1, -1]]) a.setXYZ(i * 2 + k, q.p.x + q.side.x * s, q.p.y + q.side.y * s, q.p.z + q.side.z * s); }); a.needsUpdate = true; }
   /** Goes along when the world is taken through a symmetry. */

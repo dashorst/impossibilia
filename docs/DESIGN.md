@@ -82,7 +82,12 @@ blended, and no raster shows. Code that throws pixels away by a noise of its own
 
 What is too large to see from where the walker stands is shown when it counts. The eye steps back by itself for a few seconds, the
 surveyor's tape lies along the way that was walked, with a stroke at every so many metres, and then the eye comes back to where it
-was (`orbit.show`, `Laid`). Turning the view or the wheel ends it at once.
+was (`orbit.show`, `Laid`). Turning the view or the wheel ends it at once. What it shows has to explain itself: where it is not plain what
+there is to see, one line says so beforehand (`tell`), what one is standing at stays in the picture, and the eye is back in time for the end. The gate in
+the Canal does all three: the dry stretch goes round as bare sand with the tape behind its front, and comes down on the gate while one stands beside it.
+
+Whoever sits back and watches looks round as they like, with the mouse. The walker goes on by itself, and waits for them only where something has to be
+looked at. Any key hands the walker over.
 
 A wonder counts when it is seen, not when it is passed. `game.sees(point)` says whether it is in the picture with nothing before it:
 the ball on the stair is company only then, and the large ball in the Town counts once it has been looked at. Where the thing itself is

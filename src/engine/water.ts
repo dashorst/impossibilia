@@ -12,6 +12,8 @@ export interface WaterOptions {
   vertex?: string;
   /** Fragment stage after the ripples, may change `N` (normal), `fo` (foam 0..1) and `vF`-based patterns. */
   surface?: string;
+  /** Fragment stage at the end, may change `col`. `sun` is how much sunlight falls here. */
+  finish?: string;
   /** Ripples that look the same at every scale about the origin. The value is GLSL for the vec2 ground coordinate. */
   endless?: string;
   /** Show only what lies below, undimmed: for pools whose reflection is built as geometry. */
@@ -70,6 +72,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
         float fr = .03 + .97 * pw(1. - max(dot(N, V), 0.), 5.); col = mix(col, refl, fr);
         vec3 H = normalize(V + uSunDir); col += uSunColor * sun * (pow(max(dot(N, H), 0.), 420.) * 5. + pow(max(dot(N, H), 0.), 60.) * .12);
         float edge = 1. - smoothstep(0., .32, thick); fo = max(fo * mix(smoothstep(.3, .62, lace + fo * .3), 1., fo * fo * .8), smoothstep(.62 - edge * .3, .72, lace * (.6 + edge * .5 + (1. - G.y) * .55))); col = mix(col, (uSkyAmb + uSunColor * .35 * mix(.4, 1., sun)) * .95, sat(fo) * uWp.z);
+        ${o.finish ?? ''}
         o = vec4(applyFog(col, vW), 1.); }`,
   });
 }

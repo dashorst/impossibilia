@@ -85,7 +85,9 @@ export function canalWorld(game: Game): World {
     common: common + flowGlsl(nc) + `#ifdef attribute\nattribute float aFoam; out float vFoam;\n#else\nin float vFoam; uniform vec4 uBoat[${NB}];\n#endif\n`, vertex: 'ebb(p);' + bend + 'vFoam = aFoam * vLevel.x;',
     // each boat draws a V behind it; the one that is ridden leaves a double line of froth that lasts as long as it has travelled
     surface: `N = normalize(mix(G, N, .12 + .88 * vLevel.x)); fo = max(vFoam * (.75 + .25 * sin(vF.x * 9. + uTime * 3.)), vLevel.y * (.55 + .45 * sin(vF.y * 5. + vF.x * 3.))); for (int i = 0; i < ${NB}; i++) { float d = mod(uBoat[i].x - vF.y, ${L.toFixed(4)}), v = vF.x - uBoat[i].y * exp(-d * .1), a = abs(v), arm = .3 + d * .2, k = exp(-d * .3) * smoothstep(0., .5, d) * step(d, 14.); float w = exp(-pow((a - arm) * 5., 2.)) * k; N = normalize(N + (T * sign(v) * w * .5 + B * w * .3)); fo = max(fo, w * .75);
-      float tr = smoothstep(uBoat[i].z, uBoat[i].z - 2., d) * smoothstep(.2, 1.2, d); fo = max(fo, tr * .62 * exp(-pow((abs(vF.x) - .34 - .09 * sin(vF.y * .7)) * 9., 2.))); }` });
+      float tr = smoothstep(uBoat[i].z, uBoat[i].z - 2., d) * smoothstep(.2, 1.2, d); fo = max(fo, tr * .62 * exp(-pow((abs(vF.x) - .34 - .09 * sin(vF.y * .7)) * 9., 2.))); }`,
+    // where nothing comes down any more pale sand lies bare, with a puddle here and there: from high above that is what tells the dry stretch from the water
+    finish: `{ float bare = 1. - smoothstep(.12, .55, vLevel.x), n = texture(uNoise, vec3(vF * .33, .7)).r, wet = smoothstep(.6, .72, texture(uNoise, vec3(vF * .17, .2)).r); vec3 sand = mix(vec3(.62, .44, .22), vec3(.86, .69, .42), n) * (uSkyAmb + uSunColor * .36 * mix(.25, 1., sun)); col = mix(col, sand, bare * (1. - .75 * wet)); }` });
   clear(mesh(wgeo, stream));
 
   // ---- the lake and its far shore ------------------------------------------------------------
@@ -196,6 +198,8 @@ export function canalWorld(game: Game): World {
   /** How much of the way round has been walked, up or down, whatever happened in between. */
   // the walk round, laid along the towpath: every metre of it downhill
   const laid = new Laid(scene, ws); let side = 1; const lapWay = (): Lay[] => { const a = ring.cells[ring.seam].s0, n = 200, v = side * (PATH[0] + PATH[1]) / 2; return Array.from({ length: n + 1 }, (_, i) => { const s = a + (L - .002) * i / n + .001, t = ring.heading(s); return { p: ring.at(s, v, ring.corner.some((q) => Math.abs(gapTo(s, q)) < BRIDGE + .02) ? archY(v) + .1 : .1), side: V3(-Math.sin(t), 0, Math.cos(t)).multiplyScalar(-.42), m: L * i / n }; }); };
+  /** The bed of the canal, from the gate all the way round to the gate. */
+  const bedWay = (): Lay[] => Array.from({ length: 201 }, (_, i) => { const s = GATE + .3 + (L - .6) * i / 200, t = ring.heading(s); return { p: ring.at(s, 0, WATER - EBB + .16), side: V3(-Math.sin(t), 0, Math.cos(t)).multiplyScalar(-.5), m: L * i / 200 }; }); let lain = lapWay;
   const round = (s: number) => Math.min(Math.max(s - lap.lo, lap.hi - s) / (L - 2), lap.foot / (L * .5));
   /** Whoever leans on a railing beside a way through is led along it into the opening. `dir` points through it, `half` is how wide it is. */
   const mouths: { p: THREE.Vector3; dir: THREE.Vector3; half: number }[] = [], lead = (p: THREE.Vector3, wish: THREE.Vector3) => { for (const m of mouths) { const x = p.x - m.p.x, z = p.z - m.p.z, along = x * m.dir.x + z * m.dir.z, w = -x * m.dir.z + z * m.dir.x; if (Math.abs(along) < 1.3 && Math.abs(w) > m.half * .45 && Math.abs(w) < m.half + 1.5 && wish.dot(m.dir) > .35 && wish.dot(m.dir) * 1.2 > Math.abs(wish.x * m.dir.z - wish.z * m.dir.x)) { const l = wish.length(); return wish.clone().addScaledVector(V3(-m.dir.z, 0, m.dir.x), -Math.sign(w) * 1.1 * l).normalize().multiplyScalar(l); } } return wish; };
@@ -304,18 +308,18 @@ export function canalWorld(game: Game): World {
         place.off = !place.push && Math.abs(lat) > .55 ? place.off + dt : 0; if (place.off > .16 || jump) place.side = Math.sign(Math.abs(lat) > .1 ? lat : gm.orbit.dir.dot(I)) || 1; k.vel.set(0, 0, 0);
         if (place.side && free) { left = anchor; q.stay = 6; place = { on: 'hop', from: { s: anchor, v: q.v, y: WATER + .15 }, b: place.b, board: false, v: place.side * (PATH[0] + .45), t: 0, push: wish.clone() }; gm.emit('jump', {}); }
       } else if (place.on === 'hop') { const t = place.t, v = place.from.v + ((place.board ? b!.v : place.v) - place.from.v) * t, y0 = place.from.y, y1 = place.board ? b!.y + .12 : 0; ring.at(anchor, v, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * .55, k.pos); k.grounded = false; if (t >= 1) { k.grounded = true; if (place.board) { place = { on: 'boat', b: place.b, push: place.push, off: 0, side: 0 }; sluice.spray(ring.at(anchor, 0, WATER)); } else { left = anchor; enterRing(anchor, place.v); } } }
-      if (place.on === 'ring') { const part = round(place.s); if (part > .14) gm.measure('down', part); if (part >= 1) { if (!gm.got('down')) { side = Math.sign(place.v) || 1; laid.lay(lapWay(), 4, 8); gm.orbit.show(66, .92, { stay: 3.6 }); } gm.wonder('down'); } }
+      if (place.on === 'ring') { const part = round(place.s); if (part > .14) gm.measure('down', part); if (part >= 1) { if (!gm.got('down')) { side = Math.sign(place.v) || 1; lain = lapWay; laid.lay(lapWay(), 4, 8); gm.orbit.show(66, .92, { stay: 3.6 }); } gm.wonder('down'); } }
       k.speed = place.on === 'boat' || place.on === 'hop' ? 0 : Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
     placed(gm) { left = Infinity; leap.y = leap.v = 0; rescue.reset(gm.walker); const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
 
     update(gm: Game, dt) {
       const cam = gm.orbit.cam.position; since = Math.min(since, gm.time); if (place.on === 'ground' || place.on === 'well') { stepBoats(gm, dt); const w = ring.nearest(gm.walker.pos).s, d = gapTo(w, anchor); anchor += d * Math.min(1, dt * 3); }
-      ring.solve(anchor, cam); layLinks(); if (laid.lies) { laid.move(lapWay()); laid.update(dt); }
+      ring.solve(anchor, cam); layLinks(); if (laid.lies) { laid.move(lain()); laid.update(dt); }
       // the gate, and the water behind it
       sluice.update(gm, dt, stoneOn, boats.every((b) => Math.abs(gapTo(b.s, GATE)) > 1.75), (s, v, y) => frameOf(s, v, y, 0, 0, new THREE.Matrix4())); flow.shut = sluice.shut;
-      // once it is shut the eye steps back, for as long as the dry stretch needs to come round
-      const running = stoneOn >= 0 && flow.part > 0; if (running && !ran && !gm.got('sluice')) gm.orbit.show(58, 1.02, { up: 1.5, stay: L / Flow.SPEED + .3 }); else if (!running && ran && stoneOn < 0) gm.orbit.back(); ran = running;
+      // once it is shut the eye steps back over the gate, to see the dry stretch go round, and is beside the walker again when that comes down on the gate from above
+      const running = stoneOn >= 0 && flow.part > 0; if (running && !ran && !gm.got('sluice')) { const at = ring.at(GATE, 0, 0); lain = bedWay; laid.lay(bedWay(), 4, L / Flow.SPEED + 4, L / Flow.SPEED); gm.orbit.show(68, 1.08, { up: 1.5, stay: L / Flow.SPEED - 4.2, dir: at.clone().setY(0).negate().normalize().applyAxisAngle(Y, 1.35), to: ring.at(GATE - 5, 0, 0).sub(gm.walker.pos).setY(0).normalize() }); gm.emit('tell', { line: 'The gate is shut, and the canal below it runs dry. Watch how far that goes.' }); } else if (!running && ran && stoneOn < 0) { gm.orbit.back(); if (lain === bedWay) laid.lift(); } ran = running;
       flow.step(dt, (i, full) => { const d = ring.at(ring.weirs[i], 0, 0, p0).distanceTo(gm.walker.pos), turn = Math.floor(mod(ring.weirs[i] - GATE, L) / L * 12); gm.emit('chime', { note: full ? turn - 2 : 7 - turn, far: d > 16, level: .75 }); });
       if (stoneOn >= 0 || flow.part > .12) gm.measure('sluice', Math.max(.04, flow.part)); if (flow.arrived) dry = 9; if (dry > 0) { dry -= dt; const at = ring.at(GATE, 0, 0), q = at.clone().project(gm.orbit.cam); if (q.z < 1 && Math.abs(q.x) < .85 && Math.abs(q.y) < .9 && at.distanceTo(gm.walker.pos) < 26) { dry = 0; gm.wonder('sluice', at); } } fountain(flow.mean);
       // boats: a stem lamp that ducks under the bridges, and a passenger who does the same

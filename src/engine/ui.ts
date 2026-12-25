@@ -64,6 +64,7 @@ export class Ui {
     g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: e.count < PLATES ? `All found: the ${ORDINAL[e.count - 1]} of ten plates` : 'All found: the last of ten plates', b: this.onward() }; this.once('print', 'This plate is stitched on your cloak now, and P prints it.'); });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say('One more sheet hangs in the air near you. Keep walking into it.'); else this.once('sheet', `${nameOf(e.index)} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`); });
+    g.on('tell', (e) => this.lamp(e.line));
     g.on('wedged', () => this.say('H goes back to the door.'));
     g.on('reeled', () => this.once('reeled', 'The tape has run back. The folio shows what it was measuring, and how far you came.'));
     // what tiles are for is said when they first do it. How many there are stands at the top of the screen
@@ -96,7 +97,7 @@ export class Ui {
   }
   /** A key that means something only while it is being shown. */
   pressed(code: string) { if (code === 'Enter' && this.lesson === 1) this.sit(); }
-  private sit() { this.g.watch.begin(); this.say('Sit back. The walker knows the way, and any key hands it to you.'); }
+  private sit() { this.g.watch.begin(); this.say('Sit back. The walker knows the way. Drag and scroll to look round, and any key hands it to you.'); }
   /** The tape is out as far as the place is loaded. While a place is being built the page stands still, so for that part it is sent on its way beforehand, slowly. */
   private measure(part: number) {
     const e = this.tape, p = part.toFixed(3); if (part >= 1) { e.style.setProperty('--p', '1'); e.setAttribute('aria-valuenow', '100'); e.classList.remove('on', 'boot'); this.out = ''; return; } if (p === this.out) return;

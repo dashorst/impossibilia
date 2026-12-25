@@ -5,7 +5,7 @@ export class Input {
   private down = new Set<string>();
   yaw = 0; pitch = 0; zoom = 0;
   jump = false;
-  /** The walker goes by itself: the mouse only lets the sound start. */ quiet = false;
+  /** The walker goes by itself. Whoever watches can drag and scroll to look round, and keeps their pointer. */ quiet = false;
   private pressed: string[] = [];
   private drag = false;
   /** Called for every press of a key or a button. A browser only lets sound start, or start again, from inside one. */
@@ -19,14 +19,14 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.clear());
-    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); if (this.quiet) return; this.drag = true; if (e.pointerType === 'mouse') this.lock(); });
+    el.addEventListener('pointerdown', (e) => { this.press(); el.focus(); this.drag = true; if (e.pointerType === 'mouse' && !this.quiet) this.lock(); });
     addEventListener('pointerup', () => { this.drag = false; });
-    addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; this.looked += Math.abs(e.movementX) * .0028; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
+    addEventListener('pointermove', (e) => { if (!this.drag && document.pointerLockElement !== el) return; if (!this.quiet) this.looked += Math.abs(e.movementX) * .0028; this.yaw -= e.movementX * .0028; this.pitch += e.movementY * .0024; });
     addEventListener('wheel', (e) => {
-      e.preventDefault(); if (this.quiet) return; const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
+      e.preventDefault(); const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.yaw -= e.deltaX * u * .0022;   // sideways only when meant: a trackpad never scrolls quite straight
     }, { passive: false });
-    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); if (this.quiet) return; const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch
+    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, pinched);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
