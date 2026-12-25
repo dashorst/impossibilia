@@ -5,11 +5,22 @@ interface Net { p: THREE.Vector3[]; up: THREE.Vector3[]; to: [number, number][][
 /** Two points this near belong together, in metres. Something further than FAR from every point is not on the net. */
 const STEP = 1.15, FAR = 7;
 
+/** What the lamp asks of the ways through a place. `start` says where somebody is, before `far` and `next`. */
+export interface Footways {
+  start(p: THREE.Vector3, up: THREE.Vector3): boolean;
+  /** How many metres there are to walk to q, or null when no way is known. */
+  far(q: THREE.Vector3): number | null;
+  /** A point `ahead` metres on along the way to q, or null where one waits for it. */
+  next(q: THREE.Vector3, ahead: number): THREE.Vector3 | null;
+  /** Whether q lies on the other side of a wall that has one way through. */
+  across?(q: THREE.Vector3): boolean;
+}
+
 /** The places that have been recorded. */
 const KNOWN = new Set(['stair', 'canal', 'house', 'meadow', 'paper', 'tower']);
 
 /** The ways through a place, for a lamp that shows somebody where to go: in a straight line that would be through walls. */
-export class Ways {
+export class Ways implements Footways {
   private net: Net | null = null; private cost = new Float64Array(0); private via = new Int32Array(0); private from = -1;
   constructor(key: string) { if (KNOWN.has(key)) fetch(`ways/${key}.json`).then((r) => r.ok ? r.json() : null).then((d: number[][] | null) => { if (d) this.net = Ways.build(d); }).catch(() => { /* then the lamp points straight at things */ }); }
   get ready() { return this.net !== null; }

@@ -1,0 +1,13 @@
+// node tools/tiles.mjs [seconds] : somebody with nine tiles of the Twin Labyrinths walks where their lamp leans. Does it bring them to the last three, on this side of the wall and on the other, also when the place is finished?
+// Exits 1 when it does not, or when the lamp holds up a frame for more than 8 ms.
+import { open } from './harness.mjs';
+const seconds = +(process.argv[2] ?? 60), CASES = [['three on this side', [3, 4, 5, 6, 7, 8, 9, 10, 11]], ['three on the other side', [0, 1, 2, 3, 4, 5, 6, 7, 8]], ['one here, two there', [1, 2, 3, 4, 5, 6, 7, 8, 11]], ['one here, two there, all wonders found', [1, 2, 3, 4, 5, 6, 7, 8, 11], true]]; let bad = 0;
+await Promise.all(CASES.map(async ([name, got, done]) => { const { browser, page, errors } = await open({ w: 9, width: 160, height: 90 });
+  const r = await page.evaluate(async ({ got, done, seconds }) => { const g = window.game, k = g.walker, W = g.world, V = k.pos.constructor; g.wonder = () => {}; g.orbit.intro = 0; g.save.tiles[W.key] = [...got]; g.tileState.forEach((s, i) => { s.got = got.includes(i); s.t = +s.got; });
+    // who has finished gets the sheet to the next place, and lets it hang
+    if (done) { g.save.found[W.key] = W.wonders.map((w) => w.id); if (!g.finished(W.key)) g.save.plates.push([W.key, '#fff', 0]); g.sheet.call(1); g.script = () => ({ wish: new V() }); for (let i = 0; i < 4200; i++) { g.update(1 / 60); if (i % 200 === 0) await new Promise((f) => setTimeout(f, 5)); } } else g.sheet.call = () => {};
+    const found = []; let i = 0, dir = k.fwd.clone(), slow = []; g.on('tessera', (e) => found.push(`${e.index} after ${Math.round(i / 60)} s`)); const show = g.showWay.bind(g); g.showWay = (dt) => { const a = performance.now(); show(dt); slow.push(performance.now() - a); };
+    g.script = () => { if (g.avatar.lure) dir = g.avatar.lure.clone(); const f = dir.clone().addScaledVector(k.up, -dir.dot(k.up)); return { wish: f.lengthSq() < .02 ? k.fwd.clone() : f.normalize(), run: true }; };
+    for (; i < seconds * 60 && g.world === W && g.save.tiles[W.key].length < 12; i++) { g.update(1 / 60); if (i % 600 === 0) await new Promise((f) => setTimeout(f, 0)); } slow.sort((a, b) => b - a); return { all: g.save.tiles[W.key].length, found, walked: Math.round(k.travelled), slow: +slow[2].toFixed(1) }; }, { got, done, seconds }).catch((e) => ({ err: e.message.slice(0, 400) })); await browser.close();
+  const ok = r.all === 12 && r.slow < 8 && !errors.length; if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', name.padEnd(40), r.err ?? `${r.all} of 12, ${r.walked} m, tiles ${r.found.join(', ') || 'none'}; slow frames of the lamp ${r.slow} ms`, errors[0] ?? ''); }));
+process.exit(bad ? 1 : 0);

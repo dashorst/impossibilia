@@ -142,7 +142,7 @@ export class Ui {
     const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', 'The folio, under Tab, has a word about everything that is still to be found here.');
-    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', 'Your lamp leans towards something you have not found yet. Walk that way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio.'); }
+    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', 'Your lamp leans towards something you have not found yet. Walk that way.'); else this.once('tile way', 'Your lamp leans towards the nearest tile. It knows nothing about the hints in the folio.'); if (g.across) this.once('across', 'What it leans towards now is on the other side of the wall. It leads you to the way through.'); }
     if (g.stuck > PLAIN && this.told.has('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', 'The folio has more to say now.');
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

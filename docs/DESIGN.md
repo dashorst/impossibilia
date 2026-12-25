@@ -40,7 +40,8 @@ ring and one line of small type that fades. `Tab` opens the folio, the only scre
 What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when the
 count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
 found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
-side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. A minute after the fifth wonder, or as soon as the sixth is found, a
+side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. In a finished place it leads to the
+sheet described next, and once that has hung for three quarters of a minute to the last tiles, for whoever has eight or more. A minute after the fifth wonder, or as soon as the sixth is found, a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
 pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
@@ -89,7 +90,8 @@ stands on 0. The camera then draws back until the whole knot is in view, and the
 ## Invariants
 
 - No fall is ever a failure. Edges either hold you, or falling is the point. Whoever leaves the world all the same falls back in
-  from above, where they last stood.
+  from above, where they last stood. In the Twin Labyrinths, with floors on every side, a long fall bends towards the nearest wall and
+  ends there: the straight shafts through the maze have no bottom.
 - The impossibility must survive the camera. If it only works from one angle, it is a trick, not a wonder.
 - 60 fps on an Apple M-series laptop. Resolution is what gives way, never frame rate.
 - No HUD.

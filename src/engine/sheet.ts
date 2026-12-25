@@ -10,7 +10,7 @@ const ALONE = 150;
 /** It takes this long to walk into it, and this is how near to the paper that starts and how near they are at the end. */
 const SINK = .95, SKIN = .5, DEEP = .06;
 /** Room to walk past it, on one side at least. */
-const PASS = .85;
+const PASS = .85, NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** How far off it hangs, how big, and in which direction from where the walker goes, best first: in sight but beside the way, so that nobody runs into it by accident. */
 const STEP = .65, AHEAD = [5.2, 3.9, 2.6], SIZES = [1, .72, .5], TURNS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0].flatMap((i) => i % 10 ? [i, -i] : [i]).map((i) => i * Math.PI / 10);
 /** A picture of every place, for the sheet that leads there and for the folio. */
@@ -33,7 +33,8 @@ export class Sheet {
   readonly mesh: THREE.InstancedMesh; private u = { tPlate: { value: null as THREE.Texture | null }, uShown: { value: 0 }, uOpen: { value: 0 }, /** Whether it hangs between the eye and the walker. */ uHides: { value: 0 }, /** Where on the paper somebody leans, how far it gives and how much of the way in they are. */ uPush: { value: new THREE.Vector4() } };
   /** Where it hangs: the middle of its lower edge. */
   private at: { p: THREE.Vector3; up: THREE.Vector3; n: THREE.Vector3; s: number } | null = null; private to = -1; private wait = 0; private was = new THREE.Vector3(); private side = 0; private sunk = 0; private gone = 0;
-  constructor(ws: WorldShader, private copies: THREE.Matrix4[] = [new THREE.Matrix4()]) {
+  /** `lone`: who looks at the whole place from outside sees only one of the copies, and so only one sheet. */
+  constructor(ws: WorldShader, private copies: THREE.Matrix4[] = [new THREE.Matrix4()], private lone = false) {
     const g = new THREE.PlaneGeometry(W, H, 28, 14), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0), 4));
     this.u.tPlate.value = new THREE.DataTexture(new Uint8Array([255, 250, 235, 255]), 1, 1); this.u.tPlate.value.needsUpdate = true;
     this.mesh = new THREE.InstancedMesh(g, inkMaterial(ws, { side: THREE.DoubleSide, grain: .5, solid: true, /* whoever stands before it looks at it: only for somebody behind it does it give way */ left: 'mix(1., stays(vW, normalize(vN), true, false, false), uHides)', uniforms: this.u, common: 'uniform sampler2D tPlate; uniform float uShown, uOpen, uHides; uniform vec4 uPush;',
@@ -57,6 +58,8 @@ export class Sheet {
   /** From the walker to the nearest one. */
   way(g: Game) { const { v, C } = this.nearest(g), l = v.length(); return v.negate().transformDirection(C).multiplyScalar(l); }
   get shown() { return this.at !== null; }
+  /** For how many seconds it has hung here, all together. */
+  hung = 0;
 
   update(g: Game, dt: number) {
     const k = g.walker, slides = g.world.slides?.(g) ?? false;
@@ -68,11 +71,11 @@ export class Sheet {
       const p = this.room(g, slides); if (!p) return; this.to = to;
       this.at = p; this.side = this.sunk = this.gone = 0; this.u.uPush.value.set(0, 0, 0, 0); this.u.uOpen.value = 0; this.mesh.visible = true; g.emit('chime', { note: 4, far: true }); g.emit('sheet', { index: to });
     }
-    const a = this.at, { v: near, C: own } = this.nearest(g);
+    this.hung += dt; const a = this.at, { v: near, C: own } = this.nearest(g);
     const away = near.length() > 30 * a.s; this.gone = away ? this.gone + dt : 0; this.u.uOpen.value += ((away || g.leaving ? 0 : 1) - this.u.uOpen.value) * (1 - Math.exp(-dt * 2.2)); if (this.drawn === this.to || this.named === this.to) this.u.uShown.value = Math.min(1, this.u.uShown.value + dt * .5);
     if (this.gone > ALONE) { this.at = null; this.mesh.visible = false; this.wait = 0; return; }
     const x = new THREE.Vector3().crossVectors(a.up, a.n), m = new THREE.Matrix4().makeBasis(x.clone().multiplyScalar(a.s), a.up.clone().multiplyScalar(a.s), a.n.clone().multiplyScalar(a.s)).setPosition(a.p.clone().addScaledVector(a.up, (H / 2 + .25 + Math.sin(g.time * .8) * .04) * a.s));
-    this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
+    const whole = this.lone && g.orbit.overview > .02; this.copies.forEach((C, i) => this.mesh.setMatrixAt(i, whole && C !== own ? NONE : m.clone().premultiply(C))); this.mesh.instanceMatrix.needsUpdate = true;
     const eye = g.orbit.cam.position.clone().applyMatrix4(own.clone().invert()).sub(a.p); this.u.uHides.value += ((eye.dot(a.n) * near.dot(a.n) < 0 ? 1 : 0) - this.u.uHides.value) * (1 - Math.exp(-dt * 7));
     // into it: the paper gives way to whoever keeps walking, and pushes back whoever stops
     const h = near.dot(a.up), across = near.dot(x), d = near.dot(a.n); if (!this.side) this.side = Math.sign(d) || 1;

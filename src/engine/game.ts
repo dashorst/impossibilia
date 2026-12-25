@@ -10,7 +10,7 @@ import { CLUES } from '../worlds/clues';
 import { Watch } from './watch';
 import { bringBack, forget, Prints, parseSave, putAway, readSave, writeSave, type Save } from './save';
 import { Sheet } from './sheet';
-import { Ways } from './ways';
+import { Ways, type Footways } from './ways';
 import { Rest, seats } from './seat';
 import { Walker } from './walker';
 import { PLATES, type Lamp, type World, type WorldFactory } from './world';
@@ -105,7 +105,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; this.checkComplete();
     this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); this.save.last = i; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
@@ -205,23 +205,28 @@ export class Game {
   get out() { return this.paid; }
   /** Where one goes from here. */
   get next() { return Sheet.next(this); }
-  private goal = ''; private ways = new Ways(''); /** Whether they sit somewhere. */ rest = new Rest([]); /** Until when the lamp leaves a wonder alone that it has led somebody to. */ private shy = new Map<string, number>();
+  private goal = ''; private ways: Footways = new Ways(''); /** What the lamp leans towards lies on the other side of a wall. */ across = false; /** Whether they sit somewhere. */ rest = new Rest([]); /** Until when the lamp leaves a wonder alone that it has led somebody to. */ private shy = new Map<string, number>();
   get lured() { return this.quiet > QUIET && this.avatar.lure !== null; }
+  /** Whether somebody has so many tiles here that they are after the last ones. */
+  get keen() { return !this.framed && (this.save.tiles[this.world.key]?.length ?? 0) >= KEEN; }
   private showWay(dt: number) {
-    this.quiet += dt; const keen = (this.save.tiles[this.world.key]?.length ?? 0) >= KEEN; if (this.quiet < QUIET && !keen) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
+    this.quiet += dt; const keen = this.keen; if (this.quiet < QUIET && !keen) { this.avatar.lure = null; this.led = false; return; } if ((this.look -= dt) > 0) return; this.look = .4;
     const w = this.world, p = this.walker.pos, got = this.save.tiles[w.key] ?? [], away = 3 * this.walker.scale, all: [string, THREE.Vector3][] = [];
-    // whoever has finished here is shown the sheet that leads on
-    if (this.sheet.shown && this.finished(w.key)) { const v = this.sheet.way(this); this.led = true; this.avatar.lure = v.length() > away ? v.normalize() : null; return; }
-    // who looks at the whole, or keeps something up, is not looking for a way to walk
-    if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12) { this.avatar.lure = null; this.led = false; return; }
+    // whoever has finished here is shown the sheet that leads on, unless they leave it hanging and have only a few tiles to go
+    if (this.sheet.shown && this.finished(w.key) && !(keen && this.sheet.hung > LINGER)) { const v = this.sheet.way(this), near = v.length() < away; this.led = true; this.leanTo(near ? null : v.add(p), !!w.ways && this.ways.start(p, this.walker.up)); return; }   // the recorded ways go past the things in a place, not to wherever a sheet may hang
+    // who looks at the whole, or keeps something up, is not looking for a way to walk. Whoever is after the last tiles is, also when the tape happens to be out
+    if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12 && !keen) { this.avatar.lure = null; this.led = false; return; }
     // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere
     if (this.stuck > LOST && w.leads) for (const [id, q] of Object.entries(w.leads(this))) if (q && !this.got(id) && (this.shy.get(id) ?? 0) < this.time) { if (q.distanceTo(p) > away) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); this.close(id); this.emit('near', { id }); } }
     this.led = all.length > 0; if (!this.led) w.tesserae.forEach((t, i) => { if (!got.includes(i)) (w.copies ?? [ID]).forEach((C, j) => { const q = t.p.clone().applyMatrix4(C); if (q.distanceTo(p) < 500) all.push([`${i} ${j}`, q]); }); });
     // the nearest on foot. It stays with what it pointed at, unless something else is much nearer: between two that are equally far it would send them back and forth
-    const known = this.ways.start(p, this.walker.up); let best: THREE.Vector3 | null = null, d = Infinity, goal = '';
-    for (const [id, q] of all) { const l = ((known ? this.ways.far(q) : null) ?? q.distanceTo(p) + (known ? 400 : 0)) * (id === this.goal ? .6 : 1); if (l < d) { d = l; best = q; goal = id; } } this.goal = goal;
-    if (best && !this.led && best.distanceTo(p) < 2.5 * this.walker.scale) best = null; const to = best && known ? this.ways.next(best, 3) : best; this.avatar.lure = to ? to.clone().sub(p).normalize() : null;
+    const known = this.ways.start(p, this.walker.up); let best: THREE.Vector3 | null = null, d = Infinity, goal = '', walk = 0;
+    for (const [id, q] of all) { const on = known ? this.ways.far(q) : null, l = (on ?? q.distanceTo(p) + (known ? 400 : 0)) * (id === this.goal ? .6 : 1); if (l < d) { d = l; best = q; goal = id; walk = on ?? 0; } } this.goal = goal;
+    if (best && !this.led && best.distanceTo(p) < 2.5 * this.walker.scale && walk < 6 * this.walker.scale) best = null;   // through a wall it may be near, and far to walk
+    this.leanTo(best, known);
   }
+  /** The lamp leans towards q: along the way there where one is known, and else straight at it. */
+  private leanTo(q: THREE.Vector3 | null, known: boolean) { this.across = !!q && known && !!this.ways.across?.(q); const to = q && known ? this.ways.next(q, 3) : q; this.avatar.lure = to ? to.clone().sub(this.walker.pos).normalize() : null; }
 
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;
@@ -284,7 +289,7 @@ export class Game {
 /** What the plates are called in the save, in order. */
 export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
 /** Seconds without a find before the lamp starts to help, and without a wonder before it helps with those. */
-const QUIET = 70, LOST = 90, /** And for how long it leaves something alone once it has led them there. */ SHY = 60;
+const QUIET = 70, LOST = 90, /** Whoever lets the sheet to the next place hang for so long is still looking for something here. */ LINGER = 45, /** And for how long it leaves something alone once it has led them there. */ SHY = 60;
 /** With this many tiles of a plate the lamp leans towards the others all the time. */
 const KEEN = 8;
 /** A print with less than this part of it inked shows next to nothing. */

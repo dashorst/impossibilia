@@ -9,6 +9,9 @@ const DROP = 2.7;
 /** Heights at which a wall is felt, on the ground and in the air. A walker ducks under a low beam; in a jump the head has to clear it too, or the next jump comes out behind the wall. */
 const WALK = [.42, 1.15], LEAP = [.42, 1.15, 1.62];
 
+/** How fast whoever falls long turns towards a floor, in radians per second. */
+const LEAN = 3;
+
 /** How far a step looks for the other side of a crack in the floor, in metres. */
 const CRACK = [.04, .07, .1];
 
@@ -22,6 +25,8 @@ export interface Footing {
   normal?: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Vector3;
   /** The normal always points out of the solid, so it is never turned over to agree with the walker. For closed solids. */
   sided?: boolean;
+  /** Cling mode, where there are floors on every side: after this many seconds of falling the walker turns towards the nearest one, or they could fall down a shaft for good. */
+  lean?: number;
   /** Walking straight at something waist-high turns the walker along it instead of stopping them. */
   skirt?: boolean;
   /** Cling mode: whether the walker goes round an edge onto the next face. Default yes. A sheet with only one face says no, or a doorstep would turn them through it. */
@@ -207,8 +212,13 @@ export class Walker {
     if ([.2, 0, -.2].some((w) => col.cast(o.copy(h.p).addScaledVector(this.up, w * s).addScaledVector(n, .1 * s), n, 1.1 * s))) return false;
     this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(n); this.snapNormal(); return true;
   }
+  private leanOver(late: number, h: number) {
+    const n = this.footing.normal!(this.pos, d.copy(this.up)), w = this.up.angleTo(n); if (w < .01) return; const round = new THREE.Vector3().crossVectors(this.up, n); if (round.lengthSq() < 1e-6) round.copy(this.fwd);
+    this.setUp(this.up.clone().applyAxisAngle(round.normalize(), Math.min(w, Math.min(LEAN, 5 * late) * h)));
+  }
   private air(col: Collider, mv: THREE.Vector3, h: number) {
-    const s = this.scale; this.airTime += h; this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
+    const s = this.scale; this.airTime += h; if (this.footing.lean !== undefined) { const late = -this.vy / (this.gravity * s) - this.footing.lean; if (late > 0) this.leanOver(late, h); }
+    this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
     const dy = this.vy * h;
     if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), this.up, 1.2 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy);
       // a slope that one rises into carries the feet up along it: no wall is felt there, and further on one would be underneath

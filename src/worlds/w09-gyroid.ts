@@ -18,6 +18,7 @@ import { Guide } from './gyroid/guide';
 import { Life, type Maze, Plan } from './gyroid/life';
 import { Line } from './gyroid/line';
 import { Paths } from './gyroid/paths';
+import { Trail } from './gyroid/trail';
 
 /*
  * The Twin Labyrinths.
@@ -234,7 +235,7 @@ export function gyroidWorld(game: Game): World {
 
   const col = new TorusCollider(hard.collision(), L);
   /** Way out of the sheet at p, for someone whose head is that way. Over the rim of the gate it turns with the rim. */
-  const normal = (p: V3, n: V3) => { const c = wrapTo(GATE, p), a = grad(c).normalize(), d = p.clone().sub(c), y = d.dot(a), e = d.addScaledVector(a, -y), r = e.length(); if (r < DOOR + .02 && Math.abs(y) < THICK * 1.3 && r > .2) return n.copy(p).sub(c).sub(e.multiplyScalar(DOOR / r)).normalize(); return grad(p, n).normalize(); };
+  const normal = (p: V3, n: V3) => { const c = wrapTo(GATE, p), a = grad(c).normalize(), d = p.clone().sub(c), y = d.dot(a), e = d.addScaledVector(a, -y), r = e.length(); if (r < DOOR + .02 && Math.abs(y) < THICK * 1.3 && r > .2) return n.copy(p).sub(c).sub(e.multiplyScalar(DOOR / r)).normalize(); return grad(p, n).normalize().multiplyScalar(field(p) < 0 ? -1 : 1); };   // always out of the sheet: whoever comes down against a post would else be turned head first into the wall
 
   // ---- company --------------------------------------------------------------------------------------
   const FN = 9, fins = sides.flatMap((side, i) => Array.from({ length: FN }, (_, j) => ({ side, p: bone[i].nodes[j % bone[i].nodes.length].clone().add(V(R() - .5, R() - .5, R() - .5).multiplyScalar(3)), v: V(R() - .5, R() - .5, R() - .5).normalize().multiplyScalar(1.6), up: V(0, 1, 0), ph: R() * 9, s: R.range(.7, 1.25) })));
@@ -266,6 +267,10 @@ export function gyroidWorld(game: Game): World {
     if (door) o.push(gate); const far = o.filter((q) => near(q, p) > 2.2); if (!far.length) return null; const D = paths.field(p, bar), rung = bells.filter((b) => b.rung).length > BELLS / 2, toDoor = door ? paths.field(p)[paths.nearest(gate)] * .55 : 0, cost = (q: V3) => q === gate ? toDoor : D[paths.nearest(q)] * (rung && bells.some((b) => q === b.there.p || q === b.here.p) ? .5 : 1), goal = far.reduce((a, q) => cost(q) < cost(a) ? q : a); return { p: goal, avoid: goal === gate ? [] : bar };
   };
 
+  const trail = new Trail(maze, () => side, tesserae.map((t) => t.p));
+  /** The nearest tile on foot, once somebody is after the last ones or there is nothing else left: both lights show the same way then. */
+  const tile = (g: Game) => { const got = g.save.tiles.gyroid ?? [], left = tesserae.filter((_, i) => !got.includes(i)); if (!left.length) return null; trail.start(g.walker.pos); const q = left.map((t) => t.p).reduce((a, b) => trail.far(b) < trail.far(a) ? b : a); return trail.across(q) ? { p: GATE } : { p: q, avoid: [{ p: GATE, r: 3.4 }] }; };
+
   // ---- a walk through all of it ----------------------------------------------------------------------
   const door = { p: GATE, r: 3.4 }, mine = (i: number) => (g: Game) => (g.save.tiles.gyroid ?? []).includes(i);
   /** Over the sheet to a point, by the shortest way that stays on this side. */
@@ -288,7 +293,7 @@ export function gyroidWorld(game: Game): World {
     ...gate(), visit(() => homes(0)), visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0)), ...[visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0))].map((l): Leg => (g, dt) => life.home > 7 ? null : (l as Exclude<Leg, V3>)(g, dt)), to(HUB, .4), (g: Game) => life.sang && life.plan.junctions.every((j) => j.act > 5) ? null : {}] as Leg[]).map((l) => watching(l));
 
   const world: World = {
-    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route,
+    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, sided: true, lean: .7, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route, ways: trail, around: lattice(L, 1),
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
@@ -310,11 +315,11 @@ export function gyroidWorld(game: Game): World {
     update(g, dt) {
       const w = g.walker, c = g.orbit.cam;
       if (echoOf !== g.avatar) { echoOf = g.avatar; g.avatar.visible = false; g.avatar.root.visible = false; echo = new Echo(g.avatar.root, near27, scene); twin = new Echo(g.avatar.root, near27, scene, 1.6, new THREE.Matrix4().makeScale(-1, -1, -1)); wicks.forEach((s) => { s.echo = new Echo(s.w.root, near27, scene, 2); s.w.root.visible = false; }); tiles = [g.tiles, g.tileCore].map((t) => { t.visible = false; const m = new THREE.InstancedMesh(t.geometry, t.material, t.count * 27); m.frustumCulled = false; scene.add(m); return m; }); }
-      cam.focus.copy(w.pos); const d0 = depth(w.pos), gateD = near(w.pos, GATE);
+      cam.focus.copy(w.pos); let off = side * depth(w.pos); const gateD = near(w.pos, GATE);
       for (const t of tesserae) fold(t.p, w.pos, L, t.p);
-      // nobody falls through the sheet except at the gate
-      if (!w.grounded && gateD > DOOR && side * d0 < half(w.pos) * .7) { settle(w.pos, side * half(w.pos)); const n = grad(w.pos).normalize().multiplyScalar(side); w.up.copy(n); w.fwd.addScaledVector(n, -w.fwd.dot(n)).normalize(); w.grounded = true; w.vy = 0; }
-      const now = Math.sign(d0) || side; if (now !== side) { side = now; crossed = 1e-3; } if (crossed) { crossed += dt; if (w.grounded && (gateD > 2.8 || crossed > 1.8)) { crossed = 0; g.wonder('cross'); } }
+      // nobody gets through the sheet except at the gate, and whoever is held there has not been on the other side
+      if (w.grounded ? gateD > DOOR + 1 && off < 0 : gateD > DOOR && off < half(w.pos) * .7) { settle(w.pos, side * half(w.pos)); const n = grad(w.pos).normalize().multiplyScalar(side); w.up.copy(n); w.fwd.addScaledVector(n, -w.fwd.dot(n)).normalize(); w.grounded = true; w.vy = 0; off = 1; }
+      const now = off < 0 ? -side : side; if (now !== side) { side = now; crossed = 1e-3; } if (crossed) { crossed += dt; if (w.grounded && (gateD > 2.8 || crossed > 1.8)) { crossed = 0; g.wonder('cross'); } }
       extra.uSide.value += (side - extra.uSide.value) * (1 - Math.exp(-dt * 1.4)); { const t = .5 - extra.uSide.value * .5, ov = g.orbit.overview; U.uFogColor.value.copy(look[0]).lerp(look[1], t); extra.uSkyA.value.copy(look[2]).lerp(look[3], t).lerp(SKA, ov); extra.uSkyB.value.copy(look[4]).lerp(look[5], t).lerp(SKB, ov); U.uFogColor.value.lerp(SKM, ov); }
       for (const s of wicks) { const nearG = Object.create(g, { walker: { value: { pos: s.side === side ? fold(w.pos, s.w.pos, L) : V(1e4, 0, 0) } } }) as Game; s.w.update(nearG, ground, s.home, 4, dt); s.w.lamp.p.copy(fold(s.w.lamp.p, w.pos, L)); }
       { const cnt = [0, 0], r = eu.uClip.value; for (const f of fins) { const i = f.side > 0 ? 0 : 1, lv = f.side * field(f.p), n = grad(f.p, G1).normalize().multiplyScalar(f.side), a = n.clone().multiplyScalar((.95 - lv) * 2.4); a.add(V(Math.sin(g.time * .21 + f.ph), Math.sin(g.time * .17 + f.ph * 2.1), Math.sin(g.time * .19 + f.ph * 3.3)).multiplyScalar(.8)).addScaledVector(f.v.clone().normalize(), .5); f.v.addScaledVector(a, dt); f.v.setLength(Math.min(2.1, Math.max(1, f.v.length()))); f.p.addScaledVector(f.v, dt); const z = f.v.clone().normalize(); f.up.addScaledVector(n, dt * .8).addScaledVector(z, -f.up.dot(z)).normalize(); const bx = V().crossVectors(f.up, z).multiplyScalar(f.s), by = f.up.clone().multiplyScalar(f.s), bz = z.multiplyScalar(f.s), at = fold(f.p, O0, L), p = V(); for (const im of near27) { p.copy(at).applyMatrix4(im); if (r.w > 0 && r.w < 46 ? p.distanceTo(w.pos) > r.w : p.distanceTo(c.position) > 44) continue; if (cnt[i] >= FN * 60) break; M1.makeBasis(bx, by, bz).setPosition(p); finMesh[i].setMatrixAt(cnt[i]++, M1); } } finMesh.forEach((m, i) => sent(m, cnt[i])); }
@@ -340,7 +345,7 @@ export function gyroidWorld(game: Game): World {
       if (line.update(g, dt, side, far, eye, keep)) { g.wonder('home'); life.sung.p.copy(w.pos); life.sung.hot = 1; [0, 2, 4, 6].forEach((note) => g.emit('chime', { note, far: false })); } g.measure('home', line.part(far));
       falls.update(g, dt, side, c, keep); if (falls.closed.some((t) => t > .5)) g.wonder('pool'); { const l = falls.last; if (l.ago < 30) g.measure('pool', l.part); }
       garden.update(g, dt, side, gateD > DOOR + .3 && g.orbit.overview < .5, c, keep); if (garden.woken >= NEED) g.wonder('bloom'); if (garden.fresh < 6) g.measure('bloom', garden.woken / NEED);
-      life.update(g, dt, side, eye, keep); extra.uAll.value = life.all + life.swell; guide.update(g, dt, side, eye, () => wanted(g));
+      life.update(g, dt, side, eye, keep); extra.uAll.value = life.all + life.swell; guide.update(g, dt, side, eye, () => (g.keen ? tile(g) : null) ?? wanted(g) ?? tile(g));
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {

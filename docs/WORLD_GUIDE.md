@@ -36,9 +36,11 @@ film or book. If someone could name the picture your scene comes from, change th
 - `kit.ts` arches, columns, stairs, domes, railings, windows, lanterns, trees, rocks.
 - `material.ts` `inkMaterial(ws, {...})`: hooks `vertex`, `surface`, `finish`. `WorldShader.warp` bends the whole world,
   `WorldShader.sky` replaces the sky. Free uniforms: `uW`, `uW2`.
-- `walker.ts` `footing.mode`: `fixed` (one up) or `cling` (up follows the surface). `edge`: `hold` or `fall`.
+- `walker.ts` `footing.mode`: `fixed` (one up) or `cling` (up follows the surface). `edge`: `hold` or `fall`. In a closed solid say `sided`
+  and let `normal` point out of it, or whoever comes down against the side of something may be turned head first into the floor.
 - `world.ts` hooks: `update`, `wrap` (return a symmetry of the world and walker, camera and cloth go through it unseen),
-  `move` (own the walking), `camera`, `draw` (portals), `placed`.
+  `move` (own the walking), `camera`, `draw` (portals), `placed`. A place without an end gives `around`, its own copies on every side, and
+  `ways` when a straight line to something goes through walls: the lamp then leads along them.
 - `orbit.ts` the eye. `laid.ts` the tape on the ground: `lay` it once, `update` it every frame, `move` it where the ground moves.
 - `cells.ts` one mesh drawn once per group element, culled. `water.ts` flowing water. `flora.ts` grass, leaves, drift.
 - `pipeline.ts` `Look` holds all light and print settings.

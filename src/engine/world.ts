@@ -3,6 +3,7 @@ import type { Collider } from './collider';
 import type { WorldShader } from './material';
 import type { CamSpec } from './orbit';
 import type { Look } from './pipeline';
+import type { Footways } from './ways';
 import type { Footing } from './walker';
 import type { Ambience, Step } from '../audio/audio';
 import type { Game } from './game';
@@ -30,10 +31,14 @@ export interface World {
   lamps?: Lamp[];
   /** Where the wonders begin that begin somewhere, by name. The lamp leans that way for whoever has found nothing for a while. */
   leads?(g: Game): Record<string, THREE.Vector3 | null>;
+  /** The ways through a place that knows them itself. Left out, those that tools/ways.mjs has recorded. */
+  ways?: Footways;
   /** A walk from the spawn past every tessera and every wonder. tools/play.mjs walks it. */
   route?: Leg[];
   /** Symmetries under which the tesserae repeat, identity included. */
   copies?: THREE.Matrix4[];
+  /** The same place again on every side of it, in a world without an end that repeats its tiles itself. The sheet to the next place hangs in each of them, or whoever walks over the seam would leave it behind. */
+  around?: THREE.Matrix4[];
   /** Per-frame life of the world. Runs after the walker moved and before drawing. */
   update?(g: Game, dt: number): void;
   /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */
