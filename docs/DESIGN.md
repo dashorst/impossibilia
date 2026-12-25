@@ -39,7 +39,7 @@ ring and one line of small type that fades. `Tab` opens the folio, the only scre
 
 What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when the
 count breaks. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
-found nothing for three minutes. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
+found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp leads as well: whoever has found nothing for a minute and a half sees it drift to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. A minute after the fifth wonder, or as soon as the sixth is found, a
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
@@ -78,8 +78,10 @@ over the roofs, where the way that was walked lies in light: a round that does n
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens
-with the tenth plate: a last sheet hangs near the walker, and the folio shows a way there from then on. Until then the folio
-shows that sheet blank, with the number of plates to go. The Surveyor walks along their own measuring tape,
+with the tenth plate: a last sheet hangs near the walker, and the folio shows a way there from then on. The folio has that sheet from
+the beginning, as a drawing that turns slowly (`Drawing`): the whole knot in pencil, and in ink, colour and figures as far as the
+player has come. Every finished plate adds its picture and a wash in its colour, every find in the next one lets the tape run out a
+little further, and the Surveyor stands where it ends. With all ten it is evening on the sheet. The Surveyor walks along their own measuring tape,
 680 m of it, hung in space as a closed knot. The ten prints stand across it in the order in which they were made; each tears open,
 and the light, the weather, the sound and a few animals of its world come along. The numbers only go up, and whoever comes round
 stands on 0. The camera then draws back until the whole knot is in view, and the last line is set on the picture.
