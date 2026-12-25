@@ -75,7 +75,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/paper.mjs [wonders]` | Can somebody with only keys and a mouse reach the wonders of the Paper World, each in more than one way? |
 | `tools/twins.mjs [name…]` | The same for the Twin Labyrinths. |
 | `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach, does it let go of whoever turns back, and take whoever walks on? |
-| `tools/air.mjs [worlds]` | How many steps in the air 0, 4, 8 and 12 tiles hold, and whether whoever climbs the air comes down on solid ground. |
+| `tools/air.mjs [worlds]` | How many steps in the air 0, 4, 8 and 12 tiles hold, whether whoever climbs the air comes down on solid ground, and whether they stay upright over the strip of world 5. |
 | `tools/town.mjs` | Does somebody with only keys and mouse find each wonder of the town in more than one way, and does holding W keep them going? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
 | `tools/canal.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the canal in more than one way? |

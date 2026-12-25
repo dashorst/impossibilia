@@ -69,7 +69,7 @@ jumps there are here and what the next tiles bring; the count says so when a til
 told what it takes, once in every place. Every twelve tiles, from whatever plate, hold a step in the air in every world:
 they come together under the feet in mid jump, in the world's own tiling. Four of one plate hold one step more there, eight hold two,
 and all twelve hold as many as one likes, up to sixty metres from where the jump
-began. All twelve also frame the print, in the folio and on the screen, and turn it white on black.
+began. On the strip of the Meadow, and on the tape behind the last plate, down turns with the ground under whoever is in the air, and over the strip the air ends at twenty-four metres. All twelve also frame the print, in the folio and on the screen, and turn it white on black.
 
 The eye leaves the steering to the player. Only when nobody has touched it for a second does it come round behind a walker who
 walks on, quickly where a wall leads them another way than they push, slowly where they push aside themselves. Up close it never
@@ -89,7 +89,8 @@ surveyor's tape lies along the way that was walked, with a stroke at every so ma
 was (`orbit.show`, `Laid`). Turning the view or the wheel ends it at once. What it shows has to explain itself: where it is not plain what
 there is to see, one line says so beforehand (`tell`), what one is standing at stays in the picture, nothing comes before it, and the eye is back in time for the end. In the folio one points at something that was found to
 read what did it, for that may have been done without knowing. The gate in
-the Canal does all of it: the dry stretch goes round as bare sand with the tape behind its front, and comes down on the gate while one stands beside it.
+the Canal does all of it: the dry stretch goes round as bare sand with the tape behind its front, and comes down on the gate while one stands beside it. Where
+something can only be seen from one side, the eye goes there: who stands still at the well in the Meadow looks down along the light, without having to find the angle by hand.
 
 Whoever sits back and watches looks round as they like, with the mouse. The walker goes on by itself, and waits for them only where something has to be
 looked at. Any key hands the walker over.

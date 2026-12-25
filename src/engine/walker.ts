@@ -212,12 +212,13 @@ export class Walker {
     if ([.2, 0, -.2].some((w) => col.cast(o.copy(h.p).addScaledVector(this.up, w * s).addScaledVector(n, .1 * s), n, 1.1 * s))) return false;
     this.pos.copy(h.p).addScaledVector(this.up, .02 * s); this.setUp(n); this.snapNormal(); return true;
   }
-  private leanOver(late: number, h: number) {
-    const n = this.footing.normal!(this.pos, d.copy(this.up)), w = this.up.angleTo(n); if (w < .01) return; const round = new THREE.Vector3().crossVectors(this.up, n); if (round.lengthSq() < 1e-6) round.copy(this.fwd);
-    this.setUp(this.up.clone().applyAxisAngle(round.normalize(), Math.min(w, Math.min(LEAN, 5 * late) * h)));
+  /** Turns towards a floor that lies another way than down, by so many radians at most. */
+  tip(n: THREE.Vector3, most: number) {
+    const w = this.up.angleTo(n); if (w < 1e-4) return; const round = new THREE.Vector3().crossVectors(this.up, n); if (round.lengthSq() < 1e-6) round.copy(this.fwd);
+    this.setUp(this.up.clone().applyAxisAngle(round.normalize(), Math.min(w, most)));
   }
   private air(col: Collider, mv: THREE.Vector3, h: number) {
-    const s = this.scale; this.airTime += h; if (this.footing.lean !== undefined) { const late = -this.vy / (this.gravity * s) - this.footing.lean; if (late > 0) this.leanOver(late, h); }
+    const s = this.scale; this.airTime += h; if (this.footing.lean !== undefined) { const late = -this.vy / (this.gravity * s) - this.footing.lean; if (late > 0) this.tip(this.footing.normal!(this.pos, d.copy(this.up)).clone(), Math.min(LEAN, 5 * late) * h); }
     this.vy = Math.max(this.vy - this.gravity * s * h, -34 * s); this.pos.add(mv);
     const dy = this.vy * h;
     if (dy > 0) { const t = col.cast(a.copy(this.pos).addScaledVector(this.up, .5 * s), this.up, 1.2 * s + dy); if (t) this.vy = 0; else this.pos.addScaledVector(this.up, dy);

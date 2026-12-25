@@ -105,7 +105,7 @@ export class Well {
   /** From this place the eye looks in at one top and out at the other: a good part of the far sky is in sight. */
   open(eye: THREE.Vector3, side: number) {
     const n = this.axis.clone().multiplyScalar(side), near = this.centre.clone().addScaledVector(n, OUT), far = this.centre.clone().addScaledVector(n, -OUT), d = far.sub(eye), h = near.clone().sub(eye).dot(n), l = d.dot(n);
-    return h < 0 && l < 0 && eye.clone().addScaledVector(d, h / l).distanceTo(near) < BORE * 1.6;
+    return h < 0 && l < 0 && eye.clone().addScaledVector(d, h / l).distanceTo(near) < BORE * 1.1;
   }
   forget(gm: Game) { this.fall = null; gm.walker.gravity = 13; }
 

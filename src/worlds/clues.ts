@@ -34,7 +34,7 @@ export const CLUES: Record<string, Record<string, [hint: string, plain?: string]
   },
   meadow: {
     under: ['Follow the path once round.', 'Walk along the path in one direction for a whole round. You end up under the place where you began.'],
-    well: ['Look into the well, along the light.', 'Stand at a well and turn the view until you look steeply down into it, and see the sky at the other end.'],
+    well: ['Stop at the well and look in.', 'Stand still beside the well for a moment. The eye leans over and looks down along the light, to the sky at the other end.'],
     through: ['Something comes up out of the well that does not belong on this side.', 'Walk up the steps of the well, by day or by night, and jump in.'],
     fence: ['Lean on the fence, send a light along it, and wait for it to come back.', 'Walk up against the fence until a light runs off along it. Stay there for ten seconds.'],
     twin: ['There is a tree with a tree beneath it. Meet both.', 'Walk up to the giant tree near the day well, and to the giant tree near the night well.'],

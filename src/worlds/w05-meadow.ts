@@ -44,6 +44,10 @@ const far = (u: number) => [[.5, .95], [2.36, 2.7]].reduce((m, [a, b]) => { cons
 const lane = (u: number) => { const k = far(u); return (-1.9 + 1.1 * sin(u * 1.5 + .6) + .4 * sin(u * 4.5)) * (1 - k) + (brook(u) + 2.75) * k; };
 const roll = (u: number, v: number) => (.22 * sin(u * 4.5 + v * .35) * cos(v * .42 + 1) + .16 * sin(u * 9.5 - v * .5) + .1 * sin(u * 16.5 + v * .9)) * (1 - step(Math.abs(v), W - 3, W - .6)) + .22 * step(Math.abs(v), W - 2.2, W - .7);
 const BED = 1.05;
+/** How fast down turns in the air, in radians per second, and so high over the ground the air holds nobody any more: the middle of the ring, where every side of it is as near, stays out of reach. */
+const TIP = 1.5, TOP = 24;
+/** Who stands at the well without looking in is shown it again after so many seconds. */
+const PEER = 14;
 const height = (u: number, v: number) => { const d = Math.abs(v - brook(u)); return SLAB + roll(u, v) * step(d, .4, 2.4) - .34 * (1 - step(d, BED * .45, BED * 1.35)); };
 const point = (u: number, v: number, h = 0) => { const f = frame(u); return f.er.multiplyScalar(R).addScaledVector(f.a, v).addScaledVector(f.n, height(u, v) + h); };
 /** Matrix that stands something on the meadow, y up from the ground, z along the lane. */
@@ -314,7 +318,7 @@ export function meadowWorld(game: Game): World {
   const collider = new Collider(new Float32Array([...tri, ...col.cpos])); 
   const T0 = .43 * pi, spawn = { p: point(T0, lane(T0)), up: normalAt(T0, lane(T0)), fwd: frame(T0).t };
   // ---- state ------------------------------------------------------------------------------------------------------------------------
-  let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0]; /** The twin tree is being shown, and for how long both crowns have been in the picture. */ let twins = -1;
+  let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0]; /** The twin tree is being shown, and for how long both crowns have been in the picture. */ let twins = -1; /** Seconds somebody has stood still at the well. Below nought the eye has leant over it, and so long it does not do that again. */ let peer = 0;
   /** How far they have walked along the lane, and the furthest ends of it. After a fall through the well the lap before it is kept for the way back. */
   const laid = new Laid(scene, ws), lapWay = (a: number, b: number): Lay[] => Array.from({ length: 181 }, (_, i) => { const u = a + (b - a) * i / 180, v = lane(u), f = frame(u); return { p: point(u, v, .16), side: f.a.multiplyScalar(.5 * Math.sign(b - a)), m: Math.abs(b - a) * R * i / 180 }; }); let /** The light on its way round the fence has been shown. */ shown = false, /** What is shown is looked at from the side, along the ground. */ beside = false;
   let cover = T0, lap = { lo: T0, hi: T0 }, kept: { at: number; lap: typeof lap } | null = null;
@@ -328,17 +332,16 @@ export function meadowWorld(game: Game): World {
   // ---- a walk past everything, for tools/play.mjs: two laps down the lane, then the edge from one end of itself to the other --------
   const follow = (v: (u: number) => number, stop: (gm: Game) => boolean): Leg => toward((gm) => stop(gm) ? null : point(here.u + .07, v(here.u)), 0);
   const upTo = (u: number) => follow(lane, () => cover >= u), side = (v: number) => () => v;
-  const lookDown: Leg = (() => { let t = 0; return (gm: Game, dt: number) => { t += dt; if (gm.got('well') || t > 20) return null; const o = gm.orbit, want = SUN.clone().multiplyScalar(here.u > pi && here.u < 3 * pi ? 1 : -1), level = want.clone().addScaledVector(o.up, -want.dot(o.up)), turn = level.lengthSq() < 1e-3 ? 0 : Math.atan2(o.up.dot(new V3().crossVectors(o.dir, level)), o.dir.dot(level)); return { yaw: Math.max(-dt * 2, Math.min(dt * 2, turn)), pitch: Math.max(-dt, Math.min(dt, Math.asin(-want.dot(o.up)) - o.pitch)), zoom: Math.max(-dt, Math.min(dt, Math.log(8 / o.dist))) }; }; })();
   const lean: Leg = (gm) => uPulse.value.y >= 0 ? null : { wish: point(.6 * pi, -13).sub(gm.walker.pos).normalize() };
   const plunge = (side: number): Leg[] => { const m = new V3().setFromMatrixPosition(well.mouths[side > 0 ? 0 : 1].base), { base, steps } = well.mouths[side > 0 ? 0 : 1], foot = (d: number) => new V3(sin(steps) * d, 0, cos(steps) * d).applyMatrix4(base); return [toward(() => foot(4.2), .5), (gm) => well.falling ? null : { wish: m.clone().sub(gm.walker.pos).normalize() }, (gm) => gm.walker.grounded ? null : {}]; };
   const near = (u: number, legs: Leg[]): [number, Leg[]] => [T0 + mod(u - T0, ALL), legs], at = (u: number, v: number) => toward(() => point(u, v), .5);
-  const STOPS: [number, Leg[]][] = [...Array.from({ length: 12 }, (_, i): [number, Leg[]] => [T0 + (i + .55) / 12 * ALL - .1, [tessera(i)]]), near(TWIN.u, [at(TWIN.u, TWIN.v + 2.4)]), near(TWIN.u + LAP, [at(TWIN.u + LAP, -TWIN.v - 2.4)]), near(-.04 * pi, [at(-.03 * pi, .6), at(-.012 * pi, 1.1), lookDown, ...plunge(1), wait(1), ...plunge(-1), at(.05 * pi, .2)]), near(1.92 * pi, [at(1.93 * pi, .4), at(2.05 * pi, .4)]), near(.6 * pi, [at(.6 * pi, -8), lean, wait(12, (gm) => gm.got('fence'))])];
+  const STOPS: [number, Leg[]][] = [...Array.from({ length: 12 }, (_, i): [number, Leg[]] => [T0 + (i + .55) / 12 * ALL - .1, [tessera(i)]]), near(TWIN.u, [at(TWIN.u, TWIN.v + 2.4)]), near(TWIN.u + LAP, [at(TWIN.u + LAP, -TWIN.v - 2.4)]), near(-.04 * pi, [at(-.03 * pi, .6), at(-.012 * pi, 1.1), wait(12, (gm) => gm.got('well') && !gm.orbit.touring), ...plunge(1), wait(1), ...plunge(-1), at(.05 * pi, .2)]), near(1.92 * pi, [at(1.93 * pi, .4), at(2.05 * pi, .4)]), near(.6 * pi, [at(.6 * pi, -8), lean, wait(12, (gm) => gm.got('fence'))])];
   const route: Leg[] = [...STOPS.sort((a, b) => a[0] - b[0]).flatMap(([u, legs]) => [upTo(u), ...legs]), upTo(T0 + ALL + .02), follow(side(W - 1.6), (gm) => gm.got('edge'))];
 
   const world: World = {
     key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps, route,
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false, round: false },
-    leads: () => { const day = here.u > .5 * LAP && here.u < 1.5 * LAP ? -1 : 1, q = wellAt(day), t = crowns[0] ? 1 : 0; return { well: point(q.u, q.v), through: point(q.u, q.v), fence: point(here.u, W - 1), twin: point(TWIN.u + t * LAP, t ? -TWIN.v : TWIN.v) }; },
+    leads: () => { const day = here.u > .5 * LAP && here.u < 1.5 * LAP ? -1 : 1, q = wellAt(day), t = crowns[0] ? 1 : 0; return { well: new V3(0, 0, 2.6).applyMatrix4(well.mouths[day > 0 ? 0 : 1].base), through: point(q.u, q.v), fence: point(here.u, W - 1), twin: point(TWIN.u + t * LAP, t ? -TWIN.v : TWIN.v) }; },
     wonders: [
       { id: 'under', line: 'One lap, and you stand under the place you left.' },
       { id: 'well', line: 'At the bottom of the well there is another sky.' },
@@ -356,6 +359,8 @@ export function meadowWorld(game: Game): World {
       const k = gm.walker, from = k.pos.clone(); if (well.step(gm, wish, dt)) { here = locate(k.pos.clone().addScaledVector(k.up, .8), k.up); gm.measure('through', well.part); touch = 0; return; }
       k.step(collider, wish, run, jump, dt); let q = locate(k.pos, k.up); const lim = W - 1.02;
       if (Math.abs(q.v) > lim) { const f = frame(q.u); k.pos.addScaledVector(f.a, Math.sign(q.v) * lim - q.v); const vo = k.vel.dot(f.a); if (vo * q.v > 0) k.vel.addScaledVector(f.a, -vo); k.keepOff(collider); q = locate(k.pos, k.up); if (Math.abs(q.v) > lim + .04) { k.pos.copy(from); q = locate(k.pos, k.up); } }   // the gap between a house and the fence ends somewhere
+      // the strip turns away under whoever stays in the air along the lane: down turns with it, or they would hang sideways over the ground and fall past it into the sky
+      if (!k.grounded) { k.tip(normalAt(q.u, q.v), TIP * dt); k.vy = Math.min(k.vy, (TOP - q.h) * 2); }
       if (k.grounded || q.h < 0) { const g0 = collider.cast(k.pos.clone().addScaledVector(k.up, .7), k.up.clone().negate(), 1.3); if (g0 && (k.grounded || k.vy <= 0)) { k.pos.copy(g0.p); if (!k.grounded) { k.grounded = true; k.vy = 0; } } }
       // a lap counts from wherever they turned round, not only from where they came in
       const du = wrapU(q.u - here.u); if (Math.abs(du) < 1) cover += du; here = q; lap.lo = Math.min(lap.lo, cover); lap.hi = Math.max(lap.hi, cover);
@@ -402,8 +407,10 @@ export function meadowWorld(game: Game): World {
       // what stays when everything here has been found: three lights walk the edge, and the day tree bears too
       const done = gm.finished('meadow') ? 1 : 0; woke += (done - woke) * (dt ? 1 - Math.exp(-dt * .5) : 1); uRound.value.set(mod(t * .16, ALL), woke); unripe.setRGB(.05 + .95 * woke, .02 + .65 * woke, .015 + .24 * woke);
       { const x = edgeAt(here.u, here.v), n = uRound.value.x, best = [0, 1, 2].map((i) => wrapU(n + i * ALL / 3 - x)).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a), u = mod(x + best - (here.v > 0 ? 0 : LAP), ALL); round.p.copy(point(u, Math.sign(here.v || 1) * (fv - .3), 1.2)); round.c.set('#ffb765').multiplyScalar(3.2 * woke); if (woke > .5 && passed * best < 0 && Math.abs(best) < .1) gm.emit('chime', { note: 4, far: true, level: .4 }); passed = best; }
-      // the well: the eye has to look right through it
-      const s0 = cos(here.u / 2) > 0 ? 1 : -1, brim = wellC.clone().addScaledVector(SUN, s0 * 1.5), sees = !well.falling && k.pos.distanceTo(brim) < 6 && cam.position.distanceTo(brim) < 34 && well.open(cam.position, s0) && Math.max(...brim.clone().project(cam).toArray().slice(0, 2).map(Math.abs)) < .7; lookIn = sees ? lookIn + dt : Math.max(0, lookIn - dt * .5); if (sees) gm.measure('well', lookIn / .4); if (lookIn > .4) gm.wonder('well', brim); well.update(dt);
+      // the well: the eye has to look right through it. The shaft leans, so that is hard to do by hand: when somebody stands still beside it the eye leans over and looks down along the light
+      const s0 = cos(here.u / 2) > 0 ? 1 : -1, brim = wellC.clone().addScaledVector(SUN, s0 * 1.5), sees = !well.falling && k.pos.distanceTo(brim) < 6 && cam.position.distanceTo(brim) < 34 && well.open(cam.position, s0) && Math.max(...brim.clone().project(cam).toArray().slice(0, 2).map(Math.abs)) < .7; lookIn = sees ? Math.min(.5, lookIn + dt) : Math.max(0, lookIn - dt * .5); if (sees) gm.measure('well', lookIn / .4); if (lookIn > .4 || gm.watch.on && peer < 0 && peer > 2.6 - PEER) gm.wonder('well', brim); well.update(dt);
+      if (peer < 0) { if (peer < 8 - PEER && gm.orbit.touring && k.speed > 1) { gm.orbit.back(); peer = 8 - PEER; } peer = Math.min(0, peer + dt); }
+      else if (!gm.got('well') && !gm.orbit.touring && gm.orbit.overview < .05 && !well.falling && k.grounded && k.speed < .3 && k.pos.distanceTo(new V3().setFromMatrixPosition(well.mouths[s0 > 0 ? 0 : 1].base)) < 3.1) { if ((peer += dt) > .6) { peer = -PEER; gm.orbit.show(5, Math.asin(Math.min(1, k.up.dot(SUN) * s0)), { dir: SUN.clone().multiplyScalar(-s0), at: brim, stay: 4.4 }); } } else peer = 0;
       // a tree counts when somebody has looked at it, not when they brush past, unless the walker goes by itself and whoever watches looks where they like. With the second one the eye goes out beside the strip, where one trunk is seen with a crown at either end, and then it is found
       if (!gm.got('twin')) {
         for (const i of [0, 1]) { const u = TWIN.u + i * LAP, v = i ? -TWIN.v : TWIN.v; if (crowns[i] < 1 && k.up.dot(normalAt(u, 0)) > 0 && point(u, v).distanceTo(k.pos) < 11 && (gm.watch.on || [1.4, 3, 4.6].some((h) => gm.sees(point(u, v, h), .92, 2)))) crowns[i] = Math.min(1, crowns[i] + dt / .7); }

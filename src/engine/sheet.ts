@@ -26,7 +26,8 @@ const written = (i: number) => {
 
 const PAPER = /* glsl */ `{ vec2 q = vP.xy / vec2(${W.toFixed(2)}, ${H.toFixed(2)}) + .5; if (!gl_FrontFacing) q.x = 1. - q.x; vec2 rim = vec2(${(RIM / W).toFixed(4)}, ${(RIM / H).toFixed(4)}), in0 = (q - rim) / (1. - 2. * rim), w = fwidth(in0) + 1e-5;
   float on = min(smoothstep(0., w.x, min(in0.x, 1. - in0.x)), smoothstep(0., w.y, min(in0.y, 1. - in0.y))); vec3 pic = texture(tPlate, in0).rgb; pic *= pic;
-  s.albedo = mix(vec3(.86, .79, .64), pic, on * uShown); s.emissive += s.albedo * mix(.16, .55, on * uShown) * (1. + 1.6 * uPush.w * exp(-dot(vP.xy - uPush.xy, vP.xy - uPush.xy) * .55)); s.rough = .9; s.hatch *= 1. - on; }`;
+  s.albedo = mix(vec3(.86, .79, .64), pic, on * uShown); s.emissive += s.albedo * mix(.16, .55, on * uShown) * (1. + 1.6 * uPush.w * exp(-dot(vP.xy - uPush.xy, vP.xy - uPush.xy) * .55)); s.rough = .9; s.hatch *= 1. - on;
+  float tone = sat(pow(luma(pic) + 1e-4, .3) * 1.08), line = mix(tone, hatchLines(vP.y, (1. - tone) * .9, 0.), .5); if (on > .5) s.ink = mix(1., line, uShown); }`;   // on a print, and while everything turns to ink on the way to another place, the picture on it is drawn too, over a tint, for lines alone are too coarse for it
 
 /** When a place is finished, or all but one thing in it is found, a sheet of paper unrolls in the air near the walker with a picture of the next one on it. Whoever keeps walking into it goes there: the paper gives way, and closes again behind whoever changes their mind. */
 export class Sheet {

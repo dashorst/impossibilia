@@ -10,6 +10,7 @@ const WAYS = {
   'through: from far out': 'at(1, 7); wheel(1700); await run(1); await go(1, 9)',
   'through: and straight back': 'at(1, 6); await go(1, 7); off(); g.save.found.meadow = []; await go(-1, 9)',
   // looking into it
+  'well: standing still beside it at noon': 'at(1, 2.6, 2.2); await run(7)', 'well: standing still by night, on the side of the roof': 'at(-1, 2.8, 5.6); await run(7)',
   'well: from beside it at noon': 'at(1, 2.6, 2.2); await look(1)', 'well: by night, eye far': 'at(-1, 2.6, 2.6); wheel(250); await look(-1)', 'well: from the rim, eye close': 'at(1, 2.5); wheel(-400); await look(1)',
   // the light on the fence
   'fence: leaning until it is back': 'g.put(P(1.1, -7), F(1.1), N(1.1)); for (let i = 0; i < 48; i++) { aim(P(U(), -14)); key("KeyW"); await run(.25); }',

@@ -76,7 +76,7 @@ export function codaWorld(game: Game): World {
       if (back) { mine = o.want = Math.max(8, o.want * Math.exp(-dt * 1.2)); if (mine === 8) end = -1; }
     },
     move(g, wish, run, jump, dt) {
-      const k = g.walker; k.step(world.collider, wish, run, jump, dt); const at = locate(k.pos, here), over = Math.abs(at.v) - EDGE; here = at.s; off = at.y;
+      const k = g.walker; k.step(world.collider, wish, run, jump, dt); const at = locate(k.pos, here), over = Math.abs(at.v) - EDGE; here = at.s; off = at.y; if (!k.grounded) k.tip(upAt(at.s), 1.5 * dt);   // down turns with the tape under whoever is in the air
       if (over > 0) { const a = frame(here).a, out = k.vel.dot(a); k.pos.addScaledVector(a, -Math.sign(at.v) * over); if (out * at.v > 0) k.vel.addScaledVector(a, -out); }
     },
     update(g, dt) { const m = moodAt(here); light(g, m); stride(g, m.giant, dt); air.update(g, here, m.air, dt); sheets.update(here, dt); measure(g); emblems.update(g); parade.update(g, here, dt); }, route: [(g) => g.got('zero') ? null : { wish: point(here + 3).sub(g.walker.pos) }],
