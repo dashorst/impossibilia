@@ -45,6 +45,8 @@ export class Sheet {
   static next(g: Game) { if (g.index >= PLATES) return -1; const at = ORDER.indexOf(g.index); for (let d = 1; d < PLATES; d++) { const i = ORDER[(at + d) % PLATES]; if (!g.done(i)) return i; } return g.open(PLATES) && !g.save.found.coda ? PLATES : -1; }
   /** Hang it out as soon as there is room. */
   call(seconds: number) { if (this.at) return; this.wait = seconds; this.to = -2; }
+  /** Takes it down and hangs it near the walker again, for whoever has gone somewhere else at once. Does nothing where none has been called for yet. */
+  bring() { if (this.at) { this.at = null; this.mesh.visible = false; this.hung = 0; this.to = -2; } if (this.to === -2) this.wait = Math.min(this.wait, .4); }
   /** Whose picture is on the paper, whose name, and who is being fetched. A line that drops for a moment must not leave the paper empty: it is asked for again until it is there. */
   private drawn = -1; private named = -1; private busy = -1; private tries = 0; private again = 0; private late = 0;
   private put(t: THREE.Texture) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; this.u.tPlate.value?.dispose(); this.u.tPlate.value = t; this.u.uShown.value = 0; }

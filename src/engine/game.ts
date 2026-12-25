@@ -65,9 +65,9 @@ export class Game {
 
   /** Whether the way to world i is open. */
   open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
-  /** Back to the door of this place, for whoever has had enough of where they are. */
   /** Opens place i from its door, also when it is the one they are in. */
   anew(i: number) { this.pending = i; this.fresh = true; }
+  /** Back to the door of this place, for whoever has had enough of where they are. The sheet to the next place comes along, once there is one. */
   home() { if (this.pending !== null || !this.ready) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   go(i: number) { if (!this.open(i)) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
@@ -82,8 +82,8 @@ export class Game {
     if (trying && (this.tried += dt) > 9) { this.tried = -60; this.emit('wedged', {}); }
   }
   private dropIn() {
-    if (this.homing) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, over = this.world.collider?.cast(p.clone().addScaledVector(up, .1 * s), up, 8.7 * s);   // measured from the feet: between two houses a head may well be past the wall
-    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - 1.9 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true;
+    const home = this.homing; if (home) this.steps = [this.door, this.door]; this.homing = false; const { p, up, fwd } = this.steps[1], s = this.walker.scale, over = this.world.collider?.cast(p.clone().addScaledVector(up, .1 * s), up, 8.7 * s);   // measured from the feet: between two houses a head may well be past the wall
+    this.fallen = 0; this.put(p.clone().addScaledVector(up, over ? Math.max(0, over.dist - 1.9 * s) : 6 * s), fwd, up); this.walker.grounded = false; this.returning = true; if (home) this.sheet.bring();
   }
   /** Let the picture come up out of bare paper. */
   rise() { this.fadeT = 1; }

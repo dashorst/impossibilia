@@ -57,7 +57,7 @@ asked for tiles it is tall enough to be seen over a wall. A minute after the fif
 sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
 find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
 pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
-more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
+more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them, or at once by the door for whoever goes back there with H. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
 colours. The twelve tiles are a second layer for who wants to stay. With every fourth, which holds a step more in the air, the tiles of that plate go once round
 whoever picks it up, with a small star for each one still missing. Every twelve tiles, from whatever plate, hold a step in the air in every world:
