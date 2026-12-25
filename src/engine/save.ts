@@ -1,5 +1,8 @@
 /** What the game remembers between visits. */
-export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** They have walked by themselves, and need not be shown how. */ walks: boolean; /** Whether A and D step aside, once somebody has said so. */ aside: boolean | null; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
+export interface Save { found: Record<string, string[]>; tiles: Record<string, number[]>; seconds: number; last: number; /** Wonders the folio has spoken plainly about. It never goes back to hinting. */ plain: Record<string, string[]>; /** They have walked by themselves, and need not be shown how. */ walks: boolean; /** What has been explained to them, by name. Nothing is explained twice. */ told: string[]; /** Whether A and D step aside, once somebody has said so. */ aside: boolean | null; /** Finished worlds and the colour of their tile, in the order they were finished. */ plates: [string, string][] }
+/** All there is to explain. Whoever finished a place before the save kept this has heard it. */
+export const EXPLAINED = ['sheet', 'tile', 'reeled', 'step', 'eight', 'twelve', 'dozen', 'sit', 'folio', 'more', 'led', 'tile way', 'across', 'print'] as const;
+export type Explained = typeof EXPLAINED[number];
 const KEY = 'impossibilia.v1', PRINT = `${KEY}.print.`, /** Where the game before this one is put away. */ BEFORE = 'impossibilia.before';
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -11,7 +14,7 @@ const isPlate = (v: unknown): v is [string, string] => Array.isArray(v) && v.len
 export function parseSave(text: string | null): Save {
   let raw: unknown = null; try { raw = JSON.parse(text ?? 'null'); } catch { /* damaged: start again */ }
   const s = isRecord(raw) ? raw : {};
-  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), walks: s.walks === true || isRecord(s.found) && Object.keys(s.found).length > 0 && s.walks !== false, aside: typeof s.aside === 'boolean' ? s.aside : null, plates: Array.isArray(s.plates) ? [...new Map(s.plates.filter(isPlate)).entries()].slice(0, 10) : [] };
+  return { found: lists(s.found, isText), tiles: lists(s.tiles, isCount), seconds: isCount(s.seconds) ? s.seconds : 0, last: isCount(s.last) ? Math.floor(s.last) : 0, plain: lists(s.plain, isText), told: Array.isArray(s.told) ? [...new Set(s.told.filter(isText))] : Array.isArray(s.plates) && s.plates.length ? [...EXPLAINED] : [], walks: s.walks === true || isRecord(s.found) && Object.keys(s.found).length > 0 && s.walks !== false, aside: typeof s.aside === 'boolean' ? s.aside : null, plates: Array.isArray(s.plates) ? [...new Map(s.plates.filter(isPlate)).entries()].slice(0, 10) : [] };
 }
 // a private window may refuse storage altogether: the game then plays without memory
 export function readSave(): Save { try { const text = localStorage.getItem(KEY); movePrints(text); return parseSave(text); } catch { return parseSave(null); } }

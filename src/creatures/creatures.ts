@@ -9,9 +9,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 export type Ground = (p: THREE.Vector3, up: THREE.Vector3) => { p: THREE.Vector3; up: THREE.Vector3 } | null;
 export const castGround = (g: Game): Ground => (p, up) => { const h = g.world.collider.cast(p.clone().addScaledVector(up, 1), up.clone().negate(), 2.4); return h && h.n.dot(up) > .6 ? { p: h.p, up: h.n } : null; };
 
-/** Wickstilt: three thin legs, a seed-shaped body and a small lamp on a stalk. Curious, slow, bows when you stand near. */
+/** Seconds that a wickstilt has an eye for somebody, and that it goes about its own business afterwards. */
+const CURIOUS = 9, BUSY = 45;
+/** Wickstilt: three thin legs, a seed-shaped body and a small lamp on a stalk. Curious, slow: it comes and has a look at you, bows, and goes on. */
 export class Wickstilt {
-  readonly root = new THREE.Group(); readonly pos = V(); readonly up = V(0, 1, 0); private middle = { value: V() }; private fwd = V(0, 0, 1); private body: THREE.Mesh; private legs: THREE.Mesh[] = []; private feet = [0, 1, 2].map(() => ({ at: V(), from: V(), to: V(), t: 1 })); private bow = 0; private think = 0; private wish = V(); private first = true; readonly lamp: Lamp; private speed = 0;
+  readonly root = new THREE.Group(); readonly pos = V(); readonly up = V(0, 1, 0); private middle = { value: V() }; private fwd = V(0, 0, 1); private body: THREE.Mesh; private legs: THREE.Mesh[] = []; private feet = [0, 1, 2].map(() => ({ at: V(), from: V(), to: V(), t: 1 })); private bow = 0; private think = 0; private wish = V(); private first = true; readonly lamp: Lamp; private speed = 0; /** How long it has been looking at somebody. Below nought it is busy. */ private met = 0;
   constructor(ws: WorldShader, p: THREE.Vector3, readonly size = 1, tint: THREE.ColorRepresentation = '#33405f', private seed = 1) {
     this.pos.copy(p); const g = new Geo(seed); g.paint({ color: tint, rough: .5, vary: .02, collide: false }); g.lathe([[0, -.16], [.1, -.12], [.19, .04], [.2, .16], [.13, .32], [.05, .42], [0, .44]], 18, { flute: .1 }); g.with({ color: '#e9dcc0' }, () => { g.at(0, .14, .17, () => g.lathe([[.08, -.03], [.085, 0], [.065, .022], [0, .032]], 18), 0, 1, Math.PI / 2); }); g.with({ color: '#17131a', rough: .1 }, () => g.sphere(.036, 0, .14, .2, 10));
     g.with({ color: '#8d7a5c' }, () => g.tube([V(0, .4, 0), V(0, .56, .03), V(0, .66, .13), V(0, .63, .24)], .012, 6)); const m = inkMaterial(ws, { grain: .3, body: 'distance(wp, uBody) < 3. ? uBody : wp', common: '#ifdef attribute\nuniform vec3 uBody;\n#endif\n', uniforms: { uBody: this.middle } }); this.body = new THREE.Mesh(g.build(), m); this.body.frustumCulled = false; this.root.add(this.body);
@@ -20,12 +22,12 @@ export class Wickstilt {
     this.lamp = { p: V(), r: 5 * size, c: new THREE.Color('#ffb45e').multiplyScalar(1.2) };
   }
   update(g: Game, ground: Ground, home: THREE.Vector3, range: number, dt: number) {
-    const s = this.size, w = g.walker, to = w.pos.clone().sub(this.pos), d = to.length(), near = d < 7; this.think -= dt; const R = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
+    const s = this.size, w = g.walker, to = w.pos.clone().sub(this.pos), d = to.length(), close = d < 7; this.think -= dt; if (this.met < 0) this.met = Math.min(0, this.met + dt); else if (close) { if ((this.met += dt) > CURIOUS) this.met = -BUSY; } else this.met = Math.max(0, this.met - dt); const near = close && this.met > 0; const R = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
     if (this.think < 0) { this.think = 2 + R() * 5; const a = R() * 6.283; this.wish.set(Math.cos(a), 0, Math.sin(a)); if (this.pos.distanceTo(home) > range) this.wish.copy(home).sub(this.pos); if (R() < .35) this.wish.set(0, 0, 0); }
     const wish = this.wish.clone(); if (near) { wish.copy(to); if (d < 2.1) wish.set(0, 0, 0); } wish.addScaledVector(this.up, -wish.dot(this.up)); if (wish.lengthSq() > 1e-6) wish.normalize(); const sp = wish.lengthSq() > .1 ? .75 * s : 0; this.speed += (sp - this.speed) * Math.min(1, dt * 2);
     const face = near ? to.clone().addScaledVector(this.up, -to.dot(this.up)).normalize() : wish; if (face.lengthSq() > .1) this.fwd.lerp(face, Math.min(1, dt * 1.6)).addScaledVector(this.up, -this.fwd.dot(this.up)).normalize();
     if (this.speed > .02) { const q = ground(this.pos.clone().addScaledVector(wish.lengthSq() > .1 ? wish : this.fwd, this.speed * dt), this.up); if (q) { this.pos.copy(q.p); this.up.lerp(q.up, Math.min(1, dt * 3)).normalize(); } else this.think = 0; }
-    this.pose(g.time, d < 2.6 ? .75 + Math.sin(g.time * 1.1) * .18 : 0, ground, dt);
+    this.pose(g.time, near && d < 2.6 ? .75 + Math.sin(g.time * 1.1) * .18 : 0, ground, dt);
   }
   /** Goes where it is told, on its own legs. */
   lead(time: number, at: { p: THREE.Vector3; up: THREE.Vector3; fwd: THREE.Vector3 }, speed: number, bow: number, ground: Ground, dt: number) { this.pos.copy(at.p); this.up.copy(at.up); this.fwd.copy(at.fwd); this.speed = speed; this.pose(time, bow, ground, dt); }
@@ -39,7 +41,7 @@ export class Wickstilt {
   private bone(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, s: number) { const d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.scale.set(s, l, s); }
 }
 
-/** Foldwings: a loose flock of folded-paper gliders. They circle a point, and drift over to look at the walker now and then. */
+/** Foldwings: a loose flock of folded-paper gliders. They circle a point, and once in a while a few of them drift over to look at the walker. */
 export class Foldwings {
   readonly mesh: THREE.InstancedMesh; private p: THREE.Vector3[] = []; private v: THREE.Vector3[] = [];
   constructor(ws: WorldShader, private n: number, private o: { center: THREE.Vector3; radius: number; height: number; colors: THREE.ColorRepresentation[]; size?: number }) {
@@ -49,7 +51,7 @@ export class Foldwings {
     for (let i = 0; i < n; i++) { const a = i / n * 6.283, r = o.radius * (.6 + (i * .618 % 1) * .6); this.p.push(o.center.clone().add(V(Math.cos(a) * r, (i * .382 % 1 - .5) * o.height, Math.sin(a) * r))); this.v.push(V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(4)); this.mesh.setColorAt(i, c[i % c.length]); }
   }
   update(g: { time: number; walker: { pos: THREE.Vector3; up: THREE.Vector3 } }, dt: number) {
-    const m = new THREE.Matrix4(), visit = Math.sin(g.time * .11) > .45; for (let i = 0; i < this.n; i++) { const p = this.p[i], v = this.v[i], a = V(), c = visit && i % 3 === 0 ? g.walker.pos.clone().addScaledVector(g.walker.up, 3.4) : this.o.center, R = visit && i % 3 === 0 ? 3.2 : this.o.radius, d = p.clone().sub(c), h = Math.hypot(d.x, d.z) || 1; a.x += -d.z / h * 1.8 - d.x / h * (h - R) * .7; a.z += d.x / h * 1.8 - d.z / h * (h - R) * .7; a.y += -d.y * .5 + Math.sin(g.time * .7 + i * 1.9) * 1.4;
+    const m = new THREE.Matrix4(), visit = Math.sin(g.time * .07) > .93; for (let i = 0; i < this.n; i++) { const p = this.p[i], v = this.v[i], a = V(), c = visit && i % 4 === 0 ? g.walker.pos.clone().addScaledVector(g.walker.up, 3.4) : this.o.center, R = visit && i % 4 === 0 ? 4.5 : this.o.radius, d = p.clone().sub(c), h = Math.hypot(d.x, d.z) || 1; a.x += -d.z / h * 1.8 - d.x / h * (h - R) * .7; a.z += d.x / h * 1.8 - d.z / h * (h - R) * .7; a.y += -d.y * .5 + Math.sin(g.time * .7 + i * 1.9) * 1.4;
       for (let j = 1; j < 6; j++) { const q = this.p[(i + j * 7) % this.n], e = p.clone().sub(q), l = e.length(); if (l < 1.5 && l > 0) a.addScaledVector(e, 2.4 / l); else if (l < 5) a.addScaledVector(this.v[(i + j * 7) % this.n].clone().sub(v), .09); } v.addScaledVector(a, dt); v.setLength(Math.min(6, Math.max(3, v.length()))); p.addScaledVector(v, dt);
       const f = v.clone().normalize(), s = V().crossVectors(Y, f).normalize(), bank = Math.max(-.8, Math.min(.8, -a.dot(s) * .12)), u = V().crossVectors(f, s).applyAxisAngle(f, bank); s.crossVectors(u, f); const k = this.o.size ?? .8; m.makeBasis(s, u, f).scale(V(k, k, k)).setPosition(p); this.mesh.setMatrixAt(i, m); } this.mesh.instanceMatrix.needsUpdate = true;
   }

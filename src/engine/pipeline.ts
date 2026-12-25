@@ -46,7 +46,7 @@ export class Pipeline {
   adaptive = true;
   gpuMs = 0;
   ring = new THREE.Vector4(0, 0, 0, -1);
-  ringWidth = 14;
+  ringWidth = 14; /** How much of the colour the ring takes. */ ringInk = 1;
   inkBase = 0;
   /** White lines on black instead of ink on paper, 0 to 1. */
   negative = 0;
@@ -100,7 +100,7 @@ export class Pipeline {
       uAoTint: { value: new THREE.Color() }, uAoR: { value: 1.6 },
       uGrade: { value: new THREE.Vector4() }, uShadowTint: { value: new THREE.Color() }, uHighTint: { value: new THREE.Color() },
       uPrint: { value: new THREE.Vector4() }, uPaper: { value: new THREE.Color() }, uInkC: { value: new THREE.Color() },
-      uRing: { value: this.ring }, uRingW: { value: 14 }, uInkBase: { value: 0 }, uNeg: { value: 0 }, uWho: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() },
+      uRing: { value: this.ring }, uRingW: { value: 14 }, uRingK: { value: 1 }, uInkBase: { value: 0 }, uNeg: { value: 0 }, uWho: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() },
       uBloomK: { value: 0.5 },
     };
     const ctx = this.gl.getContext() as WebGL2RenderingContext;
@@ -262,7 +262,7 @@ export class Pipeline {
         o = vec4((s + texture(tSrc, vUv).rgb * 4.) / 16. * uDir.x, 1.); }`, { blending: THREE.AdditiveBlending, transparent: true });
     this.pass('final', /* glsl */ `uniform sampler2D tRaw;
       layout(location=0) out vec4 o;
-      uniform vec4 uGrade; uniform vec3 uShadowTint, uHighTint, uPaper, uInkC; uniform vec4 uPrint; uniform vec4 uRing, uWho; uniform float uRingW, uInkBase, uNeg, uBloomK; uniform vec4 uFade;
+      uniform vec4 uGrade; uniform vec3 uShadowTint, uHighTint, uPaper, uInkC; uniform vec4 uPrint; uniform vec4 uRing, uWho; uniform float uRingW, uRingK, uInkBase, uNeg, uBloomK; uniform vec4 uFade;
       vec3 curve(vec3 x){ return x * (2.2 * x + .1) / (x * (2.1 * x + .72) + .17); }
       void main(){
         vec3 c = texture(tColor, vUv).rgb; vec4 g = texture(tGeo, vUv); float d = texture(tDepth, vUv).r;
@@ -307,15 +307,15 @@ export class Pipeline {
         // pure print
         float k = uInkBase;
         if (uRing.w > 0.) { vec3 wp = (uInvView * vec4(viewPos(vUv, min(d, .99999)), 1.)).xyz; float r = min(distance(wp, uRing.xyz), 400.);
-          k = max(k, smoothstep(uRing.w - uRingW, uRing.w - uRingW * .35, r) * (1. - smoothstep(uRing.w - .25, uRing.w, r))); }
+          k = max(k, uRingK * smoothstep(uRing.w - uRingW, uRing.w - uRingW * .35, r) * (1. - smoothstep(uRing.w - .25, uRing.w, r))); }
         if (k > 0.) {
           float ln = wet ? smoothstep(.02, .35, l) * .6 + .4 : g.b; ln *= 1. - e; float fd = exp(-z / uUnit * .004); ln = mix(1., ln, d < 1. ? mix(.45, 1., fd) : .8);
           vec3 pr = mix(uInkC, uPaper, mix(ln, 1. - ln, uNeg)) * (1. + (gr - .5) * .1);
           c = mix(c, pr, k);
         }
         // a lamp's glow and a thin ring, both of one size however far the eye is
-        if (uWho.w > 0.) { float r = length((vUv - uWho.xy) / uTexel) / uWho.z, br = .5 + .5 * sin(uTime * 2.2), a = fwidth(r) * .8, rr = 1. + .12 * br;
-          c += vec3(1., .74, .4) * (exp(-r * r * 5.) * .75 + exp(-r * 1.6) * .16) * uWho.w * (1. - k); c = mix(c, mix(vec3(1., .93, .78), uInkC, k), (1. - smoothstep(.045, .045 + a, abs(r - rr))) * uWho.w * .85); }
+        if (uWho.w > 0.) { float r = length((vUv - uWho.xy) / uTexel) / uWho.z, a = fwidth(r) * .8;
+          c += vec3(1., .74, .4) * (exp(-r * r * 5.) * .75 + exp(-r * 1.6) * .16) * uWho.w * (1. - k); c = mix(c, mix(vec3(1., .93, .78), uInkC, k), (1. - smoothstep(.045, .045 + a, abs(r - 1.))) * uWho.w * .6); }
         c = mix(c, uFade.rgb, uFade.a);
         o = vec4(c + (ign(gl_FragCoord.xy) - .5) / 255., 1.);
       }`);
@@ -507,7 +507,7 @@ export class Pipeline {
     p.tBloom.value = this.bloom[0].texture;
 
     p.tColor.value = this.lit.texture; p.tFront.value = this.lit.depthTexture; p.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
-    p.uRingW.value = this.ringWidth; p.uInkBase.value = this.inkBase; p.uNeg.value = this.negative;
+    p.uRingW.value = this.ringWidth; p.uRingK.value = this.ringInk; p.uInkBase.value = this.inkBase; p.uNeg.value = this.negative;
     { const at = V3.set(this.who.x, this.who.y, this.who.z).project(cam); p.uWho.value.set(at.x * .5 + .5, at.y * .5 + .5, this.size.y / 62, at.z < 1 ? this.who.w : 0); }
     p.uFade.value.set(this.fadeColor.r, this.fadeColor.g, this.fadeColor.b, this.fade);
     const fc = this.fadeColor.clone().convertLinearToSRGB(); p.uFade.value.set(fc.r, fc.g, fc.b, this.fade);

@@ -8,7 +8,7 @@ import type { Foot, Maze } from './life';
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Seconds without a find before it comes, between two of them, and how it runs. */
-const AFTER = 32, EVERY = 6, REACH = 26, PACE = 7.5, TAIL = 26;
+const AFTER = 90, EVERY = 6, /** Seconds from one time to the next for whoever did not ask. */ SELDOM = 50, REACH = 26, PACE = 7.5, TAIL = 26;
 
 /** A light that sets off at the walker's feet every few seconds and runs ahead over the wall, towards something they have not found. */
 export class Guide {
@@ -19,8 +19,8 @@ export class Guide {
   /** `goal` says where to, or null when there is nothing left to show. */
   update(g: Game, dt: number, side: number, eye: V3, goal: () => { p: V3; avoid?: { p: V3; r: number }[] } | null) {
     const S = this.sparks, L = this.z.L; S.begin(eye, 34); this.rest -= dt;
-    if (!this.way.length && this.rest <= 0 && g.stuck > AFTER && g.walker.grounded && g.orbit.overview < .1) { this.rest = 1; const to = goal(); if (to && fold(to.p, g.walker.pos, L, T).distanceTo(g.walker.pos) > 1.8) { this.set(g.walker.pos, to, side); g.emit('chime', { note: 5, far: true, level: .35 }); } }
-    if (this.way.length) { this.at += dt * PACE / .3; const n = this.way.length; for (let k = 0; k < TAIL; k++) { const i = Math.floor(this.at) - k * 2; if (i < 0 || i >= n) continue; const f = this.way[i], u = 1 - k / TAIL, sway = Math.sin(i * .5) * .1 * (1 - u); S.add(M.compose(T.copy(f.p).addScaledVector(f.n, .22 + sway + .1 * Math.sin(i * .35)), Q, D.setScalar((k ? .055 : .13) * u + .012)), C.set('#fff0b8').multiplyScalar(1.2 + 4 * u * u)); } if (this.at - TAIL * 2 > n) { this.way = []; this.rest = EVERY - 3; } }
+    if (!this.way.length && this.rest <= 0 && (g.asked || g.aim !== 'rest' && g.stuck > AFTER) && g.walker.grounded && g.orbit.overview < .1) { this.rest = 1; const to = goal(); if (to && fold(to.p, g.walker.pos, L, T).distanceTo(g.walker.pos) > 1.8) { this.set(g.walker.pos, to, side); g.emit('chime', { note: 5, far: true, level: .35 }); } }
+    if (this.way.length) { this.at += dt * PACE / .3; const n = this.way.length; for (let k = 0; k < TAIL; k++) { const i = Math.floor(this.at) - k * 2; if (i < 0 || i >= n) continue; const f = this.way[i], u = 1 - k / TAIL, sway = Math.sin(i * .5) * .1 * (1 - u); S.add(M.compose(T.copy(f.p).addScaledVector(f.n, .22 + sway + .1 * Math.sin(i * .35)), Q, D.setScalar((k ? .055 : .13) * u + .012)), C.set('#fff0b8').multiplyScalar(1.2 + 4 * u * u)); } if (this.at - TAIL * 2 > n) { this.way = []; this.rest = g.asked ? EVERY - 3 : SELDOM; } }
     S.end();
   }
   private set(from: V3, to: { p: V3; avoid?: { p: V3; r: number }[] }, side: number) {

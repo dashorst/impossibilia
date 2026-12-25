@@ -9,27 +9,31 @@ const CSS = `
 #gauge{width:min(300px,56vw);height:22px;overflow:hidden;opacity:0;transition:opacity .5s;filter:drop-shadow(0 1px 5px #1a1020a0);background:#1a102066}#gauge.on{opacity:1}#gauge>div{height:22px;transform:translateX(calc((var(--p,0) - 1)*100%))}#gauge svg{display:block;float:right;width:380px;height:22px}
 body.print #tally{opacity:0}`;
 
-/** Seconds somebody stands still before it is said how far they are, and after which the picture is theirs again. */
-const STILL = 5, ENOUGH = 26;
+/** Seconds somebody stands still before it is said how far they are, and after which the picture is theirs again. Who stands still mostly just looks: it is said to those who have found nothing for a while, and not again soon. */
+const STILL = 7, ENOUGH = 15, WHILE = 60, AGAIN = 150;
+/** When the tape is drawn on the screen as well, for somebody on the move: for so many seconds as it is so far out, and all along the last stretch. The one the walker trails shows it from the start. */
+const MARKS = [.5, .75], STAYS = 4, NEARLY = .88;
 
 /**
- * How far somebody is. Six circles at the top of the screen, for a moment: when they come in, when they find something, and when they stand
- * still and look about. Under it the surveyor's tape, for as long as something has to be kept up or waited for.
+ * How far somebody is. Six circles at the top of the screen, for a moment: when they come in, when they find something, and now and then when
+ * somebody who finds nothing stands still. Under it the surveyor's tape, for
+ * whoever stands and waits for something, and half way and near the end for whoever has to keep something up.
  */
 export class Tally {
-  private el = Object.assign(document.createElement('div'), { id: 'tally' }); private line = document.createElement('p'); private gauge = Object.assign(document.createElement('div'), { id: 'gauge' }); private left = 0; private still = 0; private tiles = false; private said = '';
+  private el = Object.assign(document.createElement('div'), { id: 'tally' }); private line = document.createElement('p'); private gauge = Object.assign(document.createElement('div'), { id: 'gauge' }); private left = 0; private still = 0; private since = AGAIN; private tiles = false; private said = ''; private shown = false; /** How far the tape was out when that was last looked at, and for how long yet it counts as growing and as just past a mark. */ private out = 0; private grows = 0; private passed = 0;
   constructor(private g: Game) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const tape = document.createElement('div'); tape.append(document.querySelector('#tape p svg')!.cloneNode(true)); this.gauge.append(tape); this.gauge.setAttribute('aria-hidden', 'true'); this.el.append(this.line, this.gauge); document.body.append(this.el);
-    g.on('wonder', () => { this.left = 9; this.tiles = false; }); g.on('tessera', () => { if (this.left <= 0 || this.tiles) { this.left = 4; this.tiles = true; } }); g.on('enter', () => { this.left = 7; this.still = 0; this.tiles = false; });
+    g.on('wonder', () => { this.left = 6; this.tiles = false; }); g.on('tessera', () => { if (this.left <= 0 || this.tiles) { this.left = 3; this.tiles = true; } }); g.on('enter', () => { this.left = 6; this.still = 0; this.tiles = false; });
   }
   /** `clear`: whether nothing else is being said about keys or shown in the place of the picture. `named`: whether the name of the place is on the screen, which comes first. */
   update(dt: number, clear: boolean, named: boolean) {
     const g = this.g, k = g.walker, here = g.index < PLATES && !g.leaving && !g.print && !named; this.still = k.speed < .1 && g.orbit.idle > .3 && g.orbit.overview < .2 && !g.orbit.touring ? this.still + dt : 0; if (named) this.still = 0; else if (this.left > 0) this.left -= dt; else this.tiles = false;
-    const idle = clear && !g.watch.on && this.still > STILL && this.still < ENOUGH, on = here && (this.left > 0 || idle); if (on) this.write(idle || !this.tiles); this.line.classList.toggle('on', on);
-    const part = here ? g.out : 0; this.gauge.classList.toggle('on', part > .05); if (part > .02) this.gauge.style.setProperty('--p', part.toFixed(4));
+    const idle = clear && !g.watch.on && this.still > STILL && this.still < ENOUGH && g.stuck > WHILE && !g.asked && this.since >= AGAIN; if (idle) this.shown = true; else if (this.shown) { this.shown = false; this.since = 0; } this.since += dt; const on = here && (this.left > 0 || idle); if (on) this.write(idle || !this.tiles); this.line.classList.toggle('on', on);
+    const part = here ? g.out : 0; if (part > this.out + .02) { this.grows = STAYS; if (MARKS.some((q) => this.out < q && part >= q)) this.passed = STAYS; this.out = part; } else if (part < this.out - .05) this.out = part; this.grows -= dt; this.passed -= dt;
+    this.gauge.classList.toggle('on', part > .05 && this.grows > 0 && (k.speed < .3 || this.passed > 0 || part > NEARLY)); if (part > .02) this.gauge.style.setProperty('--p', part.toFixed(4));
   }
   private write(wonders: boolean) {
-    const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on, said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
+    const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on && !g.save.told.includes('folio'), said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
     const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = 'Tab';
     this.line.replaceChildren(c, ...(!wonders ? [`${t} of ${g.world.tesserae.length} tiles`] : n < all ? [n ? `${n} of ${all} found` : `${all} impossible things to find here`, ...(hint ? [tab, n ? 'hints for the rest' : 'hints'] : [])] : [g.sheet.shown ? 'All found. Walk into the hanging sheet to go on' : `All found. ${this.on()}`]));
   }

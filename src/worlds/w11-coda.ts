@@ -52,7 +52,7 @@ export function codaWorld(game: Game): World {
   };
   // u counts on where the figures start again: 0 to L going up, 0 to -L going back down
   let u = SPAWN, last = SPAWN, off = 0, end = -1, back = false, mine = 0; /** Whether the eye still moves on its own, and whether the view of the whole is kept as a print. */ let led = false, kept = false;
-  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p); g.emit('wonder', { world, id: 'zero', line: world.wonders[0].line, fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = kept = false; led = true; mine = g.orbit.want; };
+  const arrive = (g: Game) => { const p = g.walker.pos, fresh = !g.got('zero'); g.wonder('zero'); if (!fresh) { g.ripple(p, true); g.emit('wonder', { world, id: 'zero', line: world.wonders[0].line, fresh }); } tapeU.uZero.value.set(p.x, p.y, p.z, 0); end = 0; back = kept = false; led = true; mine = g.orbit.want; };
   const measure = (g: Game) => {
     const d = along(here, last); last = here; if (Math.abs(d) < 3 && Math.abs(off) < 4) u += d; if (here > sheetAt(1) && here < sheetAt(8)) tapeU.uBare.value = 0;
     if (u >= L || u <= -L) { u -= Math.sign(u) * L; arrive(g); } const z = tapeU.uZero.value; if (z.w >= 0) z.w = g.pipe.ring.w > 0 && z.w < 400 ? g.pipe.ring.w : 1e4;
