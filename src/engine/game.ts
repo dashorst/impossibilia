@@ -227,7 +227,7 @@ export class Game {
   private showWay(dt: number) {
     const w = this.world, p = this.walker.pos, away = 3 * this.walker.scale, over = this.sheet.shown && this.finished(w.key), stays = over && this.sheet.hung > LINGER && this.tilesLeft > 0;   // whoever has finished here and leaves the sheet hanging is after the tiles
     this.quiet += dt; const keen = !!this.aim || stays || this.keen, dark = () => { this.avatar.lure = this.mark = null; this.led = false; this.leads = ''; };
-    this.beams += ((this.leads === 'tiles' && keen ? 1 : 0) - this.beams) * (1 - Math.exp(-dt * 2)); if (this.quiet < QUIET && !keen) return dark(); if ((this.look -= dt) > 0) return; this.look = .4;
+    this.beams += ((this.leads === 'tiles' && keen ? 1 : 0) - this.beams) * (1 - Math.exp(-dt * 2)); if (this.quiet < QUIET && !keen) return dark(); if ((this.look -= dt) > 0) return; this.look = w.ways ? .1 : .4;   // where the way turns corners, whoever runs is past one in half a second
     if (this.aim && !this.aims.includes(this.aim)) this.aim = '';   // found, all of it: from here it decides for itself again
     // whoever has finished here is shown the sheet that leads on
     if (this.aim ? this.aim === 'sheet' : over && !stays) { const v = this.sheet.way(this), near = v.length() < away; this.led = true; this.leads = 'sheet'; this.leanTo(near ? null : v.add(p), !!w.ways && this.ways.start(p, this.walker.up)); return; }   // the recorded ways go past the things in a place, not to wherever a sheet may hang
@@ -235,7 +235,7 @@ export class Game {
     if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12 && !keen) { if (!keen) return dark(); this.avatar.lure = null; return; }
     // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere, or for whoever is after them
     const got = this.save.tiles[w.key] ?? [], all: [string, THREE.Vector3][] = [], wonders = this.aim ? this.aim === 'wonders' : !keen && this.stuck > LOST;
-    if (wonders) for (const [id, q] of this.begins()) if ((this.shy.get(id) ?? 0) < this.time) { if (q.distanceTo(p) > away) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); if (w.wonders.some((x) => x.id === id)) { this.close(id); this.emit('near', { id }); } } }
+    if (wonders) for (const [id, q] of this.begins()) if ((this.shy.get(id) ?? 0) < this.time) { const begins = w.wonders.some((x) => x.id === id); if (q.distanceTo(p) > (begins ? away : away / 3)) all.push([id, q]); else if (this.goal === id) { this.shy.set(id, this.time + SHY); if (begins) { this.close(id); this.emit('near', { id }); } } }   // to a place on the way to one it leads all the way
     this.led = all.length > 0 || this.aim === 'wonders'; if (!this.led) w.tesserae.forEach((t, i) => { if (!got.includes(i)) (w.copies ?? [ID]).forEach((C, j) => { const q = t.p.clone().applyMatrix4(C); if (q.distanceTo(p) < 500) all.push([`${i} ${j}`, q]); }); });
     this.leads = this.led ? 'wonders' : 'tiles';
     // the nearest on foot. It stays with what it pointed at, unless something else is much nearer: between two that are equally far it would send them back and forth

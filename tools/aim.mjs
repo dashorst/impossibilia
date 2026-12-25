@@ -1,6 +1,6 @@
 // node tools/aim.mjs [worlds] [seconds] : somebody presses G until their lamp looks for tiles and walks, blindly, where it leans. How many of the twelve do they get, and how long does it take?
 // And what G does: it goes round what there is to look for, the lights in the tiles that are left are tall while it looks for those and low otherwise, and in a finished place the lamp turns to the tiles by itself when the sheet is left hanging.
-// Exits 1 when one of those rules is broken, or when somebody in the Disc or the Labyrinths gets less than eleven.
+// Exits 1 when one of those rules is broken, or when somebody in the City, the Disc or the Labyrinths gets less than eleven.
 import { open } from './harness.mjs';
 const [list = '1,2,3,4,5,6,7,8,9,10', seconds = 150] = process.argv.slice(2), todo = list.split(',').map(Number); let bad = 0;
 const one = async () => { for (let w; (w = todo.shift());) { const { browser, page, errors } = await open({ w, width: 160, height: 90 });
@@ -15,5 +15,5 @@ const one = async () => { for (let w; (w = todo.shift());) { const { browser, pa
     g.aim = ''; g.save.tiles[W.key] = [0, 1, 2]; g.tileState.forEach((s, i) => { s.got = i < 3; s.t = +s.got; }); g.save.found[W.key] = W.wonders.map((q) => q.id); if (!g.finished(W.key)) g.save.plates.push([W.key, '#fff']); g.anew ? 0 : 0; g.home(); g.script = () => ({ wish: new V() }); await run(200); g.sheet.call(1); for (let i = 0; i < 60 && !g.sheet.shown; i++) await run(60);
     let first = '', then = ''; if (g.sheet.shown) { g.sheet.hung = 0; g.quiet = 71; await run(120); first = g.leads; await run(60 * 46); then = g.leads; if (first !== 'sheet' || then !== 'tiles') wrong.push(`left hanging: ${first}, then ${then}`); g.turnLamp(); if (g.aim !== 'sheet') wrong.push(`G after that: ${g.aim}`); }
     return { name: W.name, got, last: Math.round(last / 60), walked, wrong, sheet: g.sheet.shown }; }, +seconds).catch((e) => ({ name: '', wrong: [e.message.slice(0, 400)] })); await browser.close();
-  const ok = !r.wrong.length && !errors.length && !((w === 7 || w === 9) && r.got < 11); if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', `${w}`.padStart(2), r.name.padEnd(28), `${r.got} of 12, the last after ${r.last} s, ${r.walked} m${r.sheet ? '' : ', no room for the sheet'}  ${r.wrong.join('; ')} ${errors[0] ?? ''}`); } };
+  const ok = !r.wrong.length && !errors.length && !([4, 7, 9].includes(w) && r.got < 11); if (!ok) bad++; console.log(ok ? 'ok ' : 'BAD', `${w}`.padStart(2), r.name.padEnd(28), `${r.got} of 12, the last after ${r.last} s, ${r.walked} m${r.sheet ? '' : ', no room for the sheet'}  ${r.wrong.join('; ')} ${errors[0] ?? ''}`); } };
 await Promise.all(Array.from({ length: 5 }, one)); process.exit(bad ? 1 : 0);

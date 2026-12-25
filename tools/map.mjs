@@ -9,7 +9,8 @@ const one = async () => { for (let e; (e = todo.shift());) { const [w, stroll, o
     if (over) { const t = W.tesserae[9]; g.put(t.p.clone().addScaledVector(t.up, .05), k.fwd.clone().cross(t.up).normalize(), t.up.clone()); }
     g.script = () => { if (i % 90 === 0) wish = new V(R() - .5, R() - .5, R() - .5); return go(wish); }; for (i = 0; i < stroll * 60; i++) { g.update(1 / 60); if (i % 300 === 0) await wait(); }
     const there = () => { const m = g.sheet.mesh, M = m.matrix.clone(); for (let j = 0; j < m.count; j++) { m.getMatrixAt(j, M); const e = M.elements; if (Math.hypot(e[0], e[1], e[2]) > .1 && Math.hypot(e[12] - k.pos.x, e[13] - k.pos.y, e[14] - k.pos.z) < 5 * k.scale) return true; } return false; };
-    const away = g.sheet.near(g).length(), from = k.travelled; let dir = k.fwd.clone(), t = 0; g.script = () => { if (g.avatar.lure) dir = g.avatar.lure.clone(); return go(dir); };
+    // by itself the lamp turns to the tiles once the sheet has hung for a while
+    g.aim = 'sheet'; const away = g.sheet.near(g).length(), from = k.travelled; let dir = k.fwd.clone(), t = 0; g.script = () => { if (g.avatar.lure) dir = g.avatar.lure.clone(); return go(dir); };
     const at = () => g.sheet.shown && g.sheet.near(g).length() < 3.2 * k.scale && there(); for (; t < 90 * 60 && !at(); t++) { g.quiet = Math.max(g.quiet, 71); g.update(1 / 60); if (t % 300 === 0) await wait(); }
     return { away, ok: at(), after: Math.round(t / 60), walked: Math.round(k.travelled - from) }; }, { stroll, over }).catch((x) => ({ err: x.message.slice(0, 300) })); await browser.close(); const ok = r.ok && !errors.length; if (!ok) bad++;
   console.log(ok ? 'ok ' : 'BAD', `${w}`.padStart(2), `${over ? 'from the other side of the wall' : `after a stroll of ${stroll} s`}: `.padEnd(34), r.err ?? (r.none ? 'the sheet never came' : `${r.away.toFixed(0)} m away, ${r.ok ? 'at the sheet' : 'NOT THERE'} after ${r.after} s and ${r.walked} m`), errors[0] ?? ''); } };
