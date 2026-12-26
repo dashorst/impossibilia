@@ -80,6 +80,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
+| `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |
 | `tools/ends.mjs [worlds]` | Does anybody running along an edge end up inside the wall that stands on it? |

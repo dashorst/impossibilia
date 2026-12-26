@@ -76,7 +76,7 @@ walks on, quickly where a wall leads them another way than they push, slowly whe
 goes through a wall. It comes nearer instead, climbs a little and moves to the side with more room, and the lens gets wider. By
 itself it never climbs to where one looks down on the hat, because from there nobody knows which way is on. Behind something one
 can walk round on both sides, a pillar or a big ball, it steps out to the far side, but never out through the wall of a room. Along
-a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`stays` in `glsl.ts`), never a whole house or tree. The nearer it stands to the lens the wider the outline gets, so a roof or a column right before the eye leaves a clear view, while a wall beside the walker stays whole, because it hides nothing. Floors, ceilings and side walls stay whole. From further out the
+a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades, a hat on a cloak, with a finger's breadth round it (`stays` in `glsl.ts`), never a whole house or tree. The nearer it stands to the lens the wider the outline gets, so a roof or a column right before the eye leaves a clear view, while a wall beside the walker stays whole, because it hides nothing. Floors, ceilings and side walls stay whole. From further out the
 eye passes through walls, and with `cam.hollow` it stays out of the empty houses.
 
 Whatever is half there, a fading wall, smoke, a glass globe, a far block, says how much of it is `left` in its surface code. The
@@ -114,7 +114,10 @@ goes on round the corner does not. Off a bridge it lies straight ahead and the f
 is led nowhere, and whoever turns away from it is let go at once. Once inside they go down until the view has come round.
 
 Into the lighthouse the eye goes after the walker, the way they went: nearer as they come up to the door, then through it. Who only brushes along its wall
-goes past the door.
+goes past the door. The shaft inside only starts to rise once that door is shut, or one would look out under the floor outside.
+
+The ring of arches with the bells is one smooth round wall for the eye of somebody within it, and nothing for who is outside: pier by pier it would push the eye
+in and out all the way round.
 
 The pond lies on glazed tiles and one wades in it. So little water over bare stone looks like no water at all.
 

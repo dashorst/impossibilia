@@ -45,12 +45,19 @@ float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 export const STAYS = /* glsl */ `
 uniform vec4 uCut, uFeet;
 const float THIN = 4.;
+// how many metres a point in the picture is outside the walker: a hat with two points, and a cloak that widens to its hem. x and y from the middle of them, c and s how far one looks from the side and from above
+float beside(float x, float y, float c, float s){
+  float hat = (length(vec2(x / .36, (y - .54 * c) / (.24 * c + .16 * s))) - 1.) * .3, k = clamp((.3 * c - y) / (1.16 * c + .01), 0., 1.), w = mix(.15, .39, k), low = -.86 * c;
+  float cloak = y > .55 * c ? 9. : y > low ? x - w : (length(vec2(x / .39, (y - low) / (.39 * s + .05))) - 1.) * .3;
+  return min(hat, cloak);
+}
 float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), up = dot(w, uFeet.xyz) - uFeet.w;
   // where it is seen, measured beside the walker and in outlines of the walker
-  vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); u /= max(length(u), .2); float y = dot(o, u);
+  vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); float c = min(length(u), 1.); u /= max(c, .2); float y = dot(o, u), x = length(o - u * y);
   float between = leaf ? 1. : smoothstep(-.3 * uUnit, .2 * uUnit, -dot(uFocus - w, n) * sign(dot(uEye - w, n)));   // the sides of a post go with its front
-  float a = smoothstep(.76, 1., length(vec2(length(o - u * y) / .6, y / 1.05)) / (1. + (thin ? 0. : uCut.z * between * (1. - smoothstep(.4, .7, t / fl)) * (fl / max(t, .15 * fl) - 1.))));
+  float wide = thin ? 0. : uCut.z * between * (1. - smoothstep(.4, .7, t / fl)) * (fl / max(t, .15 * fl) - 1.), oval = smoothstep(.76, 1., length(vec2(x / .6, y / 1.05)) / (1. + wide));
+  float a = leaf ? oval : mix(smoothstep(.0, .045, beside(x, y, c, sqrt(1. - c * c))), oval, smoothstep(0., .3, wide));   // close to them in their own outline, nearer the lens in a wider and simpler one
   if (thin) a = max(a, smoothstep(.2, .35, t / fl));
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3, up / uUnit));   // the ground they stand on

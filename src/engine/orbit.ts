@@ -146,7 +146,7 @@ export class Orbit {
   front = .08;
   /** Comes round behind whoever walks on. Whoever walks towards the eye wants to be seen from the front and is left alone. */
   private trail(w: Walker, dt: number) {
-    const way = w.went.clone().addScaledVector(this.up, -w.went.dot(this.up)), fast = way.length(), on = this.follow && !this.tour && !this.room && this.idle > PATIENCE && this.intro <= 0 && this.dist < NEAR && fast > 1.2 && fast < 20 && way.dot(this.dir) > -.4 * fast;
+    const way = w.went.clone().addScaledVector(this.up, -w.went.dot(this.up)), fast = way.length(), on = this.follow && !this.tour && this.idle > PATIENCE && this.intro <= 0 && this.dist < NEAR && fast > 1.2 && fast < 20 && way.dot(this.dir) > -.4 * fast;
     this.come += ((on ? 1 : 0) - this.come) * (1 - Math.exp(-dt * (on ? 2 : 10))); if (!on) return;
     // whoever walks on after looking down or up sees where they are going again
     const level = THREE.MathUtils.clamp(this.pitch, this.spec.pitch - .3, this.spec.pitch + .3); this.pitch += (level - this.pitch) * (1 - Math.exp(-dt * .5 * this.come));

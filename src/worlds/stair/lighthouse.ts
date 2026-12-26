@@ -21,6 +21,8 @@ const PALE = '#e2d0ae', STONE = '#cdb48c', TERRA = '#bf5f3d', VERD = '#5b9187', 
 const RI = 2.7, EYE = 1.12, TURNS = 2, DROP = 7.2, STEPS = 36, HEAD = 3.4, DOOR = .64, SPRING = 1.72;
 /** How far behind somebody the eye goes through a door, along the way they went. */
 const CLOSE = 2.7;
+/** The part of the stair at either end where the shaft stands still. */
+const SHUT = .115;
 /** Height of the gallery, its outer edge, and how high the drum stands above it. */
 export const TOP = 9.6, GALLERY = 5.15; const DRUM = 4.3;
 const wall = (y: number) => 3.42 - .4 * y / (TOP + DRUM);
@@ -119,8 +121,8 @@ export class Lighthouse {
     m.position.copy(this.at).setY(TOP + DRUM + 1.5); m.frustumCulled = false; m.layers.set(LAYER.clear); m.userData.noShadow = true; m.visible = false; return m;
   }
 
-  /** How far the shaft has risen when the walker stands at `part` of the way down. */
-  private lift(part: number) { return (TOP + DROP) * (part - .7 * Math.sin(part * TAU) / TAU); }
+  /** How far the shaft has risen when the walker stands at `part` of the way down. It stands still until the door they came in by is shut, and again before the other one opens, or one would look out under the floor outside. */
+  private lift(part: number) { const q = Math.min(1, Math.max(0, (part - SHUT) / (1 - 2 * SHUT))); return (TOP + DROP) * (q - .7 * Math.sin(q * TAU) / TAU); }
   /** Whether they walk at the door. Who only brushes along the wall goes past it, and it is shut for them. */ private aims = false; private bars: Body[] = [];
   /** Whether somebody who walks from p towards `wish` goes in through one of the doors. */
   enters(p: THREE.Vector3, wish: THREE.Vector3) {
@@ -144,7 +146,7 @@ export class Lighthouse {
   private left = 9;
   /** The eye stays in the shaft with the walker, and on the gallery it turns to look along it, where there is room. */
   view(g: Game, dt: number) {
-    const o = g.orbit, h = this.helix, k = g.walker.pos; if (this.follow(g, dt)) { h.still(); return; } if (this.inside) h.view(o, dt); const out = h.out(0), door = this.inside && Math.min(Math.abs(h.phi), Math.abs(h.phi - h.s.end)) < .9; o.room = this.inside ? (back) => door && back.dot(out) > .35 ? 99 : this.free(g, back) : null;   // from outside it sees them through the door, until it looks along the stair
+    const o = g.orbit, h = this.helix, k = g.walker.pos; const goes = this.follow(g, dt); o.follow = !goes && !this.inside; if (goes) { h.still(); return; } if (this.inside) h.view(o, dt); const out = h.out(0), door = this.inside && Math.min(Math.abs(h.phi), Math.abs(h.phi - h.s.end)) < .9; o.room = this.inside ? (back) => door && back.dot(out) > .35 ? 99 : this.free(g, back) : null;   // from outside it sees them through the door, until it looks along the stair
     const d = V(k.x - this.at.x, 0, k.z - this.at.z); if (this.inside || Math.abs(k.y - TOP) > .5 || d.length() > GALLERY || o.idle < .35 || o.dist > 14) return;
     d.normalize(); const a = Math.atan2(d.clone().cross(o.dir).y, d.dot(o.dir)), s = a < -.05 ? -1 : 1; if (Math.abs(a) < 1.05) o.dir.applyAxisAngle(Y, s * Math.min(1.05 - Math.abs(a), .02 + (1.05 - Math.abs(a)) * 1.6 * dt, dt * 1.2));
   }
@@ -167,7 +169,7 @@ export class Lighthouse {
     const out = h.out(0), tan = V(-out.z, 0, out.x), rel = k.clone().sub(this.at), M = new THREE.Matrix4(), q = new THREE.Quaternion(), ONE = V(1, 1, 1);
     for (const e of [0, 1]) {
       const lvl = e ? this.off - DROP : this.off, world = e ? TOP : 0, near = this.inside ? Math.abs(h.phi - (e ? h.s.end : 0)) * h.r < 2.3 : Math.abs(k.y - world) < 2 && d < 6.4 && rel.dot(out) > 1 && Math.abs(rel.dot(tan)) < 2.6, was = this.open[e];
-      this.open[e] += ((near ? 1 : 0) - was) * (1 - Math.exp(-dt * (near ? 5 : 2.6))); if (near && !this.said[e]) { this.said[e] = true; g.emit('chime', { note: e ? 7 : 0, far: false, level: .35 }); } else if (!near && this.open[e] < .1) this.said[e] = false;
+      this.open[e] += ((near ? 1 : 0) - was) * (1 - Math.exp(-dt * (near ? 5 : this.inside ? 6 : 2.6))); if (near && !this.said[e]) { this.said[e] = true; g.emit('chime', { note: e ? 7 : 0, far: false, level: .35 }); } else if (!near && this.open[e] < .1) this.said[e] = false;
       this.plugs[e]?.jump(M4.makeTranslation(this.at.x, near ? -1e4 : this.inside ? this.off : world + (e ? DROP : 0), this.at.z));
       this.bars[e]?.jump(M4.makeTranslation(this.at.x, this.inside || this.aims || d < 3.42 ? -1e4 : 0, this.at.z));
       const y = this.inside ? lvl : world, sw = this.open[e] * 1.75; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
