@@ -23,7 +23,7 @@ export class Input {
       if (e.metaKey || e.ctrlKey || e.altKey) { this.clear(); return; }   // macOS sends no keyup for a key let go while Cmd is down
       // an Enter that chooses a line of the folio is for that line, and for nothing after it
       this.press(); if (!e.repeat && !(e.code === 'Enter' && e.target instanceof HTMLButtonElement)) { this.pressed.push(HELP.includes(e.key) ? '?' : e.code); if (e.code === 'Space') this.jump = true; } this.down.add(e.code); this.by(false);
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || HELP.includes(e.key)) if (!(onPage(e) && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))) e.preventDefault();
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(e.code) || HELP.includes(e.key)) if (!(onPage(e) && /Up$|Down$/.test(e.code))) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.clear());

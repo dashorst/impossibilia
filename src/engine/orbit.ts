@@ -35,6 +35,8 @@ const PATIENCE = 1.1, LED = .9, ASIDE = .35;
 const LEAN = .2, WIDE = 2.4;
 /** Showing something: seconds on the way there and back, seconds there, and by how much the view may be turned meanwhile, in radians. */
 const UP = 1.7, STAY = 3.2, HAND = .3;
+/** How fast a key tips the view up or down, in radians a second. */
+const TILT = .9;
 /** A push that has turned by this much, in radians, is another push. */
 const ANEW = .7;
 const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
@@ -90,6 +92,7 @@ export class Orbit {
   /** 0 beside the walker, 1 looking at the whole structure. */
   get overview() { const t = Math.min(1, Math.max(0, (this.dist - this.spec.focusFrom) / (this.spec.focusTo - this.spec.focusFrom))); return t * t * (3 - 2 * t); }
   update(w: Walker, inp: Input, col: Collider | null, dt: number) {
+    inp.pitch += ((inp.held('KeyX', 'PageDown') ? 1 : 0) - (inp.held('KeyZ', 'PageUp') ? 1 : 0)) * dt * TILT;
     const s = this.spec, tilt = inp.pitch, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
     this.idle = yaw || inp.pitch ? 0 : this.idle + dt;

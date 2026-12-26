@@ -28,15 +28,15 @@ export class Keyboard {
   update() { if (this.on) for (const { e, codes } of this.caps) e.classList.toggle('down', this.g.input.held(...codes)); }
   private draw() {
     this.caps = []; const { board: w, caps: c, short } = words(); this.el.setAttribute('aria-label', w.title); const steps = this.g.input.steps, mk = (t: string, c = '', text = '') => { const e = document.createElement(t); e.className = c; e.textContent = text; return e; };
-    const row = (...keys: Key[]) => { const r = mk('div', 'r'); for (const [cap, does, code, wide = 1] of keys) { const e = mk('u'); e.classList.add(...[does === undefined ? cap ? 'no' : 'gap' : /^(Key[WASD]|Arrow)/.test(code ?? '') ? 'w' : '', (does?.length ?? 0) > 9 && wide === 1 ? 'long' : ''].filter(Boolean)); e.style.setProperty('--w', String(wide)); if (does !== undefined) { e.append(mk('b', '', cap)); if (does) e.append(mk('i', '', does)); if (code) this.caps.push({ e, codes: code.split(' ') }); } r.append(e); } return r; };
+    const row = (...keys: Key[]) => { const r = mk('div', 'r'); for (const [cap, does, code, wide = 1] of keys) { const e = mk('u'); e.classList.add(...[does === undefined ? cap ? 'no' : 'gap' : /^(Key[WASD]|Arrow)/.test(code ?? '') ? 'w' : '', (does?.length ?? 0) > 8 && wide === 1 ? 'long' : ''].filter(Boolean)); e.style.setProperty('--w', String(wide)); if (does !== undefined) { e.append(mk('b', '', cap)); if (does) e.append(mk('i', '', does)); if (code) this.caps.push({ e, codes: code.split(' ') }); } r.append(e); } return r; };
     const none = (n: number): Key[] => Array.from({ length: n }, () => ['.'] as Key), key = (c: string, does: string): Key => [c, does, `Key${c}`], side = mk('div', 'side'), mouse = mk('div', 'mouse'), text = mk('span');
-    side.append(row(['↑', w.forward, 'ArrowUp']), row(['←', w.turnLeft, 'ArrowLeft'], ['↓', w.back, 'ArrowDown'], ['→', w.turnRight, 'ArrowRight']));
+    side.append(row([c.pageUp, w.lookUp, 'PageUp'], ['↑', w.forward, 'ArrowUp'], [c.pageDown, w.lookDown, 'PageDown']), row(['←', w.turnLeft, 'ArrowLeft'], ['↓', w.back, 'ArrowDown'], ['→', w.turnRight, 'ArrowRight']));
     mouse.innerHTML = '<svg viewBox="0 0 40 62" fill="#fbf5e6" stroke="#1f1a17" stroke-width="1.7"><rect x="2" y="2" width="36" height="58" rx="18"/><path d="M2 25h36M20 2v23" fill="none"/><rect x="16.5" y="9" width="7" height="12" rx="3.5" fill="#e0a02c"/></svg>'; text.append(w.drag, mk('br'), w.scroll); mouse.append(text);
     this.el.replaceChildren(
       row(['.'], ...ORDER.map((i, at): Key => [String((at + 1) % 10), short[i], `Digit${(at + 1) % 10}`])),
       row([c.tab, w.places, 'Tab', 1.5], key('Q', w.lookLeft), key('W', w.forward), key('E', w.lookRight), key('R', w.closer), ...none(5), key('P', w.print)),
       row(['.', undefined, '', 1.75], key('A', steps ? w.stepLeft : w.turnLeft), key('S', w.back), key('D', steps ? w.stepRight : w.turnRight), key('F', w.further), key('G', w.lamp), key('H', w.door), ...none(1), key('K', w.card), ...none(1)),
-      row([c.shift, w.run, 'ShiftLeft ShiftRight', 2.25], ...none(6), key('M', w.silence), ...none(2), ['?', w.card, 'Slash']),
+      row([c.shift, w.run, 'ShiftLeft ShiftRight', 2.25], key('Z', w.lookUp), key('X', w.lookDown), ...none(4), key('M', w.silence), ...none(2), ['?', w.card, 'Slash']),
       row(['', undefined, '', 3.25], [c.space, this.g.treads ? w.jumpAgain : w.jump, 'Space', 6]), side, mouse, mk('p', '', w.tryThem));
   }
 }
