@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Collider } from './collider';
+import type { Gate } from './gate';
 import type { WorldShader } from './material';
 import type { CamSpec } from './orbit';
 import type { Look } from './pipeline';
@@ -45,6 +46,8 @@ export interface World {
   wrap?(g: Game): THREE.Matrix4 | null;
   /** Replaces the default walking step completely. */
   move?(g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number): void;
+  /** The round gate through which another place is seen and walked into. */
+  gate?: Gate;
   /** Changes which way somebody goes before the walker takes the step, where a place wants to lend a hand. */
   lead?(g: Game, wish: THREE.Vector3): void;
   /** A second jump, off tiles in the air. For worlds that move the walker themselves; without it the walker's own fall is turned round. */

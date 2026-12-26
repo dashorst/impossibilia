@@ -29,6 +29,7 @@ export const en = {
   onwardLast: 'One more sheet hangs in the air near you. Walk into it.',
   stitched: 'This plate is stitched on your cloak now, and P prints it.',
   sheet: (name: string) => `${name} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`,
+  gate: (name: string) => `The moon in the gate near the door is gone. ${name} lies behind it. H brings you back to the door.`,
   sheetLast: 'One more sheet hangs in the air near you. Keep walking into it.',
   wedged: 'H goes back to the door.',
   reeled: 'The tape has run back. The folio shows what it was measuring, and how far you came.',

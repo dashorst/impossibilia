@@ -19,6 +19,7 @@ export const nl: Words & { lines: Lines } = {
   onwardLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin.',
   stitched: 'Deze prent staat nu op je mantel geborduurd, en met P druk je hem af.',
   sheet: (name) => `${name} ${hang(name)} vlak bij je in de lucht. Loop erin en loop door om erheen te gaan, of blijf zo lang je wilt.`,
+  gate: (name) => `De maan in de poort bij de deur is weg. Erachter ligt ${name}. H brengt je terug naar de deur.`,
   sheetLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin en loop door.',
   wedged: 'Met H ga je terug naar de deur.',
   reeled: 'Het meetlint is teruggerold. In de map staat wat het aan het meten was, en hoe ver je kwam.',

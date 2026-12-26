@@ -19,6 +19,7 @@ export const es: Words & { lines: Lines } = {
   onwardLast: 'Una hoja más cuelga en el aire cerca de ti. Entra caminando.',
   stitched: 'Esta lámina ya está bordada en tu capa, y con P la imprimes.',
   sheet: (name) => `${name} ${hang(name)} en el aire cerca de ti. Entra y sigue caminando para ir allí, o quédate cuanto quieras.`,
+  gate: (name) => `La luna de la puerta redonda, junto a la entrada, ya no está. Detrás está ${name}. H te lleva a la entrada.`,
   sheetLast: 'Una hoja más cuelga en el aire cerca de ti. Entra y sigue caminando.',
   wedged: 'Con H vuelves a la puerta.',
   reeled: 'La cinta métrica se ha recogido. La carpeta muestra qué estaba midiendo y hasta dónde llegaste.',

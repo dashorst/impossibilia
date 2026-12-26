@@ -76,6 +76,7 @@ export class Ui {
     g.on('complete', (e) => { this.later = { in: 7, a: words().complete(e.count), b: this.onward() }; this.once('print', words().stitched); });
     g.on('sheet', (e) => { if (e.index >= PLATES) this.say(words().sheetLast); else this.once('sheet', words().sheet(nameOf(e.index))); });
     g.on('tell', (e) => this.lamp(e.line));
+    g.on('gate', (e) => this.say(words().gate(nameOf(e.index))));
     g.on('wedged', () => this.say(words().wedged));
     g.on('reeled', () => this.once('reeled', words().reeled));
     // what tiles are for is said when they first do it. How many there are stands at the top of the screen

@@ -4,7 +4,7 @@ export type Some<T> = T extends (...a: never[]) => unknown ? T : T extends reado
 
 /** What is said otherwise to somebody who plays with their fingers: no keys and no wheel, but a tap, two fingers, and two buttons at the top. The rest is the same. */
 export const enTouch: Some<Words> = {
-  onward: (name) => `${name} hangs in the air near you. Walk into it.`, stitched: 'This plate is stitched on your cloak now. The folio can print it.', wedged: 'The folio brings you back to the door.',
+  onward: (name) => `${name} hangs in the air near you. Walk into it.`, stitched: 'This plate is stitched on your cloak now. The folio can print it.', wedged: 'The folio brings you back to the door.', gate: (name) => `The moon in the gate near the door is gone. ${name} lies behind it. The folio brings you back to the door.`,
   step: 'Four tiles hold a jump in the air: tap again before you land.', twelve: () => 'All twelve. You can keep jumping in the air here for as long as you like, and they frame the print of this plate.',
   aim: { rest: 'Your lamp stays with you now, and looks for nothing. Touch it at the top to wake it.', tiles: (left) => `Your lamp looks for tiles: ${left === 1 ? 'one' : left} to go here, with small ones climbing out of each. Touch it again for something else.`, wonders: 'Your lamp looks for something you have not found yet. Touch it again for something else.', sheet: 'Your lamp looks for the sheet to the next place. Touch it again for something else.' },
   watch: 'Sit back. The walker knows the way. Drag to look round, and take over whenever you like.', folio: 'The folio, at the top of the screen, has a word about everything that is still to be found here.', more: 'Still looking? The hints in the folio, at the top of the screen, are plainer now.',
@@ -19,7 +19,7 @@ export const enTouch: Some<Words> = {
   } as Some<Words['clues']>,
 };
 export const nlTouch: Some<Words> = {
-  onward: (name) => `${name} ${name === 'De tweelingdoolhoven' ? 'hangen' : 'hangt'} vlak bij je in de lucht. Loop erin.`, stitched: 'Deze prent staat nu op je mantel geborduurd. In de map kun je hem afdrukken.', wedged: 'Met de map ga je terug naar de deur.',
+  onward: (name) => `${name} ${name === 'De tweelingdoolhoven' ? 'hangen' : 'hangt'} vlak bij je in de lucht. Loop erin.`, stitched: 'Deze prent staat nu op je mantel geborduurd. In de map kun je hem afdrukken.', wedged: 'Met de map ga je terug naar de deur.', gate: (name) => `De maan in de poort bij de deur is weg. Erachter ligt ${name}. De map brengt je terug naar de deur.`,
   step: 'Vier tegels zijn goed voor een sprong in de lucht: tik nog eens voor je landt.', twelve: () => 'Alle twaalf. Je kunt hier in de lucht blijven springen zo lang je wilt, en ze vormen de lijst om de afdruk van deze prent.',
   aim: { rest: 'Je lamp blijft nu bij je en zoekt niets. Raak hem bovenaan aan om hem te wekken.', tiles: (left) => `Je lamp zoekt tegels: hier nog ${left === 1 ? 'één' : left}, en uit elke tegel klimmen kleine tegeltjes omhoog. Raak hem nog eens aan voor iets anders.`, wonders: 'Je lamp zoekt iets wat je nog niet gevonden hebt. Raak hem nog eens aan voor iets anders.', sheet: 'Je lamp zoekt het vel naar de volgende plek. Raak hem nog eens aan voor iets anders.' },
   watch: 'Leun achterover. De wandelaar kent de weg. Sleep om rond te kijken, en neem het over wanneer je wilt.', folio: 'In de map, bovenaan het scherm, staat iets over alles wat hier nog te vinden is.', more: 'Nog aan het zoeken? De aanwijzingen in de map, bovenaan het scherm, zijn nu duidelijker.',
@@ -34,7 +34,7 @@ export const nlTouch: Some<Words> = {
   } as Some<Words['clues']>,
 };
 export const esTouch: Some<Words> = {
-  onward: (name) => `${name} ${name.startsWith('Los ') ? 'cuelgan' : 'cuelga'} en el aire cerca de ti. Entra caminando.`, stitched: 'Esta lámina ya está bordada en tu capa. En la carpeta puedes imprimirla.', wedged: 'La carpeta te lleva de vuelta a la puerta.',
+  onward: (name) => `${name} ${name.startsWith('Los ') ? 'cuelgan' : 'cuelga'} en el aire cerca de ti. Entra caminando.`, stitched: 'Esta lámina ya está bordada en tu capa. En la carpeta puedes imprimirla.', wedged: 'La carpeta te lleva de vuelta a la puerta.', gate: (name) => `La luna de la puerta redonda, junto a la entrada, ya no está. Detrás está ${name}. La carpeta te lleva a la entrada.`,
   step: 'Cuatro teselas sostienen un salto en el aire: toca otra vez antes de caer.', twelve: () => 'Las doce. Aquí puedes seguir saltando en el aire cuanto quieras, y forman el marco de la estampa de esta lámina.',
   aim: { rest: 'Tu lámpara se queda ahora contigo y no busca nada. Tócala arriba para despertarla.', tiles: (left) => `Tu lámpara busca teselas: ${left === 1 ? 'queda una' : `quedan ${left}`} aquí, y de cada una suben otras pequeñas. Tócala otra vez para otra cosa.`, wonders: 'Tu lámpara busca algo que aún no has encontrado. Tócala otra vez para otra cosa.', sheet: 'Tu lámpara busca la hoja que lleva al siguiente lugar. Tócala otra vez para otra cosa.' },
   watch: 'Siéntate y mira. El caminante conoce el camino. Arrastra para mirar alrededor, y llévalo tú cuando quieras.', folio: 'La carpeta, arriba en la pantalla, dice algo sobre todo lo que aún queda por encontrar aquí.', more: '¿Sigues buscando? Las pistas de la carpeta, arriba en la pantalla, son ahora más claras.',

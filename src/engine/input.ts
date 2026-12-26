@@ -7,14 +7,14 @@ const onPage = (e: Event) => e.target instanceof Element && !!e.target.closest('
 /** Keyboard, mouse, trackpad and fingers, reduced to intents. */
 export class Input {
   private down = new Set<string>();
-  yaw = 0; pitch = 0; zoom = 0;
+  yaw = 0; pitch = 0; zoom = 0; /** How much of the yaw is a finger that looks round. The one that walks steers, so this one need not. */ glance = 0;
   jump = false;
   /** The walker goes by itself. Whoever watches can drag and scroll to look round, and keeps their pointer. */ quiet = false;
   private pressed: string[] = [];
   private drag = false;
   /** Called for every press of a key or a button. A browser only lets sound start, or start again, from inside one. */
   readonly onPress: (() => void)[] = [];
-  readonly fingers = new Fingers({ look: (x, y) => { this.yaw -= x * .0056; this.pitch += y * .0046; }, zoom: (z) => { this.zoom += z; }, tap: () => { this.jump = true; }, quiet: () => this.quiet });
+  readonly fingers = new Fingers({ look: (x, y) => { this.yaw -= x * .0056; this.glance -= x * .0056; this.pitch += y * .0046; }, zoom: (z) => { this.zoom += z; }, tap: () => { this.jump = true; }, quiet: () => this.quiet });
   /** Whether this is played with fingers on glass. It follows what was used last, for some machines have both. */
   touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; onTouch: (() => void) | null = null;
   private by(touch: boolean) { if (touch !== this.touch) { this.touch = touch; this.onTouch?.(); } }
@@ -53,7 +53,7 @@ export class Input {
   /** Whether somebody means to walk, with whatever they have. */
   get walks() { return this.held('ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD') || Math.hypot(...this.fingers.push) > .2; }
   /** Forget what was asked, but not which keys are held: whoever opens the folio with W down and closes it again walks on. */
-  rest() { this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = 0; }
+  rest() { this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = this.glance = 0; }
   held(...c: string[]) { return c.some((k) => this.down.has(k)); }
   /** Key codes pressed since the last call. */
   take() { const p = this.pressed; this.pressed = []; return p; }

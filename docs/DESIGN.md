@@ -130,12 +130,22 @@ The way across four streets counts on through a tram that stands in it.
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
+## The gate
+
+On trial, in the Canal only, beside the sheet and meant to take its place. Across from the tea house stands a small moon gate with a moon in it. Every find eclipses that moon by a
+quarter, and what shows in the shadow is the House. With four it is gone, and one can walk in, from either side: from behind one looks into the other half of the same room.
+
+Nothing of the other place is there, for all materials share one sun, one fog and one set of lamps, and two places at once would be twice the work. `tools/gates.mjs` keeps the light and the
+distance to everything around the spot where that place begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
+is far. Once the walker is through the eye follows them, and the same picture fills the page. It is held while the place is built, and melts into it with the walker where they were seen.
+
 ## On glass
 
 A phone gets the same game. The first finger on the left half of the glass is a stick, with its middle where it came down, and any other looks round;
 nothing has to be aimed at. Far out, and only ahead, it runs. Pushed aside it turns the view a little as well, so that one thumb is enough to get anywhere. Two small buttons
 lie on the picture, the lamp and the folio, and what the other keys do stands in the folio as lines. `src/lang/touch.ts` holds what is said otherwise to
-somebody without keys. Upright the picture is higher than it is on a desk, or the walker would fill it.
+somebody without keys. Upright the picture is higher than it is on a desk, or the walker would fill it. The finger that looks round turns nobody who is walking: the
+one that walks steers already. Once it lets go the view comes back behind them. With a mouse looking is steering.
 
 ## Languages
 
