@@ -115,6 +115,13 @@ goes on round the corner does not. Once inside they go down until the view has c
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
+## On glass
+
+A phone gets the same game. The first finger on the left half of the glass is a stick, with its middle where it came down, and any other looks round;
+nothing has to be aimed at. Pushed aside it turns the view a little as well, so that one thumb is enough to get anywhere. Two small buttons
+lie on the picture, the lamp and the folio, and what the other keys do stands in the folio as lines. `src/lang/touch.ts` holds what is said otherwise to
+somebody without keys. Upright the picture is higher than it is on a desk, or the walker would fill it.
+
 ## Languages
 
 Everything the game says is in `src/lang`, a file for each language of the same shape: what is missing in one does not build. Text is asked for with

@@ -52,6 +52,7 @@ export const es: Words & { lines: Lines } = {
   eleventh: { pencil: 'Una undécima hoja, aún a lápiz. Es para quien termine las diez.', draws: 'Una undécima hoja. Se dibuja sola mientras caminas.', left: (n) => `La undécima hoja se dibuja sola mientras caminas. ${n > 1 ? 'Faltan' : 'Falta'} ${COUNT[n].toLowerCase()} ${n > 1 ? 'láminas' : 'lámina'}.` },
   again: { ask: 'Empezarías sin nada. Lo que has encontrado se guarda, y puedes recuperarlo desde aquí.', keep: 'Conservarlo todo', over: 'Empezar de nuevo', walk: 'Caminar yo', watch: 'Sentarse y mirar', aside: 'A y D: pasos de lado', turn: 'A y D: girar la vista', keys: 'Qué hacen las teclas', before: (n) => `Volver a la partida anterior${n ? `, ${n} ${n > 1 ? 'láminas' : 'lámina'}` : ''}`, about: 'Sobre este juego' },
 
+  hands: { lamp: 'La lámpara', folio: 'La carpeta', door: 'Volver a la puerta', print: 'Imprimir esta lámina', sound: 'Sonido sí o no', full: 'Pantalla completa', help: 'Qué hacen los dedos' },
   by: 'Hecho por Claude',
   about: {
     imagination: ['Sobre la imaginación',

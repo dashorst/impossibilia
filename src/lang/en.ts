@@ -66,6 +66,8 @@ export const en = {
   again: { ask: 'You would begin with nothing. What you found is put away, and can be brought back from here.', keep: 'Keep everything', over: 'Start over', walk: 'Walk yourself', watch: 'Sit back and watch', aside: 'A and D step aside', turn: 'A and D turn the view', keys: 'What the keys do', before: (n: number) => `Back to the game before${n ? `, ${n} ${n > 1 ? 'plates' : 'plate'}` : ''}`, about: 'About this game' },
 
   // ---- who made it. *so* is slanted, **so** stands out, and [so](slopwater) leads to one of the addresses in ui.ts. The quotation stays in English everywhere
+  /** Buttons and lines for somebody with fingers on glass. */
+  hands: { lamp: 'The lamp', folio: 'The folio', door: 'Back to the door', print: 'Print this plate', sound: 'Sound on or off', full: 'Full screen', help: 'What the fingers do' },
   by: 'Made by Claude',
   about: {
     imagination: ['On imagination',

@@ -52,7 +52,7 @@ export class Game {
     this.prints = new Prints(!o.fresh); this.watch = new Watch(this); this.input.aside = this.save.aside;
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
-  resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
+  resize(w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, this.input.touch ? 1.6 : 2)) { if (!w || !h) return; this.pipe.resize(w, h, dpr); this.orbit.cam.aspect = w / h; this.orbit.cam.updateProjectionMatrix(); }
   on<K extends keyof GameEvents>(k: K, f: (e: GameEvents[K]) => void) { ((this.handlers[k] ??= []) as any[]).push(f); }
   emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { this.handlers[k]?.forEach((f) => f(e)); }
   persist() { if (!this.watch?.on && !this.gone) writeSave(this.save); }

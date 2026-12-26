@@ -36,6 +36,8 @@ const UP = 1.7, STAY = 3.2, HAND = .3;
 const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** How long the way down from the whole structure takes, in seconds. */
 const DESCENT = 5.4;
+/** On a screen that stands upright the picture is higher, or there would be next to nothing to see on either side of the walker. */
+const tall = (fov: number, aspect: number) => { const k = Math.min(1.5, Math.max(1, .9 / aspect) ** .6); return k === 1 ? fov : 2 * Math.atan(Math.tan(fov * Math.PI / 360) * k) * 180 / Math.PI; };
 /** The middle and the corners of the picture. */
 const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
@@ -67,7 +69,7 @@ export class Orbit {
   }
   reset(w: Walker, spec: CamSpec) {
     this.tour = null; this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
-    this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.cam.fov = this.lens = spec.fov; this.cam.far = FAR; this.cam.updateProjectionMatrix();
+    this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.lens = spec.fov; this.cam.fov = tall(this.lens, this.cam.aspect); this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
   arrive(from: number, hold = 2.4) { this.intro = 1; this.dist = from; this.pitch = Math.max(this.pitch, .62); this.fly = { from, steep: this.pitch, hold, t: 0, round: (this.spec.turn ?? .5) * (hold + DESCENT) / (2.4 + DESCENT), come: 0 }; this.dir.applyAxisAngle(this.up, -this.fly.round); }
@@ -123,7 +125,7 @@ export class Orbit {
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
     this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (this.dip > 1e-4) this.cam.rotateX(-this.dip);
     // close by the lens is wider, so that there is still something to see beside the walker
-    this.lens += (s.fov + 15 * (1 - THREE.MathUtils.smoothstep(this.reach, 1.2, 3.6)) - this.lens) * (1 - Math.exp(-dt * 5)); this.cam.fov = this.lens;
+    this.lens += (s.fov + 15 * (1 - THREE.MathUtils.smoothstep(this.reach, 1.2, 3.6)) - this.lens) * (1 - Math.exp(-dt * 5)); this.cam.fov = tall(this.lens, this.cam.aspect);
     // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
     this.front = Math.max(.08 + .16 * THREE.MathUtils.smoothstep(this.reach, 3.5, 7), this.dist > 30 ? this.dist * .0107 : 0); this.cam.near = Math.max(.03, this.front * w.scale); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }

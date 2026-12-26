@@ -18,6 +18,8 @@ const game = new Game(canvas, worlds, { fresh: q.has('fresh') });
 const ui = new Ui(game), audio = new Audio(game);
 Object.assign(window, { game, ui, audio, tongues: LANGS });
 const asked = (Number(q.get('w')) || 10) - 1, first = q.has('w') ? (worlds[asked] ? asked : 0) : game.open(game.save.last) ? game.save.last : 0;
+// a phone takes the graphics memory of a page that nobody looks at. All that was drawn is gone then, and nothing of the game: it opens again as soon as somebody is there, but not over and over where the card itself gives up
+canvas.addEventListener('webglcontextlost', () => { game.persist(); let was = 0; try { was = Number(sessionStorage.getItem('impossibilia.lost')); } catch { /* then once is all */ } if (Date.now() - was < 20000) return; const again = () => { if (document.hidden) return; try { sessionStorage.setItem('impossibilia.lost', String(Date.now())); } catch { return; } location.reload(); }; document.addEventListener('visibilitychange', again); setTimeout(again, 400); });
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 /** What hands the walker to somebody who is watching. Not a Shift, not a louder or a softer, and not what can be asked for while watching. */
 const TAKES = /^(Key[^KMP]|Arrow|Space|Enter|Escape)/;

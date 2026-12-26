@@ -6,7 +6,7 @@ A third-person game in the browser about walking through ten places that cannot 
 
 The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
 
-**Play it at [dashorst.github.io/impossibilia](https://dashorst.github.io/impossibilia/)**, in English, Spanish or Dutch, with a keyboard and a mouse.
+**Play it at [dashorst.github.io/impossibilia](https://dashorst.github.io/impossibilia/)**, in English, Spanish or Dutch, with a keyboard and a mouse or with two thumbs.
 
 The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic, from [a single initial prompt](src/lang/prompt.ts), and then steered and played by a human. How that went is told in the game: Tab, "About this game".
 
@@ -28,6 +28,8 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 | M | silence |
 | walk into a bench | sit down; any step gets you up again |
 | ? or K | a drawn keyboard with what every key does; the keys light up when they are pressed |
+
+On a phone or a tablet the left thumb walks from wherever it is put down (further is running), the right one looks round, a tap jumps, two fingers step back, and two buttons at the top are the lamp and the folio.
 
 Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
 
@@ -67,6 +69,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/cracks.mjs [worlds]` | Does a short step ever end in a crack between two pieces of floor? |
 | `tools/zoom.mjs [worlds]` | Does the eye keep its distance behind somebody who walks? |
 | `tools/street.mjs [part of a name]` | Do the houses of the Town go by evenly for somebody who runs with only W held, or does the eye keep being pushed in? |
+| `tools/touch.mjs [folder for pictures]` | Can somebody play it with two thumbs, on a phone held upright and on its side, and does everything fit? |
 | `tools/lang.mjs [folder for pictures]` | Is everything said in English, Spanish and Dutch, does it all fit on three sizes of screen, does the right language come up by itself and does a chosen one stay? |
 | `tools/publish.sh [--dry]` | Puts the version that is live on the `gh-pages` branch of github.com/dashorst/impossibilia: the built game only |
 | `tools/city.mjs` | Does somebody in the City get what they have earned: running after themselves, the lamp that shines up, the tile on whichever side of a tower they climb? |

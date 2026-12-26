@@ -1,6 +1,7 @@
 import { DOZEN, frame, KEYS, type Game } from './game';
 import { ORDER, PLATES } from './world';
-import { clueOf, lang, LANGS, lineOf, nameOf, onSpeak, speak, words, type Lang } from '../lang';
+import { folioIcon, lampIcon, Pad } from './pad';
+import { clueOf, forFingers, lang, LANGS, lineOf, nameOf, onSpeak, speak, words, type Lang } from '../lang';
 import { before, type Explained } from './save';
 import { plateOf } from './sheet';
 import { PROMPT } from '../lang/prompt';
@@ -35,7 +36,12 @@ const CSS = `
 #folio :is(.again,.tongues){display:flex;gap:1.6em;align-items:baseline;justify-content:center}#folio :is(.again,.tongues) button{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;color:#6d5c4a}#folio :is(.again,.tongues) button:hover,#folio :is(.again,.tongues) button:focus-visible{color:#1f1a17}#folio :is(.again,.tongues) button.sure{color:#a03c17}#folio .side{display:flex;flex-direction:column;justify-content:space-between;gap:calc(.6*var(--u))}#folio .tongues{gap:1.2em}#folio .tongues button[aria-pressed=true]{color:#1f1a17;text-decoration:none}
 #folio .by{display:flex;justify-content:space-between;align-items:baseline;gap:1em}#folio .about{display:grid;grid-template-columns:minmax(0,25em) minmax(0,33em);gap:3.6em;padding:3vh 3vw;font-size:clamp(14px,calc(1.42*var(--u)),27px);line-height:1.4}#folio .about section{display:flex;flex-direction:column;gap:.78em}#folio .about h2{font-size:1.62em;margin-bottom:.1em}#folio .about p{font-size:.84em}#folio .about a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}#folio .about strong{font-weight:400;font-size:1.18em}
 #folio .about .initial{display:inline;font-size:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}#folio .about .initial:focus-visible{outline:1px solid #1f1a17;outline-offset:3px}#folio .about.asked{grid-template-columns:minmax(0,20em) minmax(0,42em)}#folio .about .prompt{white-space:pre-wrap;font-style:normal;font-size:.9em;line-height:1.36}
-#folio .about blockquote{margin:0 0 .3em;padding-left:1.1em;border-left:2px solid #e0a02c;font-style:italic}#folio .about footer{font-style:normal;font-size:.86em;color:#6d5c4a;margin-top:.25em}#folio .about .foot{margin-top:auto;display:flex;flex-direction:column;gap:.8em}#folio .about .made{color:#1f1a17;border-top:1px solid #1f1a1766;padding-top:1em}#folio .about :is(.again,.tongues){justify-content:flex-start}@media (max-width:900px),(max-aspect-ratio:1/1){#folio .about{grid-template-columns:minmax(0,34em)}#folio .about .foot{margin-top:.6em}}
+#folio .about blockquote{margin:0 0 .3em;padding-left:1.1em;border-left:2px solid #e0a02c;font-style:italic}#folio .about footer{font-style:normal;font-size:.86em;color:#6d5c4a;margin-top:.25em}#folio .about .foot{margin-top:auto;display:flex;flex-direction:column;gap:.8em}#folio .about .made{color:#1f1a17;border-top:1px solid #1f1a1766;padding-top:1em}#folio .about :is(.again,.tongues){justify-content:flex-start}@media (max-width:900px),(max-aspect-ratio:1/1){#folio .about,#folio .about.asked{grid-template-columns:minmax(0,34em)}}
+#keys.glass{bottom:calc(9vh + env(safe-area-inset-bottom));font-size:17px;gap:.5em}#keys.glass .both{display:flex;justify-content:space-between;width:100vw;padding:0 5vw;box-sizing:border-box}#keys.glass .both p{flex-direction:column;width:40vw;max-width:15em;text-align:center;padding:.8em 1em;gap:.6em}#keys.glass i{display:grid;place-items:center;flex:none}#keys.glass b{width:54px;height:54px;border-radius:50%;border:1.5px solid #fff8ea;background:radial-gradient(#fff8eac0 0 34%,#0000 36%);box-shadow:0 0 8px #1a1020}#keys.glass:not(.first) b{width:26px;height:26px;border-color:#ffc861}
+#keys.glass svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5}#keys.glass svg .x{display:none}#keys.glass button{all:unset;pointer-events:auto;padding:.7em 1.5em;border-radius:2em;background:#1a1020a0;touch-action:manipulation}#keys.glass:not(.on) button{pointer-events:none}#keys.glass.first .l b{animation:push 2.4s ease-in-out infinite}@keyframes push{0%,55%,100%{background-position:0 0}72%,86%{background-position:0 -9px}}
+@media (max-width:900px),(max-height:560px){#folio{--u:.84vw;place-content:start center;gap:18px;padding:calc(62px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));box-sizing:border-box;-webkit-overflow-scrolling:touch}#folio button{font-size:13px}#folio h2{font-size:23px}#folio ul{font-size:15.500px;gap:.5em}#folio p,#folio .air{font-size:14px}#folio .air svg.arcs{height:17px}#folio .pip u{width:7px;height:7px}#folio svg.arcs{height:10px}#folio button.last{font-size:14px}#folio .end{font-size:15px}
+#folio :is(.again,.tongues){flex-wrap:wrap;gap:0 1.7em;font-size:15px}#folio :is(.again,.tongues) button{padding:.55em 0}#folio .about{padding:0;font-size:16.500px;gap:.78em}#folio .about section{display:contents}#folio .about section+section h2{margin-top:1.1em}#folio .about .foot{order:2;margin-top:1.2em}#cap{font-size:17.500px}#cap span{max-width:88vw;padding:.7em 1.8em}#ttl b{padding:0 6vw;text-wrap:balance}}
+@media (max-width:600px){#folio{--u:2.5vw}#folio .p{grid-template-columns:repeat(2,minmax(0,1fr));width:calc(100vw - 36px);gap:16px}#folio .low{grid-template-columns:minmax(0,1fr);width:calc(100vw - 36px);gap:22px}#folio .again{justify-content:flex-start}}
 body.print #ttl,body.print #word,body.print #keys{opacity:0!important;transition:opacity .3s}
 #mat{position:fixed;inset:0;pointer-events:none}#mat canvas{display:block;width:100%;height:100%}#mat.negative{filter:invert(1) hue-rotate(180deg)}`;
 
@@ -59,11 +65,11 @@ const GO = .7, HUSH = 20, STALE = 60;
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
   /** All that is said in the picture stands here, close to the walker, for that is where whoever plays is looking. */ private word: HTMLElement; private y = LOWEST; private x = 0; /** Seconds that a line has been there, and how high it is. */ private up = 0; private tall = 0; private recent = { s: '', at: -1e9, found: false }; private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** Seconds since anything was said. */ private hush = 0; /** When somebody last tried to jump in the air and could not. Below nought they have been told what it takes. */ private tried = 0; private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
-  /** What every key does, for whoever asks. */ readonly board: Keyboard; private tally: Tally; private last = new Drawing();
+  /** What every key does, for whoever asks. */ readonly board: Keyboard; private pad: Pad; private tally: Tally; private last = new Drawing();
   constructor(private g: Game) {
-    this.board = new Keyboard(g); this.tally = new Tally(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+    forFingers(g.input.touch); g.input.onTouch = () => { forFingers(g.input.touch); g.resize(); }; this.board = new Keyboard(g); this.tally = new Tally(g); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     const mk = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.append(e); return e; };
-    document.body.append(this.mat); this.word = mk('word'); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.word.append(this.cap, this.tally.el); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true;
+    document.body.append(this.mat); this.word = mk('word'); this.cap = mk('cap'); this.cap.setAttribute('role', 'status'); this.word.append(this.cap, this.tally.el); this.ttl = document.getElementById('ttl')!; this.tape = document.getElementById('tape')!; this.keys = mk('keys'); this.folio = mk('folio'); this.folio.inert = true; this.pad = new Pad(g, this);
     this.tape.setAttribute('aria-label', words().loading); onSpeak(() => this.retell());
     g.on('loading', (e) => this.measure(e.part)); g.canvas.addEventListener('pointerdown', () => { this.clicks++; });
     g.on('wonder', (e) => this.now(e.line));
@@ -94,15 +100,22 @@ export class Ui {
   /** Keys drawn on the screen, for as long as somebody needs them. They light up when they are pressed. */
   private show(n: 0 | 1 | 2, left = 1e9) {
     this.left = left; if (n === this.lesson) return; this.lesson = n; this.keys.classList.toggle('on', n > 0); this.keys.classList.toggle('first', n === 1); if (!n) return;
-    const cap = (text: string, ...codes: string[]) => { const e = document.createElement('u'); e.textContent = text; e.dataset.codes = codes.join(' '); return e; }, row = (...x: (Node | string)[]) => { const p = document.createElement('p'); p.append(...x); return p; }, set = document.createElement('span'), { caps: c, lesson: w } = words(); set.className = 'set';
+    const cap = (text: string, ...codes: string[]) => { const e = document.createElement('u'); e.textContent = text; e.dataset.codes = codes.join(' '); return e; }, row = (...x: (Node | string)[]) => { const p = document.createElement('p'); p.append(...x); return p; }, set = document.createElement('span'), { caps: c, lesson: w } = words(); set.className = 'set'; this.keys.classList.toggle('glass', this.g.input.touch);
+    if (this.g.input.touch) { this.keys.replaceChildren(...this.thumbs(n)); return; }
     set.append(cap('↑', 'ArrowUp', 'KeyW'), cap('←', 'ArrowLeft', 'KeyA'), cap('↓', 'ArrowDown', 'KeyS'), cap('→', 'ArrowRight', 'KeyD'));
     this.keys.replaceChildren(...(n === 1 ? [row(set, w.walk), row(cap(c.enter, 'Enter'), w.watch, cap('?', 'Slash'), w.keys)] : [row(cap(c.space, 'Space'), w.jump, cap(c.shift, 'ShiftLeft', 'ShiftRight'), w.run, cap(c.tab, 'Tab'), w.hints, cap('?', 'Slash'), w.keys), row(w.mouse)]));
+  }
+  /** The same for thumbs: where they go, and then what else there is. */
+  private thumbs(n: 1 | 2) {
+    const w = words().lesson, row = (icon: string, text: string, c = '') => { const p = document.createElement('p'), i = document.createElement('i'); p.className = c; i.innerHTML = icon; p.append(i, text); return p; }, ring = '<b></b>';
+    if (n === 2) return [row(ring, w.run), row('<svg viewBox="0 0 24 24"><path d="M4 4l5.5 5.5M9.5 5v4.500H5M20 20l-5.500-5.500M14.500 19v-4.500H19"/></svg>', w.mouse), row(lampIcon, w.keys), row(folioIcon, w.hints)];
+    const both = document.createElement('div'), sit = Object.assign(document.createElement('button'), { textContent: w.watch, onclick: () => { this.g.input.press(); this.sit(); } }); both.className = 'both'; both.append(row(ring, w.walk, 'l'), row(ring, w.jump, 'r')); return [both, sit];
   }
   /** Somebody who has never walked here is shown which keys do it until they have. So is whoever only clicks and gets nowhere. */
   private teach(dt: number) {
     const g = this.g, k = g.walker, d = Math.abs(k.travelled - this.was); this.was = k.travelled; if (g.watch.on || g.leaving || g.print || this.board.on) { this.show(0); this.clicks = 0; return; }
-    const goes = g.input.held('ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD'); if (goes && d < 1) this.paced += d; this.stood = goes ? 0 : this.stood + dt; if (goes) this.clicks = 0;
-    if (!g.save.walks) { if (this.paced > 6) { g.save.walks = true; g.persist(); this.show(2, 14); } else this.show(1); } else if (this.clicks > 2 && this.stood > 8) { this.clicks = 0; this.show(1, 9); } else if ((this.left -= dt) < 0) this.show(0);
+    const goes = g.input.walks; if (goes && d < 1) this.paced += d; this.stood = goes ? 0 : this.stood + dt; if (goes) this.clicks = 0;
+    if (!g.save.walks) { if (this.paced > 6) { g.save.walks = true; g.persist(); this.show(2, g.input.touch ? 11 : 14); } else this.show(1); } else if (this.clicks > 2 && this.stood > 8) { this.clicks = 0; this.show(1, 9); } else if ((this.left -= dt) < 0) this.show(0);
     if (this.lesson) for (const e of this.keys.querySelectorAll('u')) e.classList.toggle('down', g.input.held(...(e.dataset.codes ?? '').split(' ')));
   }
   /** A key that means something only while it is being shown. */
@@ -125,7 +138,7 @@ export class Ui {
   private get pace() { const g = this.g, k = g.walker; return g.watch.on || g.orbit.touring || g.rest.sits || k.grounded && k.speed < 1.2 * k.walkSpeed && g.orbit.idle > .4 ? 1 : BUSY; }
   /** Keeps what is said just under the walker. It follows them slowly, so that it can be read. */
   private place(dt: number) {
-    const g = this.g, o = g.orbit, p = g.walker.pos.clone().project(o.cam), to = this.board.on ? .84 - 4.8 * Math.min(.057 * innerWidth / innerHeight, .091) : this.lesson || o.touring || o.overview > .3 || p.z > 1 ? Math.min(ASIDE, 1 - 104 / innerHeight) : Math.min(LOWEST, Math.max(HIGHEST, (1 - p.y) / 2 + BELOW)), side = to > LOWEST || this.board.on ? 0 : Math.max(-ASTRAY, Math.min(ASTRAY, p.x / 2)), k = this.busy > GO || this.tally.shows ? 1 - Math.exp(-dt * 1.6) : 1; this.y += (to - this.y) * k; this.x += (side - this.x) * k;
+    const g = this.g, o = g.orbit, p = g.walker.pos.clone().project(o.cam), glass = g.input.touch && this.lesson > 0 && !g.leaving, to = glass ? 76 / innerHeight : this.board.on ? .84 - 4.8 * Math.min(.057 * innerWidth / innerHeight, .091) : this.lesson || o.touring || o.overview > .3 || p.z > 1 ? Math.min(ASIDE, 1 - 104 / innerHeight) : Math.min(LOWEST, Math.max(HIGHEST, (1 - p.y) / 2 + BELOW)), side = to > LOWEST || glass || this.board.on ? 0 : Math.max(-ASTRAY, Math.min(ASTRAY, p.x / 2)), k = this.busy > GO || this.tally.shows ? 1 - Math.exp(-dt * 1.6) : 1; this.y += (to - this.y) * k; this.x += (side - this.x) * k;
     this.word.style.transform = `translate(${Math.round(this.x * innerWidth)}px,${Math.round(this.y * innerHeight)}px)`; this.tally.el.style.transform = this.busy > GO ? `translateY(${this.tall - 8}px)` : '';
   }
   private once(what: Explained, s: string) { if (this.g.watch.on || this.told(what) || this.busy > 0 && this.shown.what === what || this.queue.some((q) => q.what === what)) return; this.queue.push({ s, wonder: false, what, since: 0 }); }
@@ -137,7 +150,7 @@ export class Ui {
   card(name: string) { this.ttl.classList.add('paper'); this.wet = .7; this.title(name, ''); }
   private title(a: string, b: string, t = b ? 6.5 : 4, end = false) { const h = document.createElement('b'), i = document.createElement('i'); h.textContent = a; i.textContent = b; this.ttl.replaceChildren(h, i); this.ttl.style.opacity = '1'; this.ttl.classList.toggle('end', end); this.t = t; }
   /** The drawn keyboard, instead of the folio if that is open. */
-  help() { const on = this.open || !this.board.on; this.toggle(false); this.board.show(on); }
+  help() { if (this.g.input.touch) { this.toggle(false); this.lesson = 0; this.show(2, 14); return; } const on = this.open || !this.board.on; this.toggle(false); this.board.show(on); }
   get open() { return this.folio.classList.contains('on'); }
   /** A closed folio takes nothing: a picture that kept the focus would answer to the next jump. */
   toggle(on = !this.open) { const was = this.open; if (on && !was) this.held = this.g.input.locked; if (on) { this.knows('folio'); this.board.show(false); this.fill(); } this.folio.classList.toggle('on', on); this.folio.inert = !on; if (on) this.last.start(); else { this.last.stop(); this.g.canvas.focus(); } this.g.input.rest(); if (on) { document.exitPointerLock?.(); this.g.walker.speed = 0; } else if (was && this.held) this.g.input.lock(); }
@@ -152,7 +165,7 @@ export class Ui {
       b.append(picture(i, KEYS[i], f / 6), name, pip); b.onclick = () => { this.toggle(false); g.go(i); }; p.append(b);
     });
     // the plate on the table: what was found here, and a word about what was not. The word gets plainer for whoever has been looking for a while
-    const W = g.world, l = mk('ul'), air = mk('div', 'air'), how = mk('i'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = clueOf(W.key, x.id) ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? lineOf(W.key, x) : said ? plain : hint)); if (got && plain) { const e = l.lastElementChild as HTMLElement; e.onpointerenter = e.onclick = () => { air.classList.add('how'); how.textContent = words().didIt(plain); }; e.onpointerleave = () => air.classList.remove('how'); } if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
+    const W = g.world, l = mk('ul'), air = mk('div', 'air'), how = mk('i'); for (const x of W.wonders) { const got = g.got(x.id), [hint, plain] = clueOf(W.key, x.id) ?? [''], said = plain && (g.stuck > PLAIN || g.plain(x.id)); if (said && !got) g.close(x.id); l.append(mk('li', got ? '' : 'no', got ? lineOf(W.key, x) : said ? plain : hint)); if (got && plain) { const e = l.lastElementChild as HTMLElement; e.onpointerenter = e.onclick = () => { air.classList.add('how'); how.textContent = words().didIt(plain); }; e.onpointerleave = (q) => { if (q.pointerType !== 'touch') air.classList.remove('how'); }; } if (!got && g.far(x.id) > .15) { l.lastElementChild!.classList.add('tape'); (l.lastElementChild as HTMLElement).style.setProperty('--t', `${Math.round(g.far(x.id) * 100)}%`); } }
     const at = ORDER.indexOf(g.index), head = mk('h2', '', nameOf(g.index)), said = mk('div', 'said'), low = mk('div', 'low'); if (at >= 0) head.prepend(mk('b', '', String((at + 1) % 10)));
     const mine = g.save.tiles[W.key]?.length ?? 0, next = g.nextTread, n = g.treads; if (W.tesserae.length) air.append(arcs(mine), mk('span', '', words().tilesHere(mine, W.tesserae.length, n, next)));
     air.append(how); said.append(head, l, ...(g.save.found.coda ? [mk('div', 'end', words().total(g.carried))] : []), air, mk('p', '', performance.now() - this.recent.at < RECENT * 1000 ? this.recent.found ? words().foundLast(this.recent.s) : words().saidLast(this.recent.s) : words().point));
@@ -181,8 +194,13 @@ export class Ui {
   /** To watch instead of walk, what A and D do, and the way back to the beginning. That asks once, and what it offers first is to leave everything as it is. */
   private again() {
     const p = document.createElement('p'), line = (text: string, f: () => void, c = '') => Object.assign(document.createElement('button'), { textContent: text, onclick: f, className: c }); p.className = 'again';
-    const w = words().again, ask = () => { const keep = line(w.keep, rest); p.replaceChildren(w.ask, keep, line(w.over, () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, old = before(), rest = () => p.replaceChildren(line(g.watch.on ? w.walk : w.watch, () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), line(g.input.steps ? w.aside : w.turn, () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), line(w.keys, () => this.help()), ...(g.watch.on ? [] : [line(w.over, ask), ...(old ? [line(w.before(old.plates.length), () => g.bringBack())] : [])]), line(w.about, () => this.about(), 'who'));
+    const w = words().again, ask = () => { const keep = line(w.keep, rest); p.replaceChildren(w.ask, keep, line(w.over, () => this.g.startOver(), 'sure')); keep.focus(); }, g = this.g, old = before(), rest = () => p.replaceChildren(line(g.watch.on ? w.walk : w.watch, () => { this.toggle(false); if (g.watch.on) g.watch.end(); else this.sit(); }), ...(g.input.touch ? this.hands(line) : [line(g.input.steps ? w.aside : w.turn, () => { g.input.aside = g.save.aside = !g.input.steps; g.persist(); rest(); }), line(w.keys, () => this.help())]), ...(g.watch.on ? [] : [line(w.over, ask), ...(old ? [line(w.before(old.plates.length), () => g.bringBack())] : [])]), line(w.about, () => this.about(), 'who'));
     rest(); return p;
+  }
+  /** What the other keys do, as lines in the folio for somebody who has none. */
+  private hands(line: (text: string, f: () => void) => HTMLButtonElement) {
+    const g = this.g, w = words().hands, key = (code: string) => () => { this.toggle(false); g.input.tap(code); }, root = document.documentElement;
+    return [line(w.door, key('KeyH')), ...(g.printable ? [line(w.print, key('KeyP'))] : []), line(w.sound, () => g.input.tap('KeyM')), ...(document.fullscreenEnabled ? [line(w.full, () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.requestFullscreen().catch(() => {}); })] : []), line(w.help, () => this.help())];
   }
   /** Only a finished plate can be printed, and the place behind the last one. */
   print() { const g = this.g; if (g.printable) g.print = !g.print ? 'ink' : g.print === 'ink' && g.framed ? 'negative' : ''; }
@@ -192,7 +210,7 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; this.pad.update(); if (g.input.touch && g.print && g.input.jump) { g.input.jump = false; this.print(); } this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', words().folio);
     if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.sheet.shown && g.finished(g.world.key) ? words().ledSheet : words().led); else this.once('tile way', words().ledTile); } if ((g.lured || g.asked) && g.across) { this.once('across', words().across); }

@@ -52,6 +52,7 @@ export const nl: Words & { lines: Lines } = {
   eleventh: { pencil: 'Een elfde vel, nog in potlood. Het is voor wie ze alle tien afmaakt.', draws: 'Een elfde vel. Het tekent zichzelf terwijl jij loopt.', left: (n) => `Het elfde vel tekent zichzelf terwijl jij loopt. Nog ${COUNT[n].toLowerCase()} ${n > 1 ? 'prenten' : 'prent'} te gaan.` },
   again: { ask: 'Je begint dan met niets. Wat je gevonden hebt wordt opgeborgen, en je kunt het hier weer terughalen.', keep: 'Alles houden', over: 'Opnieuw beginnen', walk: 'Zelf lopen', watch: 'Achterover leunen en kijken', aside: 'A en D stappen opzij', turn: 'A en D draaien de blik', keys: 'Wat de toetsen doen', before: (n) => `Terug naar het vorige spel${n ? `, ${n} ${n > 1 ? 'prenten' : 'prent'}` : ''}`, about: 'Over dit spel' },
 
+  hands: { lamp: 'De lamp', folio: 'De map', door: 'Terug naar de deur', print: 'Deze prent afdrukken', sound: 'Geluid aan of uit', full: 'Schermvullend', help: 'Wat de vingers doen' },
   by: 'Gemaakt door Claude',
   about: {
     imagination: ['Over verbeelding',
