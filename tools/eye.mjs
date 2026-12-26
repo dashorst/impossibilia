@@ -7,7 +7,7 @@ const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); retur
 if (SHOTS) mkdirSync(SHOTS, { recursive: true }); let sum = 0;
 for (const w of W) { const { browser, page } = await open({ w, width: 400, height: 225 });
   const r = await page.evaluate(async ({ MIN, SHOTS, FILM, FROM, WAY, acts }) => {
-    const g = game, k = g.walker, o = g.orbit, gl = g.pipe.gl.getContext(), V = k.pos.constructor, H = g.canvas.height, WD = g.canvas.width, F = 1 / 60; g.sheet.call = () => {}; g.pipe.adaptive = false; o.intro = 0;
+    const g = game, k = g.walker, o = g.orbit, gl = g.pipe.gl.getContext(), V = k.pos.constructor, H = g.canvas.height, WD = g.canvas.width, F = 1 / 60; g.pipe.adaptive = false; o.intro = 0;
     const KEY = { shift: 'ShiftLeft', space: 'Space' }, code = (c) => KEY[c] ?? `Key${c.toUpperCase()}`, key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: code(c) })), a = new Uint8Array(WD * H * 4), b = new Uint8Array(WD * H * 4), c = new Uint8Array(WD * H * 4);
     const px = (q) => { g.draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, WD, H, gl.RGBA, gl.UNSIGNED_BYTE, q); }, skin = (on) => g.avatar.root.traverse((q) => { if (q.isMesh) q.material.visible = on; }), apart = (p, q, lim) => { let n = 0; for (let j = 0; j < p.length; j += 4) if (Math.abs(p[j] - q[j]) + Math.abs(p[j + 1] - q[j + 1]) + Math.abs(p[j + 2] - q[j + 2]) > lim) n++; return n; };
     const ray = (x, y) => new V(x, y, .5).unproject(o.cam).sub(o.cam.position).normalize(), C = () => g.world.collider;

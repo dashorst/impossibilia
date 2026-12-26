@@ -3,7 +3,7 @@
 import { open } from './harness.mjs';
 const rates = (process.argv[2] ?? '60,120').split(',').map(Number); let bad = 0;
 await Promise.all(rates.flatMap((hz) => [0, 1, 2, 3].map(async (e) => { const { browser, page, errors } = await open({ w: 1, width: 160, height: 90 });
-  const r = await page.evaluate(async ({ hz, e }) => { const g = game, k = g.walker, V = k.pos.constructor, W = g.world, dt = 1 / hz, P = () => W.debug.place, up = new V(0, 1, 0), to = W.spawn.p.clone().setY(0).normalize().negate(); g.sheet.call = () => {}; g.orbit.intro = 0; g.wonder = () => {};
+  const r = await page.evaluate(async ({ hz, e }) => { const g = game, k = g.walker, V = k.pos.constructor, W = g.world, dt = 1 / hz, P = () => W.debug.place, up = new V(0, 1, 0), to = W.spawn.p.clone().setY(0).normalize().negate(); g.orbit.intro = 0; g.wonder = () => {};
     const run = (wish, s) => { g.script = () => ({ wish: wish.clone(), run: false, jump: false }); for (let i = 0; i < s * hz; i++) g.update(dt); };
     // onto the first landing on foot, and from there it is put where it is wanted
     const land = () => { g.put(W.spawn.p.clone(), to, up); g.script = () => ({ wish: to.clone(), run: false, jump: false }); let i = 0; while (P()?.on !== 'landing' && i++ < 30 * hz) g.update(dt); };

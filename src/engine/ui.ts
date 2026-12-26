@@ -1,9 +1,8 @@
 import { DOZEN, frame, KEYS, type Game } from './game';
-import { FOLIO, ORDER, PLATES } from './world';
+import { FOLIO, ORDER, plateOf, PLATES } from './world';
 import { folioIcon, lampIcon, Pad } from './pad';
 import { clueOf, forFingers, lang, LANGS, lineOf, nameOf, onSpeak, speak, words, type Lang } from '../lang';
 import { before, type Explained } from './save';
-import { plateOf } from './sheet';
 import { PROMPT } from '../lang/prompt';
 import { Keyboard } from './keyboard';
 import { Tally } from './tally';
@@ -74,7 +73,6 @@ export class Ui {
     g.on('loading', (e) => this.measure(e.part)); g.canvas.addEventListener('pointerdown', () => { this.clicks++; });
     g.on('wonder', (e) => this.now(e.line));
     g.on('complete', (e) => { this.later = { in: 7, a: words().complete(e.count), b: this.onward() }; this.once('print', words().stitched); });
-    g.on('sheet', (e) => { if (e.index >= PLATES) this.say(words().sheetLast); else this.once('sheet', words().sheet(nameOf(e.index))); });
     g.on('tell', (e) => this.lamp(e.line));
     g.on('gate', (e) => this.say(e.index >= PLATES ? words().gateLast : words().gate(nameOf(e.index))));
     g.on('wedged', () => this.say(words().wedged));
@@ -214,7 +212,7 @@ export class Ui {
     const g = this.g; this.pad.update(); if (g.input.touch && g.print && g.input.jump) { g.input.jump = false; this.print(); } this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', words().folio);
-    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.sheet.shown && g.finished(g.world.key) ? words().ledSheet : words().led); else this.once('tile way', words().ledTile); } if ((g.lured || g.asked) && g.across) { this.once('across', words().across); }
+    if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.ahead && g.finished(g.world.key) ? words().ledGate : words().led); else this.once('tile way', words().ledTile); } if ((g.lured || g.asked) && g.across) { this.once('across', words().across); }
     if (g.stuck > PLAIN && this.told('folio') && g.index < PLATES && !g.finished(g.world.key)) this.once('more', words().more);
     if (this.wet > 0 && (this.wet -= dt) <= 0) this.ttl.classList.remove('paper');
     if (this.t > 0 && (this.t -= dt) <= 0) this.ttl.style.opacity = '0';

@@ -5,7 +5,7 @@ const out = process.argv[2], PARTS = 4, bad = [], sum = { eyes: 0, left: 0, spar
 await Promise.all(Array.from({ length: PARTS }, async (_, part) => {
   const { browser, page, errors } = await open({ w: 3, width: 480, height: 300 });
   const r = await page.evaluate(({ part }) => {
-    const g = game, k = g.walker, o = g.orbit, W = g.world, V = k.pos.constructor, dt = 1 / 60, gl = g.pipe.gl, res = { eyes: 0, left: 0, spare: 0, bad: [], pics: [] }; g.sheet.call = () => {}; o.intro = 0; g.pipe.adaptive = false; g.update(dt);
+    const g = game, k = g.walker, o = g.orbit, W = g.world, V = k.pos.constructor, dt = 1 / 60, gl = g.pipe.gl, res = { eyes: 0, left: 0, spare: 0, bad: [], pics: [] }; o.intro = 0; g.pipe.adaptive = false; g.update(dt);
     const sides = W.debug.sides, T = 3, R = 5, N = 30, cam = o.cam, w = 240, h = 150, rt = new g.pipe.ldr.constructor(w, h, { depthBuffer: true }), px = [0, 1].map(() => new Uint8Array(w * h * 4));
     // the scene alone, without the print: that moves by itself
     const shot = (to) => { gl.setRenderTarget(rt); gl.clear(true, true, true); gl.render(W.scene, cam); gl.readRenderTargetPixels(rt, 0, 0, w, h, to); return to; };

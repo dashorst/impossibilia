@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Collider } from '../engine/collider';
+import { PAVING } from '../engine/covers';
+import { Gate, roundFrame, upright } from '../engine/gate';
 import { Geo } from '../engine/geo';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { Laid, type Lay } from '../engine/laid';
@@ -295,6 +297,13 @@ export function discWorld(game: Game): World {
   const home5 = (gm: Game) => { if (!gm.got('five')) lift(gm, stretch(sides === 5 ? been.slice(-6) : [...been.slice(-5), { w: word, at: local() }])); gm.wonder('five'); };
 
   const collider = new Collider();
+  // between two columns of the first nave, turned a little towards whoever begins there. It is kept as two places of the first tile, and stands where those are seen
+  const door = (() => {
+    const from = inverse(view), P: C = [-3.3 / DISC, 5.5 / DISC], Q: C = [P[0] - .82 * 1e-3, P[1] + .57 * 1e-3], a = apply(from, P), b = apply(from, Q), one = new THREE.Matrix4(), at = new V3(), into = new V3(), up = new V3(0, 1, 0), q = new Geo(62), r = 1.35, mid = 1.35;
+    q.paint({ color: '#1b3f9c', rough: .35, vary: .05, collide: false }); roundFrame(q, r, mid, .22, .32); q.with({ color: '#e2ac4c', rough: .25, vary: 0 }, () => { roundFrame(q, r - .01, mid, .045, .38); roundFrame(q, r + .2, mid, .05, .38); for (let i = 0; i < 5; i++) { const t = PI / 2 + i * TAU / 5; for (const z of [-.18, .18]) q.sphere(.06, cos(t) * (r + .11), mid + sin(t) * (r + .11), z, 10); } q.box(1.9, .09, .62, 0, 0, 0, .03); q.box(1.3, .16, .5, 0, 0, 0, .03); });
+    const copies = () => { const f = then(view, isoOf([...word].reverse())), p = apply(f, a), n = apply(f, b), s = 1 - p[0] ** 2 - p[1] ** 2; if (!(s > .01)) return []; into.set(n[0] - p[0], 0, n[1] - p[1]).normalize(); one.copy(upright(at.set(p[0] * DISC, 0, p[1] * DISC), into, up)).scale(new V3(s, s, s)); return [one]; };
+    return new Gate({ at: new V3(), into: new V3(0, 0, 1), r, mid, cover: PAVING, frame: [q.build(), inkMaterial(ws, {})], copies }, scene);
+  })();
   const world: World = {
     key: 'disc', slides: () => true, name: 'The Disc Without Edge', shader: ws, scene, collider, lamps, tesserae, route, leads: () => lead, footing: { mode: 'fixed', edge: 'hold' },
     wonders: [
@@ -307,7 +316,10 @@ export function discWorld(game: Game): World {
     ],
     look: { ...LOOK, sunDir: [.34, .86, .38], sunColor: '#d8f3e4', sunPower: 2.1, skyAmb: '#1f5f92', midAmb: '#16386a', lowAmb: '#0c1640', ambPower: .5, fogColor: '#0a2a55', fog: [.011, .02, 0, .12], mist: [0, 0, .1, .02], shafts: .55, exposure: 1, contrast: 1.08, saturation: 1.12, shadowTint: '#cfd8ff', highTint: '#fff2dc', bloom: .5, hatch: .5, outline: .42, vignette: .5, aoTint: '#06102e', aoRadius: 1.8, paper: '#e6e2cf', ink: '#0b1734' },
     cam: { ...CAM, start: 9.5, max: 110, pitch: .16, minPitch: -.42, sill: .35, focusFrom: 18, focusTo: 64 },
-    spawn: { p: new V3(), fwd: new V3(0, 0, 1) }, tileColor: '#2f9aa8', tileGlow: '#ff6a1e',
+    spawn: { p: new V3(), fwd: new V3(0, 0, 1) }, gate: door,
+    /** The plane comes under whoever steps out of the gate, and they look along +z as always. */
+    comes(gm, p, fwd) { reset(); const from = inverse(view), a: C = [p.x / DISC, p.z / DISC], b: C = [a[0] + fwd.x * .01, a[1] + fwd.z * .01]; stand(apply(from, a), apply(from, b)); settle(); home = { w: word, at: local() }; gm.walker.place(new V3(), new V3(0, 0, 1)); return true; },
+    tileColor: '#2f9aa8', tileGlow: '#ff6a1e',
     tile: [[0, -1], [.36, -.5], [.95, -.31], [.59, .19], [.59, .81], [0, .62], [-.59, .81], [-.59, .19], [-.95, -.31], [-.36, -.5]],
 
     move(gm: Game, wish, run, jump, dt) {
@@ -318,13 +330,14 @@ export function discWorld(game: Game): World {
       // stones live in tile coordinates; only those of the nearest tiles are carried over and compared
       const near: { x: number; z: number; r: number }[] = []; for (let i = 0; i < tiles.length && tiles[i].d < 1.9; i++) { const f = then(view, tiles[i].iso), c = MIDDLE[gardenOf(kind(word) ^ tiles[i].k)]; const see = (w: C, r: number) => { const p = apply(f, w), x = p[0] * DISC, z = p[1] * DISC; if (hypot(x, z) < r + 2) near.push({ x, z, r: r * (1 - p[0] ** 2 - p[1] ** 2) }); }; for (const s of solids) see(s.w, s.r); if (c) see([0, 0], c); }
       const n = max(1, Math.ceil(k.vel.length() * dt / .1)); for (let i = 0; i < n; i++) { k.pos.addScaledVector(k.vel, dt / n); for (const s of near) { const x = k.pos.x - s.x, z = k.pos.z - s.z, d = hypot(x, z), R0 = s.r + .32; if (d < R0) { k.pos.x += x / d * (R0 - d); k.pos.z += z / d * (R0 - d); const v = (k.vel.x * x + k.vel.z * z) / d; if (v < 0) { k.vel.x -= v * x / d; k.vel.z -= v * z / d; } } } }
-      k.speed = hypot(k.pos.x, k.pos.z) / max(dt, 1e-4); k.travelled += k.speed * dt; if (k.speed < .05) k.speed = 0;
+      door.holds(gm, k.pos); k.speed = hypot(k.pos.x, k.pos.z) / max(dt, 1e-4); k.travelled += k.speed * dt; if (k.speed < .05) k.speed = 0;
     },
     /** The walker has stepped off the centre: bring the plane back under them. Camera and cloth come along. */
     wrap(gm: Game) {
       const p = gm.walker.pos, r = hypot(p.x, p.z); if (r < 1e-9) return null; view = unit(then(slide(-2 * Math.atanh(r / DISC), Math.atan2(p.z, p.x)), view)); settle(); return M.makeTranslation(-p.x, 0, -p.z);
     },
-    placed(gm: Game) { gm.walker.pos.set(0, 0, 0); reset(); gm.walker.fwd.set(0, 0, 1); },
+    /** Told from where one begins. */
+    placed(gm: Game) { const k = gm.walker, p = k.pos.clone().setY(0), f = k.fwd.clone().setY(0).normalize(); k.pos.set(0, 0, 0); reset(); if (p.length() > .05) world.comes!(gm, p, f); k.fwd.set(0, 0, 1); },
 
     update(gm: Game, dt) {
       if (gm.finished('disc')) swell.value += dt;

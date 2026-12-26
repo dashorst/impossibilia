@@ -29,7 +29,7 @@ const run1 = async ([name, js]) => {
   const r = await page.evaluate(async ({ name, js }) => {
     const g = game, k = g.walker, o = g.orbit, A = g.world.at, W = A.well, V = k.pos.constructor, HZ = 1 / 60, el = g.canvas, id = name.split(':')[0];
     let t = 0, found = 0, tape = 0, low = 1, dropped = 0, off0 = 0, gone = 0, seen = 0, worst = 1; const down = new Set();
-    g.on('wonder', (e) => { if (e.id === id && !found) found = t; }); g.sheet.call = () => {}; o.intro = 0;
+    g.on('wonder', (e) => { if (e.id === id && !found) found = t; }); o.intro = 0;
     const key = (c) => { if (!down.has(c)) { down.add(c); dispatchEvent(new KeyboardEvent('keydown', { code: c })); } }, off = (...c) => { for (const x of c.length ? c : [...down]) { down.delete(x); dispatchEvent(new KeyboardEvent('keyup', { code: x })); } }, tap = (c) => { dispatchEvent(new KeyboardEvent('keydown', { code: c })); dispatchEvent(new KeyboardEvent('keyup', { code: c })); };
     const drag = (x, y) => { el.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'pen' })); dispatchEvent(new PointerEvent('pointermove', { movementX: x, movementY: y })); dispatchEvent(new PointerEvent('pointerup')); }, wheel = (d) => { for (let i = 0; i < Math.abs(d) / 100; i++) dispatchEvent(new WheelEvent('wheel', { deltaY: 100 * Math.sign(d), cancelable: true })); };
     const run = async (s) => { for (let i = 0; i < s * 60; i++) { g.update(HZ); t += HZ; tape = Math.max(tape, g.paid); const up = o.up.dot(k.up); off0 = up < .6 ? off0 + HZ : 0; dropped = Math.max(dropped, off0); const p = k.pos.clone().addScaledVector(k.up, .9).project(o.cam); seen++; if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) gone++; } if ((t | 0) % 20 === 0) await new Promise((r) => setTimeout(r, 0)); };

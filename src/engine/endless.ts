@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Collider, makeBvh, type Body, type Hit } from './collider';
-import { sent } from './cells';
+import { lattice, sent } from './cells';
 import { COMMON } from './glsl';
 import type { WorldShader } from './material';
 import { LAYER, type Pipeline } from './pipeline';
@@ -219,3 +219,6 @@ export class Swarm {
   end() { sent(this.mesh, this.n); }
 }
 const WHITE = new THREE.Color(1, 1, 1);
+
+/** Something at p as it is seen in a world that is a 3-torus: the copy nearest to the walker first, and those in the cubes around it. */
+export function everywhere(p: THREE.Vector3, L: number) { const off = lattice(L, 1).map((m) => new THREE.Vector3().setFromMatrixPosition(m)).sort((a, b) => a.lengthSq() - b.lengthSq()), all = off.map(() => new THREE.Matrix4()), by = new THREE.Vector3(); return (g: Game) => { fold(p, g.walker.pos, L, by).sub(p); all.forEach((m, i) => m.makeTranslation(by.x + off[i].x, by.y + off[i].y, by.z + off[i].z)); return all; }; }

@@ -27,13 +27,11 @@ export const en = {
 
   // ---- said in the picture
   complete: (n: number) => n < 10 ? `All found: the ${ORDINAL[n - 1]} of ten plates` : 'All found: the last of ten plates',
-  onward: (name: string, key: number) => `${name} hangs in the air near you. Walk into it, or press ${key}.`,
-  onwardLast: 'One more sheet hangs in the air near you. Walk into it.',
+  onward: (name: string, key: number) => `The gate leads to ${name}. Walk in, or press ${key}.`,
+  onwardLast: 'The gate leads to one more place.',
   stitched: 'This plate is stitched on your cloak now, and P prints it.',
-  sheet: (name: string) => `${name} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`,
   gate: (name: string) => `The gate stands open. ${name} lies behind it. H puts you in front of it.`,
   gateLast: 'All ten places are finished. The gate leads to one more.',
-  sheetLast: 'One more sheet hangs in the air near you. Keep walking into it.',
   wedged: 'H goes back to the start.',
   reeled: 'The tape has run back. The folio shows what it was measuring, and how far you came.',
   tile: 'Twelve tiles lie in every place. Every four of them give you a jump in the air there.',
@@ -41,14 +39,14 @@ export const en = {
   dozen: 'Twelve tiles in all. From now on they hold a jump in the air wherever you go.',
   tooFew: (have: number, more: number, then: number) => `${have ? `That was ${jumps(have)}` : 'You cannot jump in the air here yet'}. ${tiles(more)} here ${bring(more, have, then)}.`,
   twelve: (prints: boolean) => `All twelve. You can keep jumping in the air here for as long as you like, and they frame the print of this plate${prints ? ': P, and P again for white on black' : ''}.`,
-  aim: { none: 'There is nothing left here for your lamp to look for.', rest: 'Your lamp stays with you now, and looks for nothing. G wakes it.', tiles: (left: number) => `Your lamp looks for tiles: ${left === 1 ? 'one' : left} to go here, with small ones climbing out of each. G for something else.`, wonders: 'Your lamp looks for something you have not found yet. G for something else.', sheet: 'Your lamp looks for the sheet to the next place. G for something else.' },
+  aim: { none: 'There is nothing left here for your lamp to look for.', rest: 'Your lamp stays with you now, and looks for nothing. G wakes it.', tiles: (left: number) => `Your lamp looks for tiles: ${left === 1 ? 'one' : left} to go here, with small ones climbing out of each. G for something else.`, wonders: 'Your lamp looks for something you have not found yet. G for something else.', gate: 'Your lamp looks for the gate to the next place. G for something else.' },
   sit: 'Sit as long as you like. Any step gets you up again.',
   near: (clue: string) => `Here. ${clue}`,
   close: ['Ten plates, sixty impossibilities.', 'None of it can be built.'],
   watch: 'Sit back. The walker knows the way. Drag and scroll to look round, and any key hands it to you.',
   dry: 'The gate is shut, and the canal below it runs dry. Watch how far that goes.',
   folio: 'The folio, under Tab, has a word about everything that is still to be found here.', more: 'Still looking? Press Tab: the hints there are plainer now.',
-  led: 'Your lamp leans towards something you have not found yet. It will do so now and then. G has it lead you all the way.', ledSheet: 'Your lamp leans towards the sheet to the next place. It will do so now and then. G has it look for something else.', ledTile: 'Your lamp leans towards the nearest tile. It will do so now and then. G has it lead you all the way.',
+  led: 'Your lamp leans towards something you have not found yet. It will do so now and then. G has it lead you all the way.', ledGate: 'Your lamp leans towards the gate to the next place. It will do so now and then. G has it look for something else.', ledTile: 'Your lamp leans towards the nearest tile. It will do so now and then. G has it lead you all the way.',
   across: 'What it leans towards now is on the other side of the wall. It leads you to the way through.',
 
   // ---- keys drawn on the screen, and the board with all of them
@@ -57,7 +55,7 @@ export const en = {
   board: { title: 'What the keys do', forward: 'forward', back: 'back', turnLeft: 'turn left', turnRight: 'turn right', stepLeft: 'step left', stepRight: 'step right', lookLeft: 'look left', lookRight: 'look right', lookUp: 'look up', lookDown: 'look down', closer: 'closer', further: 'further', print: 'print', lamp: 'the lamp', door: 'the start', card: 'this card', silence: 'silence', run: 'run', places: 'places, hints', jump: 'jump', jumpAgain: 'jump, and again in the air', drag: 'Drag to look round.', scroll: 'Scroll to step back and see it whole.', tryThem: 'Try them, they light up. A click on this card puts it away.' },
 
   // ---- how far somebody is
-  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', sheet: 'All found. Walk into the hanging sheet to go on', any: 'All found. The number keys go anywhere', gate: 'All found. The gate leads on', press: (key: number) => `All found. Press ${key} to go on` },
+  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', gate: 'All found. The gate leads on', },
 
   // ---- the folio
   card: (name: string, found: number, t: number) => `${name}: ${found} of 6 found, ${t} of 12 tiles`,

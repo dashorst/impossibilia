@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Collider } from '../engine/collider';
+import { LOUVRES } from '../engine/covers';
 import { Echo } from '../engine/echo';
 import { bush, leafMaterial } from '../engine/flora';
 import type { Game } from '../engine/game';
+import { besides, Gate, roundFrame, upright } from '../engine/gate';
 import { Geo } from '../engine/geo';
 import { SKY_DEFAULT } from '../engine/glsl';
 import { bench, flight, rock } from '../engine/kit';
@@ -200,10 +202,17 @@ export function townWorld(game: Game): World {
     ...go(along(220, -12, 1), ...lane(220, false), along(196, 0, -1), to(196, 0, .1), along(175, 0, -1), to(171.6, 2.6), to(170.6, 3.3), wait(4), to(166, 1.4), to(159.4, 2.3, .3), wait(5), to(152, 3.4, .1), along(118, 0, -1), ...lane(118, true), along(100, -12, -1), to(100, -12, .1), along(30, -12, -1), ...lane(30, false), along(280, 0, -1, got('in'))),
   ];
 
+  // on the belvedere where one begins, in the measure of who stands there, and so once in every turn of the town
+  const begin = { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate().applyAxisAngle(V3(0, 1, 0), .75) }, gate = (() => {
+    const { at: p, into } = besides(begin, [-3.5, 1], [-.26, .97]), x = angleOf(p) * R0; p.y = at(x, 0, street(x)).y; const s = Math.exp(B * angleOf(p)), Q = upright(p, into, V3(0, 1, 0)).scale(V3(s, s, s)), all = [0, 1, 2, 3].map(() => new THREE.Matrix4()), near = V3(), q = new Geo(62), r = 1.35, mid = 1.35;
+    q.paint({ color: '#f3efe6', vary: .03, rough: .8, collide: false }); roundFrame(q, r + .05, mid, .26, .4); q.with({ color: '#1f5fb4' }, () => { roundFrame(q, r, mid, .055, .3); for (const e of [-1, 1]) q.at(0, 0, e * .2, () => roundFrame(q, r + .27, mid, .045, .03)); }); for (const e of [-1, 1]) { q.box(.5, .9, .5, e * (r + .2), 0, 0, .05); q.with({ color: '#1f5fb4' }, () => q.box(.56, .07, .56, e * (r + .2), .9, 0, .02)); }
+    const copies = (g: Game) => { const l = (n: number) => { near.copy(p).applyMatrix4(G(n)); return near.distanceTo(g.walker.pos) / RATIO ** n; }; [-2, -1, 0, 1].sort((a, b) => l(a) - l(b)).forEach((n, i) => all[i].copy(G(n)).multiply(Q)); return all; };
+    return new Gate({ at: V3(), into: V3(0, 0, 1), r, mid, cover: LOUVRES, frame: [q.build(), inkMaterial(ws, {})], copies, many: 4 }, scene, collider);
+  })();
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, leads: (g) => ({ ball: ball.flying || ball.size ? null : ball.place, giant: spotBy(g.walker.pos, 262, 5.2), fountain: spotBy(g.walker.pos, FOUNTAIN.x, FOUNTAIN.z) }), copies: [-2, -1, 0, 1].map(G), look: LOOKS,
     cam: { ...CAM, hollow: true, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
-    spawn: { p: at(VIEW, -.9, street(VIEW)), fwd: outward(VIEW).negate().applyAxisAngle(V3(0, 1, 0), .75) },
+    spawn: begin, gate,
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker, before = Math.atan2(-k.pos.z, k.pos.x); k.scale = size(); wish = lookIn(gm, wish, jump, dt); if (!rescue.step(k, 0, dt)) k.step(collider, wish, run, jump, dt);

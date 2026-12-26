@@ -1,4 +1,4 @@
-// node tools/plates.mjs [worlds] ; the picture of every place, for the folio and for the sheet that leads there: public/plates/<n>.jpg, and how it is cut into the cards that lie in the page there: <n>.webp
+// node tools/plates.mjs [worlds] ; the picture of every place, for the folio: public/plates/<n>.jpg, and how it is cut into the cards that lie in the page there: <n>.webp
 // Red, green and blue say what is on the first card, on the first two and on the first three. The rest is on the last. Every card holds about as much of the picture, and its edge goes where it is half.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { open } from './harness.mjs';

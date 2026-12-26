@@ -4,7 +4,7 @@ const ws = process.argv[2] ? process.argv[2].split(',').map(Number) : Array.from
 await Promise.all(ws.map(async (w) => {
   const { browser, page, errors } = await open({ w, width: 480, height: 270 });
   const r = await page.evaluate(async () => {
-    const g = window.game, k = g.walker, V = k.pos.constructor, W = g.world; g.pipe.adaptive = false; g.sheet.call = () => {}; g.orbit.intro = 0; for (let i = 0; i < 300; i++) g.update(1 / 60);
+    const g = window.game, k = g.walker, V = k.pos.constructor, W = g.world; g.pipe.adaptive = false; g.orbit.intro = 0; for (let i = 0; i < 300; i++) g.update(1 / 60);
     let s = 41 + g.index; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, have = (n) => { g.save.tiles[W.key] = Array.from({ length: n }, (_, i) => i); }, steps = []; let up = 0; const was = g.stepUp.bind(g); g.stepUp = () => { up++; was(); };
     for (const n of [0, 4, 8, 12]) { have(n); g.home(); for (let i = 0; i < 200; i++) g.update(1 / 60); up = 0; let t = 0; g.script = () => ({ jump: true }); g.update(1 / 60); g.script = () => ({ jump: t % 20 === 0 }); for (t = 1; t < 60 * 4 && (!k.grounded || t < 5); t++) g.update(1 / 60); steps.push(up); g.script = () => ({}); for (let i = 0; i < 400; i++) g.update(1 / 60); }
     // a minute of wandering through the air, six times

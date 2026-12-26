@@ -38,8 +38,6 @@ export interface World {
   route?: Leg[];
   /** Symmetries under which the tesserae repeat, identity included. */
   copies?: THREE.Matrix4[];
-  /** The same place again on every side of it, in a world without an end that repeats its tiles itself. The sheet to the next place hangs in each of them, or whoever walks over the seam would leave it behind. */
-  around?: THREE.Matrix4[];
   /** Per-frame life of the world. Runs after the walker moved and before drawing. */
   update?(g: Game, dt: number): void;
   /** A symmetry to apply to walker, camera and companions this frame, or null. Must leave the picture unchanged. */
@@ -54,6 +52,8 @@ export interface World {
   again?(g: Game): void;
   /** The walker was put somewhere from outside (spawn, tests). Drop any private idea of where they are. */
   placed?(g: Game): void;
+  /** Puts somebody who comes out of the gate at p, where the place moves under them and p is not where they stay. Says whether it did. */
+  comes?(g: Game, p: THREE.Vector3, fwd: THREE.Vector3): boolean;
   /** Last word on the camera, after the orbit. */
   camera?(g: Game, dt: number): void;
   /** Replaces the single opaque draw (portals). */
@@ -76,6 +76,8 @@ export interface World {
   /** Seconds of falling after which the walker is taken to be lost and comes back in from above. 2.2 unless the world has a longer fall in it. */
   fall?: number;
 }
+/** A picture of every place, for the folio. */
+export const plateOf = (i: number) => `plates/${i + 1}.jpg`;
 /** Worlds 0 to 9 are plates: they have a key, a place in the folio and a band on the cloak. What comes after them is where they lead, is never finished itself and opens when all ten are. */
 export const PLATES = 10;
 /** The page on which all of them are printed is a place as well. It comes before the first and after the last of them. */

@@ -16,7 +16,8 @@ await page.evaluate(({ shots }) => {
   g.on('wonder', (e) => note('wonder', e.id)); g.on('tessera', (e) => note('tessera', e.index));
   const next = () => { leg++; legT = still = aside = 0; best = Infinity; from = null; };
   const give = (why) => { failed.push({ leg, why, at: where() }); next(); };
-  g.sheet.call = () => {};   // a route is walked blind, and the way to the next place may hang across it
+    // a route is walked blind, and a gate may stand across it
+  W.gate && (W.gate.detour = true);
   g.script = () => {
     for (let guard = 0; guard < 8 && leg < legs.length; guard++) {
       const L = legs[leg], p = g.walker.pos; legT += dt; let press;

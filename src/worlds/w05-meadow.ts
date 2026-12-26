@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Foldwings, Wickstilt, type Ground } from '../creatures/creatures';
 import { Cells } from '../engine/cells';
 import { Collider } from '../engine/collider';
+import { PETALS } from '../engine/covers';
 import { leafMaterial, SWAY } from '../engine/flora';
+import { Gate, leaning, roundFrame } from '../engine/gate';
 import { Geo, arc } from '../engine/geo';
 import { bench, cypress, lantern, leafFold, rock, tree, windowBay, type TreeOpts } from '../engine/kit';
 import { Laid, type Lay } from '../engine/laid';
@@ -315,7 +317,12 @@ export function meadowWorld(game: Game): World {
   const wicks = ([[1.45, .6, 1, '#3b4a6e', 7], [2.06, -1, .9, '#6a3f52', 19], [.5, 3, .8, '#3d5f56', 31]] as const).map(([u, v, s, c, k]) => new Wickstilt(ws, point(u * pi, v), s, c, k)), nests = wicks.map((w) => w.pos.clone()); wicks.forEach((w, i) => { w.up.copy(normalAt([1.45, 2.06, .5][i] * pi, 0)); scene.add(w.root); lamps.push(w.lamp); });
   const flock = new Foldwings(ws, 46, { center: new V3(0, 0, 0), radius: 15, height: 13, colors: ['#fff6e6', '#ffd9b0', '#bcd3ff'], size: 1.1 }); scene.add(flock.mesh);
 
-  const collider = new Collider(new Float32Array([...tri, ...col.cpos])); 
+  // a hoop of willow with blossom in it stands beside the path
+  const sod = locate(new V3(7.87, -1.69, 30.62), new V3(-.176, .891, -.418)), rise = normalAt(sod.u, sod.v), onward = { at: point(sod.u, sod.v), up: rise, into: new V3(-.983, -.185, .019).addScaledVector(rise, -new V3(-.983, -.185, .019).dot(rise)).normalize(), r: 1.35, mid: 1.33, cover: PETALS };
+  { const q = new Geo(112), R2 = rng(5); q.paint({ color: '#7d5534', vary: .12, collide: false }); leaning(q, onward.at, onward.into, onward.up, () => { roundFrame(q, onward.r, onward.mid, .11, .14); for (const [k, h] of [[3, .11], [4, -.09]]) q.tube(Array.from({ length: 73 }, (_, i) => { const a = i / 72 * Math.PI * 2, w = onward.r + .06 + .055 * Math.cos(a * k * 5); return new V3(Math.cos(a) * w, onward.mid + Math.sin(a) * w, h * Math.sin(a * k * 5)); }), .032, 5);
+    for (let i = 0; i < 74; i++) { const a = R2() * Math.PI * 2, w = onward.r + .06 + (R2() - .3) * .16, z = (R2() - .5) * .3, big = .5 + R2() * .7; q.at(Math.cos(a) * w, onward.mid + Math.sin(a) * w, z, () => { if (R2() < .45) q.with({ color: ['#5f8a3a', '#7ba646', '#486f2f'][Math.floor(R2() * 3)] }, () => { for (let j = 0; j < 3; j++) q.at(0, 0, 0, () => q.extrude([[0, 0], [.07, .09], [.05, .2], [0, .27], [-.05, .2], [-.07, .09]], .012), 0, big, 0, j * 2.1 + a); }); else { const c = ['#fff4f0', '#f9c3d2', '#f3a4bb'][Math.floor(R2() * 3)]; q.with({ color: c }, () => { for (let j = 0; j < 5; j++) q.at(0, 0, 0, () => q.extrude([[0, .01], [.055, .07], [.06, .14], [0, .17], [-.06, .14], [-.055, .07]], .014), 0, big, 0, j * 1.257 + a); }); q.with({ color: '#f2c23e' }, () => q.sphere(.032 * big, 0, 0, z > 0 ? .02 : -.02, 6)); } }, z > 0 ? .25 : -.25); } }); add(q).userData.gate = true;
+    leaning(col, onward.at, onward.into, onward.up, () => { for (const s of [-1, 1]) col.hull(.34, 2.7, .34, s * (onward.r + .16), 0, 0); }); }
+  const collider = new Collider(new Float32Array([...tri, ...col.cpos])), gate = new Gate(onward, scene, collider);
   const T0 = .43 * pi, spawn = { p: point(T0, lane(T0)), up: normalAt(T0, lane(T0)), fwd: frame(T0).t };
   // ---- state ------------------------------------------------------------------------------------------------------------------------
   let here = locate(spawn.p, spawn.up), touch = 0, pulseU = 0, lookIn = 0, sunLeads = true, shade = 1, hour = sunAt(here.u), woke = game.finished('meadow') ? 1 : 0; const crowns = [0, 0]; /** The twin tree is being shown, and for how long both crowns have been in the picture. */ let twins = -1; /** Seconds somebody has stood still at the well. Below nought the eye has leant over it, and so long it does not do that again. */ let peer = 0;
@@ -340,6 +347,7 @@ export function meadowWorld(game: Game): World {
 
   const world: World = {
     key: 'meadow', name: 'The One-Sided Meadow', shader: ws, scene, collider, lamps, route,
+    gate,
     footing: { mode: 'cling', edge: 'hold', normal: (p, n) => { const q = locate(p, n); return n.copy(normalAt(q.u, q.v)); }, climb: () => false, round: false },
     leads: () => { const day = here.u > .5 * LAP && here.u < 1.5 * LAP ? -1 : 1, q = wellAt(day), t = crowns[0] ? 1 : 0; return { well: new V3(0, 0, 2.6).applyMatrix4(well.mouths[day > 0 ? 0 : 1].base), through: point(q.u, q.v), fence: point(here.u, W - 1), twin: point(TWIN.u + t * LAP, t ? -TWIN.v : TWIN.v) }; },
     wonders: [

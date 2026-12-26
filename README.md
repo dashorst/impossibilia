@@ -2,7 +2,7 @@
 
 # Impossibilia
 
-A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. Six impossibilities finish a place, and a sheet of paper with a picture of the next one appears nearby: keep walking into it. An eleventh place opens when all ten are finished.
+A third-person game in the browser about walking through ten places that cannot exist: a stair that climbs for ever, a canal that feeds its own waterfall, a strip with one side, a disc whose edge is never reached. Each place hides six impossibilities and twelve tiles. Six impossibilities finish a place, and after four of them the gate near its beginning is open: one sees the next place in it, and walks in. Its other side leads back. An eleventh place opens when all ten are finished.
 
 The mathematics is old (Penrose closure, tilings, recursion, curved space). The places, creatures, music and pictures are the game's own. [docs/DESIGN.md](docs/DESIGN.md) says what it is after, [docs/WORLD_GUIDE.md](docs/WORLD_GUIDE.md) how a world is built.
 
@@ -22,8 +22,8 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 | Scroll, or R F | step back until the whole structure is in view, or come closer |
 | 1 to 0 | go to another place |
 | Tab | the folio: what was found, and hints for what was not |
-| H | back to the start of this place, before the gate or the sheet that leads to the next one |
-| G | what the lamp looks for: tiles, wonders, the sheet to the next place, or nothing |
+| H | back to the gate of this place |
+| G | what the lamp looks for: tiles, wonders, the gate to the next place, or nothing |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
 | walk into a bench | sit down; any step gets you up again |
@@ -92,7 +92,6 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |
 | `tools/paper.mjs [wonders]` | Can somebody with only keys and a mouse reach the wonders of the Paper World, each in more than one way? |
 | `tools/twins.mjs [name…]` | The same for the Twin Labyrinths. |
-| `tools/sheet.mjs [worlds]` | Does the way to the next place appear, in sight and within reach, does it let go of whoever turns back, and take whoever walks on? |
 | `tools/air.mjs [worlds]` | How many steps in the air 0, 4, 8 and 12 tiles hold, whether whoever climbs the air comes down on solid ground, and whether they stay upright over the strip of world 5. |
 | `tools/town.mjs` | Does somebody with only keys and mouse find each wonder of the town in more than one way, and does holding W keep them going? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
@@ -109,7 +108,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |
 | `tools/mac/chrome.mjs`, `tools/mac/safari.swift` | How does the built game run on a Mac? They stand on their own and need only Node and Swift. |
 | `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
-| `tools/plates.mjs` | Makes the pictures of the places for the folio and the sheets, and how each is cut into the cards that lie in the page. |
+| `tools/plates.mjs` | Makes the pictures of the places for the folio, and how each is cut into the cards that lie in the page. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |
 
 ## Licence

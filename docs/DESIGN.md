@@ -55,13 +55,10 @@ What has to be kept up shows on the measuring tape: it pays out and glows as far
 count breaks. On the screen it is drawn for whoever stands and waits, and for whoever walks only half way, at three quarters and at the very end. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
 found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp helps as well: whoever has found nothing for a minute and a half sees it drift, for a moment once a minute, to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. In a finished place it points to the
-sheet described next, and once that has been left hanging for three quarters of a minute to the tiles that are left. G has it lead all the way,
-to tiles, wonders or the sheet, or stay at rest. A tile is drawn a little larger from afar, so that it stays something to be seen, and for whoever
-asked for tiles small ones climb out of every one that is left, up a winding stair that is seen over a wall. A minute after the fifth wonder, or as soon as the sixth is found, a
-sheet of paper with a picture of the next unfinished plate unrolls in the air nearby, which is the door to it: nobody has to
-find the last one to go on. It takes nobody along by accident: the paper gives way for a second to whoever keeps walking into it,
-pushes back whoever stops, and hangs only where there is room to go past. It stays where it hangs: it rolls up while the walker is
-more than thirty metres away, opens again when they come back, and moves near them only after two and a half minutes without them, or at once by the door for whoever goes back there with H. The number keys, the folio and these sheets follow one order (`ORDER`), which is not the order of the files: the
+gate that leads on, and for whoever stays three quarters of a minute longer to the tiles that are left. G has it lead all the way,
+to tiles, wonders or the gate, or stay at rest. A tile is drawn a little larger from afar, so that it stays something to be seen, and for whoever
+asked for tiles small ones climb out of every one that is left, up a winding stair that is seen over a wall. The gate to the next place opens with the fourth wonder, so nobody has to
+find the last two to go on. It is described further down. The number keys, the folio and the gates follow one order (`ORDER`), which is not the order of the files: the
 City and the Disc ask most of a walker and come late. Six wonders finish a plate. Its band is stitched on the cloak and its picture in the folio gets its
 colours. The twelve tiles are a second layer for who wants to stay. With every fourth, which holds a step more in the air, the tiles of that plate go once round
 whoever picks it up, with a small star for each one still missing. What they are for is jumping in the air, and that has to be plain. The folio draws them as three arcs of four, a jump each, and says in words how many
@@ -132,14 +129,16 @@ side somebody is on.
 
 ## The gates
 
-They take the place of the hanging sheet. The Stair, the Canal, the House and the Paper World have one, near where one begins and beside the way, and there no sheet hangs any more. The
-other six still have theirs. A gate leads to the next place that is not finished, and after the tenth to *What It Comes To*.
+Every plate has one, near where one begins and beside the way. It leads to the next place that is not finished, and after the tenth to *What It Comes To*. A sheet of paper that unrolled near the walker used to
+do that. It covered what one was looking at, and it was the same everywhere.
 
 Each is built of what its place is made of, and each has something else in the way (`covers.ts`), a quarter less of it with every find: the treads of a winding stair, a moon that is eclipsed,
-a case of books that loses a shelf at a time, a sheet that tears. With four finds nothing is left of it and one can walk in.
+a case of books that loses a shelf at a time, a sheet that tears, blossom, louvres, the cells of two mazes, the pavement of the Disc from its rim inwards, a roller shutter, frost. With four finds nothing is left of it and one can walk in.
 
 A gate has two sides. That was the front, which leads on. The other side leads back to where somebody came from, with nothing in the way, or to the place before this one for whoever has
 not come through a gate. So it is the door they came in by as well: they step out of the gate of the next place on its far side, and what they see when they turn round is where they were.
+Where a place repeats itself the gate is there in every copy, and the nearest one counts (`copies`): across the seams of the City and the Labyrinths, in the measure of every turn of the Town, and on the plane that slides under the
+walker of the Disc. In the Meadow and the Labyrinths it stands on ground that leans. Who is shown round goes past it.
 To the eye the opening is a wall, or it would look at the walker's back through another place. H puts them in front of the side that leads on.
 
 Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. Beside the page somebody
@@ -171,7 +170,7 @@ its place: `tools/lang.mjs` looks.
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens
-with the tenth plate: a last sheet hangs near the walker, and the folio shows a way there from then on. The folio has that sheet from
+with the tenth plate: every gate leads there, and the folio shows a way there from then on. The folio has that sheet from
 the beginning, as a drawing that turns slowly (`Drawing`): the whole knot in pencil, and in ink, colour and figures as far as the
 player has come. Every finished plate adds its picture and a wash in its colour, every find in the next one lets the tape run out a
 little further, and the Surveyor stands where it ends. With all ten it is evening on the sheet. The Surveyor walks along their own measuring tape,

@@ -1,6 +1,6 @@
 import type { Game } from './game';
 import { words } from '../lang';
-import { ORDER, PLATES } from './world';
+import { PLATES } from './world';
 
 const CSS = `
 #tally{position:absolute;left:0;right:0;top:0;pointer-events:none;transition:transform .5s;display:flex;flex-direction:column;align-items:center;gap:.7em;font:italic clamp(16px,1.35vw,23px)/1.3 "Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;color:#fff8ea;text-shadow:0 0 14px #1a1020,0 0 5px #1a1020,0 1px 3px #1a1020}
@@ -36,11 +36,10 @@ export class Tally {
     this.gauge.classList.toggle('on', part > .05 && this.grows > 0 && (k.speed < .3 || this.passed > 0 || part > NEARLY)); if (part > .02) this.gauge.style.setProperty('--p', part.toFixed(4));
   }
   private write(wonders: boolean) {
-    const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on && !g.save.told.includes('folio'), said = `${key} ${n} ${t} ${wonders} ${hint} ${g.sheet.shown}`; if (said === this.said) return; this.said = said;
+    const g = this.g, key = g.world.key, n = g.save.found[key]?.length ?? 0, t = g.save.tiles[key]?.length ?? 0, all = g.world.wonders.length, hint = !g.watch.on && !g.save.told.includes('folio'), said = `${key} ${n} ${t} ${wonders} ${hint}`; if (said === this.said) return; this.said = said;
     const c = document.createElement('span'), tab = document.createElement('kbd'); c.className = 'c'; for (let i = 0; i < all; i++) { const u = document.createElement('u'); if (i < n) u.className = 'y'; c.append(u); } tab.textContent = words().caps.tab; const w = words().tally;
-    this.line.replaceChildren(c, ...(!wonders ? [w.tiles(t, g.world.tesserae.length, this.more ? g.treads : null)] : n < all ? [n ? w.found(n, all) : w.none(all), ...(hint ? [tab, n ? w.rest : w.hints] : [])] : [g.world.gate ? w.gate : g.sheet.shown ? w.sheet : this.on()]));
+    this.line.replaceChildren(c, ...(!wonders ? [w.tiles(t, g.world.tesserae.length, this.more ? g.treads : null)] : n < all ? [n ? w.found(n, all) : w.none(all), ...(hint ? [tab, n ? w.rest : w.hints] : [])] : [w.gate]));
   }
-  private on() { const i = this.g.next; return i < 0 || i >= PLATES ? words().tally.any : words().tally.press((ORDER.indexOf(i) + 1) % 10); }
   /** In another language it says the same again. */
   rewrite() { this.said = ''; if (this.shows) this.write(!this.tiles); }
 }

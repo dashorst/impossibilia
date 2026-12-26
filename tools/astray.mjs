@@ -3,7 +3,7 @@
 // Exits 1 when fewer than eight in ten get round, when they go along the street for more than one second in twenty, or when anybody does for more than two seconds once they have been round.
 import { open } from './harness.mjs'; const all = [], errs = [], jobs = [0, 1, 2].flatMap((r) => [[r, [-13, -9, -5]], [r, [2, 8, 11]]]);
 await Promise.all(jobs.map(async (job) => { const { browser, page, errors } = await open({ w: 4, width: 195, height: 422 }); all.push(...await page.evaluate(async ([r, xs]) => {
-  const g = game, k = g.walker, o = g.orbit, V = k.pos.constructor, D = g.world.debug, out = []; g.draw = () => {}; g.sheet.call = () => {}; o.intro = 0;
+  const g = game, k = g.walker, o = g.orbit, V = k.pos.constructor, D = g.world.debug, out = []; g.draw = () => {}; o.intro = 0;
   for (const x of xs) for (const dir of [1, -1]) { const M = D.F[r][0], at = (a, b, c) => new V(a, b, c).applyMatrix4(M), O = at(0, 0, 0), u = at(0, 1, 0).sub(O), a = at(1, 0, 0).sub(O), f = a.clone().cross(u).multiplyScalar(dir); let t = 0, got = 0, before = 0, after = 0; g.save.found.city = []; g.wonder = (id) => { if (id === 'round') { got ||= t; g.save.found.city = ['round']; } };
     g.input.fingers.stick = null; g.put(at(x, .02, 1.6), f, u); o.dir.copy(f); for (let i = 0; i < 20; i++) g.update(1 / 60); o.dir.copy(f); g.input.touch = true;
     while (t < (got ? got + 10 : 40)) { t += 1 / 60; g.input.fingers.stick = { id: 1, x: 200, y: 154, x0: 200, y0: 200, at: 0, far: 50 }; g.update(1 / 60); const v = k.went, l = v.length(); if (l > 1.5 && Math.abs(v.dot(a)) > .75 * l) { if (got && t > got) after += 1 / 60; else before += 1 / 60; } if (Math.round(t * 60) % 900 === 0) await new Promise((q) => setTimeout(q)); }

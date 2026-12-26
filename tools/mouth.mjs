@@ -5,7 +5,7 @@
 import { open } from './harness.mjs';
 const sum = {}, lost = []; let errs = [];
 await Promise.all([0, 1, 3].map(async (e) => { const { browser, page, errors } = await open({ w: 1, width: 160, height: 90 }); const r = await page.evaluate(async (e) => {
-  const g = game, k = g.walker, V = k.pos.constructor, W = g.world, P = () => W.debug.place, up = new V(0, 1, 0), dt = 1 / 60, out = []; let back = 0; g.sheet.call = () => {}; g.orbit.intro = 0; g.wonder = () => {};
+  const g = game, k = g.walker, V = k.pos.constructor, W = g.world, P = () => W.debug.place, up = new V(0, 1, 0), dt = 1 / 60, out = []; let back = 0; g.orbit.intro = 0; g.wonder = () => {};
   const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], E = new V(D[e][0], 0, D[e][1]), B = new V(-D[(e + 3) % 4][0], 0, -D[(e + 3) % 4][1]), to = W.spawn.p.clone().setY(0).normalize().negate(), still = () => ({ wish: new V() });
   const land = () => { g.put(W.spawn.p.clone(), to, up); g.script = () => ({ wish: to.clone() }); let i = 0; while (P()?.on !== 'landing' && i++ < 1800) g.update(dt); };
   // a and b: metres from the middle of the landing towards the flight up and towards the flight down

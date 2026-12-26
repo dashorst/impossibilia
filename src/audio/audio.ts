@@ -50,7 +50,7 @@ export class Audio {
     g.input.onPress.push(() => { if (g.world) this.start(); });
     g.on('enter', (e) => { this.key = e.world.key; if (this.c) this.scene(); });
     const own = (f: () => void) => { if (this.c) this.on('self', f); };
-    g.on('wonder', () => own(() => this.found())); g.on('tessera', (e) => own(() => this.tile(e.count))); g.on('land', (e) => own(() => this.step(Math.min(1, e.speed * .12 + .4)))); g.on('complete', () => own(() => this.found(12))); g.on('framed', () => own(() => this.found(5))); g.on('sheet', () => own(() => { const t = this.c!.currentTime; for (let i = 0; i < 9; i++) this.burst(t + i * .07 + Math.random() * .04, .16 + Math.random() * .1, .02 + .012 * Math.sin(i / 8 * Math.PI), 2600 + i * 260, 1.1, { wet: .3, pan: -.2 + i * .05 }); })); g.on('chime', (e) => own(() => this.chime(e.note, e.far, e.level))); g.on('flutter', (e) => own(() => this.flutter(e.count)));
+    g.on('wonder', () => own(() => this.found())); g.on('tessera', (e) => own(() => this.tile(e.count))); g.on('land', (e) => own(() => this.step(Math.min(1, e.speed * .12 + .4)))); g.on('complete', () => own(() => this.found(12))); g.on('framed', () => own(() => this.found(5))); g.on('gate', () => own(() => { const t = this.c!.currentTime; for (let i = 0; i < 9; i++) this.burst(t + i * .07 + Math.random() * .04, .16 + Math.random() * .1, .02 + .012 * Math.sin(i / 8 * Math.PI), 2600 + i * 260, 1.1, { wet: .3, pan: -.2 + i * .05 }); })); g.on('chime', (e) => own(() => this.chime(e.note, e.far, e.level))); g.on('flutter', (e) => own(() => this.flutter(e.count)));
   }
   private start() {
     if (this.c) { if (this.c.state !== 'running') void this.c.resume(); return; }

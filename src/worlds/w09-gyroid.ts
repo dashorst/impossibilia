@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Wickstilt, type Ground } from '../creatures/creatures';
 import { Cells, lattice, sent } from '../engine/cells';
-import { bakeGlow, blocks, Echo, ENDLESS, ENDLESS_LIGHT, endlessUniforms, fold, onClear, Others, OTHERS_AIR, section, Torus, TorusCollider, wetMaterial, type Emitter } from '../engine/endless';
+import { CELLS } from '../engine/covers';
+import { bakeGlow, blocks, Echo, ENDLESS, ENDLESS_LIGHT, endlessUniforms, everywhere, fold, onClear, Others, OTHERS_AIR, section, Torus, TorusCollider, wetMaterial, type Emitter } from '../engine/endless';
+import { Gate, leaning, roundFrame } from '../engine/gate';
 import { Geo, arc } from '../engine/geo';
 import { COMMON } from '../engine/glsl';
 import { inkMaterial, type WorldShader } from '../engine/material';
@@ -296,8 +298,12 @@ export function gyroidWorld(game: Game): World {
     visit(() => pooled(1)), wait(6, (g) => g.got('pool')), to(HUB, 3.2), ...gate(), follow(), visit(() => homes(1)), visit(() => [...tiles0(7, 12), ...seats(1)]), ...gate(), visit(() => [...tiles0(0, 7), ...seats(0), ...windows()]), visit(() => lost(0)), ...gate(), to(plan.rail[0].p, .8), road(plan.rail, () => life.rounds > 0), visit(() => homes(1)), visit(() => [...pooled(-1), ...lost(1)]),
     ...gate(), visit(() => homes(0)), visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0)), ...[visit(() => lost(0)), ...gate(), visit(() => homes(1)), visit(() => lost(1)), ...gate(), visit(() => homes(0))].map((l): Leg => (g, dt) => life.home > 7 ? null : (l as Exclude<Leg, V3>)(g, dt)), to(HUB, .4), (g: Game) => life.sang && life.plan.junctions.every((j) => j.act > 5) ? null : {}] as Leg[]).map((l) => watching(l));
 
+  // a ring of copper grown out of the pearl side, in sight of where one begins
+  const sod = foot(V(1.6, 4.238, -3.847), 1), into = V(-.372, .928, -.031), onward = { at: sod.p.clone(), up: sod.n.clone().normalize(), into, r: 1.35, mid: 1.34, cover: CELLS }; into.addScaledVector(onward.up, -into.dot(onward.up)).normalize();
+  const portal = (() => { const q = new Geo(62); q.paint({ color: '#b8683a', rough: .32, vary: .05, collide: false }); leaning(q, onward.at, into, onward.up, () => { roundFrame(q, onward.r, onward.mid, .13, .2); q.with({ color: '#e2a06a' }, () => { roundFrame(q, onward.r + .1, onward.mid, .06, .28); for (let i = 0; i < 18; i++) { const a = (i + .5) / 18 * Math.PI * 2; q.sphere(i % 3 ? .055 : .1, Math.cos(a) * (onward.r + .15), onward.mid + Math.sin(a) * (onward.r + .15), 0, 10); } }); });
+    return new Gate({ ...onward, frame: [q.build(), inkMaterial(ws, {})], copies: everywhere(onward.at, L), many: 27 }, scene, col); })();
   const world: World = {
-    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, sided: true, lean: .7, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route, ways: trail, leads: begins, around: lattice(L, 1),
+    fall: 5, key: 'gyroid', name: 'The Twin Labyrinths', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', normal, sided: true, lean: .7, climb: (n, p) => near(p, GATE) < DOOR + .6 || (Math.abs(depth(p)) < half(p) + .12 && Math.abs(n.dot(grad(p, G1).normalize())) > .8) }, tesserae, lamps, cam, route, ways: trail, leads: begins,
     wonders: [
       { id: 'twin', line: 'Sole to sole with someone who has never been above you.' },
       { id: 'cross', line: 'Two mazes that never meet. You came through anyway.' },
@@ -307,7 +313,7 @@ export function gyroidWorld(game: Game): World {
       { id: 'bloom', line: 'You planted this path from the other side of the wall.' },
     ],
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#ffe3d8', midAmb: '#e8b9b4', lowAmb: '#b8a0c0', ambPower: .09, skyPower: 1, cloud: [0, 0, 0, 0], fogColor: '#e9a79a', fog: [.017, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: .92, contrast: 1.05, saturation: 1.08, shadowTint: '#e6d2f4', highTint: '#fff6ea', bloom: .5, hatch: .4, outline: .34, vignette: .36, aoTint: '#4a1f3a', aoRadius: 2.2, ink: '#3a1a2c', paper: '#f7ebe2' },
-    spawn: { p: spawnAt.p, fwd: spawnF, up: spawnAt.n },
+    spawn: { p: spawnAt.p, fwd: spawnF, up: spawnAt.n }, gate: portal,
     tile: [[-1, 0], [-.62, -.3], [-.2, -.24], [0, -.62], [.3, -.95], [.42, -.5], [.8, -.42], [1, 0], [.62, .3], [.2, .24], [0, .62], [-.3, .95], [-.42, .5], [-.8, .42]], tileColor: '#f08a7a', tileGlow: '#3dff7a',
     wrap: (g) => torus.wrap(g),
     sound(g) { // two airs, and what is near

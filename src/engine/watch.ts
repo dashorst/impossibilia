@@ -20,7 +20,7 @@ const STANDS = 3;
 export class Watch {
   on = false; private mine: { save: Save; prints: Prints } | null = null; private legs: Leg[] = []; private leg = 0; private t = 0; private still = 0; private best = Infinity; private from: number | null = null; private jumped = 0; private over = 0; private seen = new Set<number>(); /** Seconds since whoever watches turned the view or zoomed. */ private hands = 99; /** Where the eye was before they did: how far out, how steep, and how far round from where the walker faces. */ private eye: { want: number; pitch: number; turn: number; /** Seconds on its way back. */ t: number } | null = null; /** Whether this leg turns the view. */ private looks = false;
   constructor(private g: Game) {
-    g.on('enter', () => { if (!this.on) return; this.legs = g.world.route ?? []; this.leg = this.over = 0; this.eye = null; this.hands = 99; this.seen.add(g.index); this.next(-1); g.sheet.call = () => {}; g.script = (_, dt) => this.step(dt); });   // no sheet hangs across the route
+    g.on('enter', () => { if (!this.on) return; this.legs = g.world.route ?? []; this.leg = this.over = 0; this.eye = null; this.hands = 99; this.seen.add(g.index); this.next(-1); g.script = (_, dt) => this.step(dt); });
   }
   /** `now`: before the first place has been loaded, for an address that asks for it. */
   begin(now = false) {

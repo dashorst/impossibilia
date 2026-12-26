@@ -7,7 +7,7 @@ const { browser, page, errors } = await open({ w: 1, width: 480, height: 270 });
 for (const w of list.split(',').map(Number)) {
   const r = await page.evaluate(async ({ w, minutes }) => {
     const g = window.game; await g.go(w - 1); for (let i = 0; i < 400; i++) { g.update(1 / 60); if (i % 20 === 0) await new Promise((r) => setTimeout(r, 5)); }
-    let s = 1000 + w; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, k = g.walker, V = k.pos.constructor, K = g.world, out = []; g.sheet.call = () => {};
+    let s = 1000 + w; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, k = g.walker, V = k.pos.constructor, K = g.world, out = []; if (K.gate) K.gate.detour = true;
     const along = (a) => { const f = k.fwd.clone(); return f.addScaledVector(k.up, -f.dot(k.up)).normalize().applyAxisAngle(k.up, a); }, at = (v) => v.toArray().map((x) => +x.toFixed(2)); let checks = 0, away = 0;
     for (let t = 0; t < minutes * 60 && g.world === K;) {
       for (let j = 0; j < 5; j++) { const d = along((R() - .5) * 4), run = R() < .4; let jump = R() < .3; g.script = () => { const q = { wish: d, run, jump }; jump = false; return q; }; for (let i = 0; i < 120; i++) g.update(1 / 60); t += 2; }

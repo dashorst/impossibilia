@@ -15,7 +15,7 @@ const WAYS = {
 const pick = Object.keys(WAYS).filter((k) => !A.length || A.some((a) => k.includes(a))); let bad = 0;
 const one = async (name) => { const [id, ...steps] = WAYS[name], { browser, page, errors } = await open({ w: 10, width: dir ? 1600 : 480, height: dir ? 900 : 270 });
   const r = await page.evaluate(async ({ id, steps, pics }) => {
-    const g = window.game, k = g.walker, o = g.orbit, T = Math.PI * 2, key = (t, code) => dispatchEvent(new KeyboardEvent(t, { code })), order = [], shots = []; g.on('wonder', (e) => order.push(e.id)); g.sheet.call = () => {}; o.intro = 0; o.want = o.dist = 11; let t = 0, r = 12.6;
+    const g = window.game, k = g.walker, o = g.orbit, T = Math.PI * 2, key = (t, code) => dispatchEvent(new KeyboardEvent(t, { code })), order = [], shots = []; g.on('wonder', (e) => order.push(e.id)); o.intro = 0; o.want = o.dist = 11; let t = 0, r = 12.6;
     const step = async () => { g.update(1 / 60); t += 1 / 60; if (Math.round(t * 60) % 900 === 0) await new Promise((f) => setTimeout(f, 0)); }, L = () => g.world.debug.L;
     // W down, and the mouse turned towards the aim at no more than a hand does
     const walk = async (aim, done, limit = 120) => { const from = t; while (!done() && t - from < limit && !g.got(id)) { const p = aim(), dx = p[0] - k.pos.x, dz = p[1] - k.pos.z, a = Math.atan2(o.dir.z * dx - o.dir.x * dz, o.dir.x * dx + o.dir.z * dz); key(Math.abs(a) < 1 ? 'keydown' : 'keyup', 'KeyW'); g.input.yaw += Math.max(-2.6, Math.min(2.6, a * 5)) / 60; await step(); } key('keyup', 'KeyW'); if (!g.got(id) && !done()) return `no end to it at ${k.pos.toArray().map((x) => x.toFixed(1))}`; };

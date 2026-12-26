@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Wickstilt, type Ground } from '../creatures/creatures';
 import { Cells, lattice, sent } from '../engine/cells';
 import type { Body } from '../engine/collider';
-import { bakeGlow, ENDLESS, ENDLESS_AIR, ENDLESS_LIGHT, endlessUniforms, Echo, fold, onClear, Others, OTHERS_AIR, section, Torus, TorusCollider, wetMaterial } from '../engine/endless';
+import { bakeGlow, ENDLESS, ENDLESS_AIR, ENDLESS_LIGHT, endlessUniforms, Echo, fold, onClear, Others, OTHERS_AIR, section, everywhere, Torus, TorusCollider, wetMaterial } from '../engine/endless';
+import { SHUTTER } from '../engine/covers';
+import { besides, facing, Gate, roundFrame } from '../engine/gate';
 import { Geo, arc } from '../engine/geo';
 import { tree } from '../engine/kit';
 import { inkMaterial, type WorldShader } from '../engine/material';
@@ -263,6 +265,12 @@ export function cityWorld(game: Game): World {
   const laneWay = (w: Game['walker']): Lay[] => { const by = w.pos.clone().sub(far), n = trod.length - 1; return trod.map((q, i) => ({ p: q.p.clone().add(by), side: V().crossVectors(q.up, trod[Math.min(n, i + 3)].p.clone().sub(trod[Math.max(0, i - 3)].p)).normalize().multiplyScalar(.55), m: q.m })); };
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, lost = 0, other = 0, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, hop = 0, atLamp = false, atPool = false, lampT = 0, poolT = 0, call = 0, held = 0, lean = 0; const uCall = { value: 0 }, way1 = V();
 
+  const begin = { p: V(-9.3, 0, 3).applyMatrix4(F[0][0]), fwd: V(1, 0, 0) }, onward = { ...besides(begin, [2.7, -1.9], [-.25, .97]), r: 1.35, mid: 1.36, cover: SHUTTER };
+  const gate = (() => { const q = new Geo(62); q.paint({ color: '#3a3448', rough: .4, vary: .04, collide: false }); q.at(onward.at.x, onward.at.y, onward.at.z, () => {
+    roundFrame(q, onward.r, onward.mid, .2, .3); q.with({ color: '#ff3f62', glow: 3.4, vary: 0 }, () => { for (const z of [-.17, .17]) q.at(0, 0, z, () => roundFrame(q, onward.r + .075, onward.mid, .035, .035)); }); q.with({ color: '#241f30' }, () => { q.box(3.1, .34, .46, 0, 2.62, 0, .04); q.box(2, .1, .62, 0, 0, 0, .03); q.box(1.4, .18, .5, 0, 0, 0, .03); });
+    q.with({ color: '#7fe9ff', glow: 2.6, vary: 0 }, () => { for (const z of [-.24, .24]) for (let i = 0; i < 5; i++) q.box(.05, .16, .02, -.9 + i * .45, 2.71, z, .01); }); }, facing(onward.into));
+    town.things.push(new THREE.Box3().setFromCenterAndSize(onward.at, V(1.6, 7, 4.4)));   // nobody walks up it
+    return new Gate({ ...onward, frame: [q.build(), inkMaterial(ws, {})], copies: everywhere(onward.at, L), many: 27 }, scene, col); })();
   const world: World = {
     fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', square: .64, brink: .55, climb, off: (p) => { const q = fold(p, boardP, L, V()).sub(boardP), F0 = F[0][0]; return Math.abs(q.dot(AX[0])) < .8 && q.dot(AX[2]) > 1.6 && q.dot(AX[2]) < 2.6 && Math.abs(q.dot(TQ2.setFromMatrixColumn(F0, 1))) < .5; } }, tesserae, lamps, cam, route, ways: lampway(),
     leads: (g) => Object.fromEntries(Object.entries({ fall: boardAt.clone().applyMatrix4(F[0][0]), tram: tramM(trams[0], trams[0].stop, M1) && V().setFromMatrixPosition(M1), ...(g.got('lamp') ? {} : atLamp ? { pool: poolAt } : { lamp: lampAt }) }).map(([id, p]) => [id, fold(p, g.walker.pos, L, V())])),
@@ -275,9 +283,9 @@ export function cityWorld(game: Game): World {
       { id: 'lamp', line: 'The lamp stands there. Its light lands here.' },
     ],
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#6a74c8', midAmb: '#7a5a9a', lowAmb: '#8a4a7a', ambPower: .16, skyPower: .8, cloud: [0, 0, 0, 0], fogColor: '#1f2058', fog: [.0165, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: 1.05, contrast: 1.08, saturation: 1.12, shadowTint: '#bcc4ff', highTint: '#fff3e6', bloom: .42, hatch: .55, outline: .5, vignette: .4, aoTint: '#140a24', aoRadius: 1.5, ink: '#1a1226', paper: '#efe2d6' },
-    spawn: { p: V(-9.3, 0, 3).applyMatrix4(F[0][0]), fwd: V(1, 0, 0) },
+    spawn: begin, gate,
     tile: [[-1, -.35], [-.35, -.35], [-.35, -1], [.35, -1], [.35, -.35], [1, -.35], [1, .35], [.35, .35], [.35, 1], [-.35, 1], [-.35, .35], [-1, .35]], tileColor: '#ff7a5c', tileGlow: '#3dff7a',
-    wrap: (g) => torus.wrap(g), around: lattice(L, 1), sound: ears.sound, step: ears.step,
+    wrap: (g) => torus.wrap(g), sound: ears.sound, step: ears.step,
     lead: ladder,
     placed(g) { torus.turns.set(0, 0, 0); start.copy(g.walker.pos); up0.copy(g.walker.up); air = false; lost = other = 0; rod = -1; turned = 0; ride = 0; riding = null; seen = 0; },
     update(g, dt) {
