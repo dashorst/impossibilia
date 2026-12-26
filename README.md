@@ -60,6 +60,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/letout.mjs [worlds] [seconds each]` | Does somebody who is put inside something solid get out of it, and off whatever stands high, by walking alone? |
 | `tools/plunge.mjs [frames a second]` | Does whoever goes off the springboard of the City come down again, however they leave it and however fast the machine is? |
+| `tools/pools.mjs` | Do the pools one can stand in answer every step, a jump, and somebody who stands still? |
+| `tools/moon.mjs` | Does whoever stands on the moon of the Canal and steps back get to see the moon and all of the place, in one calm sweep? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
 | `tools/fuss.mjs [worlds] [minutes] [seeds] [new,half,done]` | How much of a stroll is taken up by words, circles, the leaning lamp, lights and rings that nobody asked for? |
 | `tools/word.mjs [worlds]` | Does what is said stand close to the walker, long enough to be read, and can it be read again? |

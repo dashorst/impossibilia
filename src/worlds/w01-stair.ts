@@ -16,7 +16,7 @@ import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { besides, facing, Gate, roundFrame } from '../engine/gate';
 import { TREADS } from '../engine/covers';
-import { waterDisc, waterMaterial } from '../engine/water';
+import { Rings, waterDisc, waterMaterial } from '../engine/water';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import type { Walker } from '../engine/walker';
@@ -207,12 +207,8 @@ export function stairWorld(game: Game): World {
   dress(o, iLeaf, ways); rillWater(ws, game, ways[2], ic[2]).forEach((m) => scene.add(m));
   const arches = new ArchBells(ws, Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 6.2832; return { p: new THREE.Vector3(ic[1].x + Math.cos(a) * 5.6, 3.55, ic[1].z + Math.sin(a) * 5.6), ry: -a + Math.PI / 2 }; })); scene.add(arches.mesh);
   add(iWood, inkMaterial(ws, { grain: 1.6 })); spread(iLeaf, leaf); col.cpos.push(...iWood.cpos);
-  // every step in the pond leaves a ring that widens and dies away: where, when, how strong
-  const drops = Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)); let dropped = 0, trod = 0, dry = true;
-  const wade = (k: Game['walker']) => { const inside = Math.hypot(k.pos.x - ic[2].x, k.pos.z - ic[2].z) < 4.25 && Math.abs(k.pos.y - .12) < .1; if (inside && (dry || k.travelled - trod > .85)) { drops[dropped++ % drops.length].set(k.pos.x, k.pos.z, uniforms.uTime.value, dry ? 1.7 : 1); trod = k.travelled; } dry = !inside; };
-  { const pool = waterDisc(4.28, waterMaterial(ws, game.pipe, { deep: '#0b4a68', shallow: '#7fd2dc', clarity: 3.4, ripple: .34, foam: 0, speed: .45, caustics: 1.5, uniforms: { uDrops: { value: drops } }, common: 'uniform vec4 uDrops[10];\n',
-      surface: `float crest = 0.; for (int i = 0; i < 10; i++) { vec2 q = vW.xz - uDrops[i].xy; float age = uTime - uDrops[i].z, r = length(q), x = (r - .2 - age * .95) / (.1 + age * .05); if (age > 5. || abs(x) > 3.) continue; float a = uDrops[i].w * exp(-x * x * .5 - age * .62) * smoothstep(0., .12, age); N += vec3(q.x, 0., q.y) / max(r, .05) * sin(x * 2.6) * a * .6; crest += cos(x * 2.6) * a; } N = normalize(N);`,
-      finish: 'col *= 1. + clamp(crest, -.7, 1.) * .5; col += (uSkyAmb + uSunColor * sun) * uShallow * max(crest, 0.) * .13;' })); pool.position.set(ic[2].x, .24, ic[2].z); scene.add(pool); }
+  const pond = new Rings(new THREE.Vector3(ic[2].x, .12, ic[2].z), 4.25);
+  { const pool = waterDisc(4.28, waterMaterial(ws, game.pipe, { deep: '#0b4a68', shallow: '#7fd2dc', clarity: 3.4, ripple: .34, foam: 0, speed: .45, caustics: 1.5, ...pond.water })); pool.position.set(ic[2].x, .24, ic[2].z); scene.add(pool); }
   // terrace 0: domed pavilion where the walk begins
   o.at(tc[0].x, 0, tc[0].z, () => { for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.2832; o.at(Math.cos(a) * 3, 0, Math.sin(a) * 3, () => column(o, 3.7, .2)); } o.with({ color: PALE, collide: false }, () => o.lathe([[2.6, 3.7], [3.5, 3.7], [3.55, 3.95], [3.75, 4.05], [3.75, 4.25], [3.4, 4.3], [2.6, 4.3], [2.6, 3.7]], 40)); o.at(0, 4.25, 0, () => o.with({ collide: false }, () => dome(o, 3.1, { color: VERD, ribs: 16 }))); });
   // terrace 1: the lighthouse
@@ -450,11 +446,11 @@ export function stairWorld(game: Game): World {
     placed(gm: Game) { settled = true; place = { on: 'ground' }; rising = hop = hopV = 0; light.leave(); lastS = null; cameFrom = -1; walked = []; anchor = ring.nearest(gm.walker.pos); },
 
     sound(gm: Game) { const p = gm.walker.pos, low = THREE.MathUtils.smoothstep(-p.y, 1.5, 8), pool = 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - ic[2].x, p.z - ic[2].z), 4, 15); return { wind: 1 - .7 * low, leaves: .35 + .65 * low, birds: .45 + .55 * low, bells: 1 - .5 * low, water: pool }; },
-    step: (gm: Game) => gm.walker.pos.y < GARDEN + .3 ? 'grass' : 'stone',
+    step: (gm: Game) => pond.holds(gm.walker) ? 'wet' : gm.walker.pos.y < GARDEN + .3 ? 'grass' : 'stone',
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); wade(gm.walker); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
+      ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); pond.update(gm.walker, dt); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1 && !gm.got('turn')) { ways2 = [wholeLap]; tapes[0].lay(wholeLap(), 1, 11); gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } }   // it waits where it was left
@@ -465,7 +461,7 @@ export function stairWorld(game: Game): World {
       const far = ball.position.distanceTo(gm.walker.pos); if (near && gm.sees(ball.position)) { company = Math.min(5, company + dt); gm.measure('ball', company / 5); if (company >= 5) gm.wonder('ball', ball.position); }
       joy.value += ((near ? .35 + company * .28 : 0) - joy.value) * (1 - Math.exp(-dt * 2)); if (Math.floor(c) !== ballStep) { ballStep = Math.floor(c); if (far < 16 && onStep) endlessNote(gm, ballStep, (near ? .3 : .16) * Math.exp(-far / 9)); }
       for (let i = 0; i < 4; i++) { tesserae[i].p.copy(ringP(nearestDrawn(i + .5), 0)); }
-      (world as any).debug = { light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
+      (world as any).debug = { pond, light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
     camera(gm, dt) { const c = gm.orbit;
       if (gm.walker.pos.y < -3 && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house

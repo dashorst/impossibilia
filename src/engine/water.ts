@@ -3,6 +3,7 @@ import { COMMON, LIGHTING, SHADOW, SKY_DEFAULT } from './glsl';
 import type { WorldShader } from './material';
 import { LAYER, type Pipeline } from './pipeline';
 import { U } from './uniforms';
+import type { Walker } from './walker';
 
 export interface WaterOptions {
   deep?: THREE.ColorRepresentation; shallow?: THREE.ColorRepresentation; clarity?: number; ripple?: number; foam?: number; speed?: number; caustics?: number;
@@ -60,8 +61,8 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
         vec2 px = gl_FragCoord.xy / vec2(textureSize(tColor, 0)); float zW = ${o.endless ? '-(viewMatrix * vec4(vW, 1.)).z' : 'lz(gl_FragCoord.z)'}, z0 = lz(texture(tDepth, px).r); if (z0 < zW - .02 * uUnit) discard;
         vec3 nv = (viewMatrix * vec4(N - G, 0.)).xyz; vec2 rp = px + nv.xy * .09 * min(1., (z0 - zW) / uUnit) / max(1., dist / uUnit * .09); float z1 = lz(texture(tDepth, rp).r); if (z1 < zW) { rp = px; z1 = z0; }
         float thick = max(z1 - zW, 0.) / uUnit; vec3 bed = texture(tColor, rp).rgb; vec3 ab = exp(-thick * uWp.x * (1.1 - uShallow));
-        ${o.mirror ? `o = vec4(mix(bed * .93, skyColor(reflect(-V, N)), .06) + uSunColor * pow(max(dot(N, normalize(V + uSunDir)), 0.), 500.) * 2., 1.); return;` : ''}
         float sun = sunShadow(vW, G, ign(gl_FragCoord.xy));
+        ${o.mirror ? `{ vec3 col = mix(bed * .93, skyColor(reflect(-V, N)), .06) + uSunColor * pow(max(dot(N, normalize(V + uSunDir)), 0.), 500.) * 2.; ${o.finish ?? ''} o = vec4(col, 1.); return; }` : ''}
         ${o.caustics ? `{ vec3 bw = uEye - V * dist * (z1 / zW); bed += uSunColor * net(bw.xz / uUnit, uTime) * bed * ${o.caustics.toFixed(2)} * sun * exp(-thick * .7) * smoothstep(0., .15, thick); }` : ''}
         vec3 body = uDeep * (uSkyAmb + uSunColor * (.04 + .14 * sun)); vec3 col = mix(body, bed * mix(vec3(1.), uShallow, .35), ab);
         // light that has travelled through the ripples: crests turned to the sun glow
@@ -88,3 +89,27 @@ export function waterPlane(w: number, d: number, mat: THREE.Material) { const g 
 export function waterDisc(r: number, mat: THREE.Material) { const g = new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - .5) * r * 2, (u.getY(i) - .5) * r * 2); return clear(new THREE.Mesh(g, mat)); }
 /** Move a mesh to the clear stage, after ambient occlusion and mist. */
 export function clear<T extends THREE.Mesh>(m: T): T { m.layers.set(LAYER.clear); return m; }
+
+/** How many rings a pool can hold, how far one walks between two, and how long somebody stands still between two small ones. */
+const RINGS = 12, STRIDE = .85, CALM = 2.2;
+/** Still water that one can stand in: every step leaves a ring that widens and dies away, a jump a large one, and whoever stands there a faint one now and then. */
+export class Rings {
+  /** Where, when and how strong. */
+  private at = Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0)); private n = 0; private trod = 0; private still = 0; private was = false; private air = 0;
+  /** To be spread into the options of the water of this pool. */
+  readonly water = { uniforms: { uDrops: { value: this.at } }, common: `uniform vec4 uDrops[${RINGS}];\n`,
+    surface: `float crest = 0.; for (int i = 0; i < ${RINGS}; i++) { vec2 q = vW.xz - uDrops[i].xy; float age = uTime - uDrops[i].z, r = length(q), x = (r - .2 - age * .95) / (.1 + age * .05); if (age > 5. || abs(x) > 3.) continue; float a = uDrops[i].w * exp(-x * x * .5 - age * .62) * smoothstep(0., .12, age); N += vec3(q.x, 0., q.y) / max(r, .05) * sin(x * 2.6) * a * .6; crest += cos(x * 2.6) * a; } N = normalize(N);`,
+    finish: 'col *= 1. + clamp(crest, -.7, 1.) * .5; col += (uSkyAmb + uSunColor * sun) * uShallow * max(crest, 0.) * .13;' };
+  /** c: the middle of the pool, on its floor. */
+  constructor(private c: THREE.Vector3, private r: number) {}
+  /** Something goes into the water. */
+  drop(x: number, z: number, strength = 1) { this.at[this.n++ % RINGS].set(x, z, U.uTime.value, strength); }
+  /** Whether somebody stands in it. */
+  holds(k: Walker) { return k.grounded && Math.hypot(k.pos.x - this.c.x, k.pos.z - this.c.z) < this.r && Math.abs(k.pos.y - this.c.y) < .1; }
+  /** Says whether they have just come down in it out of the air. */
+  update(k: Walker, dt: number) {
+    const wet = this.holds(k), was = this.was; this.was = wet; this.still = wet && k.speed < .2 ? this.still + dt : 0;
+    const strength = wet && !was ? 1.7 : was && !wet && !k.grounded ? 1.2 : wet && k.travelled - this.trod > STRIDE ? 1 : this.still > CALM ? .65 : 0;
+    if (strength) { this.drop(k.pos.x, k.pos.z, strength); this.trod = k.travelled; this.still = 0; } const fell = wet && !was && this.air > .1; this.air = k.grounded ? 0 : this.air + dt; return fell;
+  }
+}

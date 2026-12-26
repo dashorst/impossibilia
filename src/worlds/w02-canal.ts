@@ -14,7 +14,7 @@ import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
 import { tessera, toward, trailed, wait } from '../engine/route';
 import { besides, facing, Gate } from '../engine/gate';
-import { clear, waterMaterial, waterPlane } from '../engine/water';
+import { clear, Rings, waterMaterial, waterPlane } from '../engine/water';
 import type { Lamp, Leg, World } from '../engine/world';
 import { C, carp, fret, guard, karst, leafBoat, lilyPad, lotus, moonGate, post, roof, solids, stoneLamp, willow } from './canal/garden';
 import { CANAL_SKY, DUSK, EVE, EVE_GLSL, hourGate, mixLook } from './canal/evening';
@@ -147,7 +147,8 @@ export function canalWorld(game: Game): World {
   const autumn = { common: pc, uniforms: hole, surface: only, solid: true, castShadow: false, side: THREE.DoubleSide as THREE.Side }, down = (m: THREE.Mesh) => { m.matrixAutoUpdate = false; m.matrix.copy(mirror).multiply(new THREE.Matrix4().makeTranslation(mapleAt)); return m; };
   down(mesh(red.build(), leafMaterial(ws, { ...autumn, finish: relight }))); down(mesh(mwM.geometry, inkMaterial(ws, { ...autumn, finish: relight })));
   { const b = new Geo(83); b.paint({ vary: 0, collide: false }); b.sphere(60, 0, 0, 0, 28); const m = mesh(b.build(), inkMaterial(ws, { ...autumn, hatch: 0, grain: 0, finish: `{ vec3 d = vec3(-V.x, V.y, -V.z); float t = sat(d.y); vec3 a = mix(vec3(1.2, .62, .3), vec3(.36, .3, .55), smoothstep(.05, .95, t)); float cl = texture(uNoise, vec3(d.xz / (t + .3) * .22, .4)).r; col = mix(a, vec3(1.25, .8, .52), smoothstep(.5, .75, cl) * .7); }` })); m.position.copy(POOL).setY(poolY); }
-  { const d = new THREE.CircleGeometry(3.32, 48).rotateX(-Math.PI / 2), m = clear(mesh(d, waterMaterial(ws, game.pipe, { mirror: true, ripple: .16, speed: .4 }))), uv = d.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6.6, uv.getY(i) * 6.6); m.position.copy(POOL).setY(poolY); }
+  const pond = new Rings(V3(POOL.x, poolY - .14, POOL.z), 3.3);
+  { const d = new THREE.CircleGeometry(3.32, 48).rotateX(-Math.PI / 2), m = clear(mesh(d, waterMaterial(ws, game.pipe, { mirror: true, ripple: .16, speed: .4, ...pond.water }))), uv = d.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6.6, uv.getY(i) * 6.6); m.position.copy(POOL).setY(poolY); }
   scene.add(drift(ws, 70, { colors: ['#e2502c', '#f4a63a', '#cf3626'], size: .1, period: 9, path: `float a = rnd.x * 6.283 + t; float r = 1. + rnd.y * 5.; pos = vec3(${POOL.x.toFixed(2)}, ${poolY.toFixed(2)}, ${POOL.z.toFixed(2)}) + vec3(cos(a) * r, mix(-7., -.05, t), sin(a) * r); { float q = (${poolY.toFixed(2)} - uEye.y) / (pos.y - uEye.y); vec3 h = uEye + (pos - uEye) * q; if (distance(h.xz, vec2(${POOL.x.toFixed(2)}, ${POOL.z.toFixed(2)})) > 3.2 || uEye.y < ${poolY.toFixed(2)}) pos = vec3(0., -500., 0.); }` }));
   // island 2: the well
   const WELL = isle[2]; st.at(WELL.x, 0, WELL.z, () => shaft(st, 0)); st.at(0, 0, 0, () => shaft(st, TOP + .5));
@@ -190,12 +191,12 @@ export function canalWorld(game: Game): World {
 
   const wicks = [new Wickstilt(ws, local(0, -2.9, .6), .9, '#2f5c58', 7), new Wickstilt(ws, local(2, 3.4, 1), .7, '#7c4a44', 19), new Wickstilt(ws, V3(Math.cos(stairA[1] + 1) * 8, 0, Math.sin(stairA[1] + 1) * 8), .8, '#4a5a86', 31)], homes = wicks.map((w) => w.pos.clone()); wicks.forEach((w) => { scene.add(w.root); lamps.push(w.lamp); }); const flock = new Foldwings(ws, 30, { center: V3(0, 15, 0), radius: 24, height: 6, colors: ['#ffffff', '#f3f6e8', '#ffd7c9'], size: 1.05 }); scene.add(flock.mesh); const footing = castGround(game);
 
-  const cuplings = new Cuplings(scene, ws, ring), frogs = new Frogs(scene, ws, POOL, 3.3, poolY, { ...autumn, finish: relight }, mirror); let eve = 0;
+  const cuplings = new Cuplings(scene, ws, ring), frogs = new Frogs(scene, ws, POOL, 3.3, poolY, { ...autumn, finish: relight }, mirror, (x, z) => pond.drop(x, z, .7)); let eve = 0;
   const walks = [{ a: steps.a, b: steps.b }, { a: evening.gate, b: evening.from.clone().addScaledVector(evening.dir, evening.len) }, { a: tower.walk[0], b: tower.walk[5] }], mid = walks.map(({ a, b }, i) => a.clone().lerp(b, i === 2 ? .68 : .5)), wade: THREE.Vector3[] = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, p = V3(Math.cos(a) * 53.5, 0, Math.sin(a) * 53.5); if (mid.every((m) => p.distanceTo(m) > 19)) wade.push(p); } walks.forEach(({ a, b }, i) => { const n = V3(-(b.z - a.z), 0, b.x - a.x).normalize(); for (const k of [-8, 0, 8]) wade.push(mid[i].clone().addScaledVector(n, k)); }); wade.sort((p, q) => Math.atan2(p.z, p.x) - Math.atan2(q.z, q.x)); const wader = new Wader(scene, ws, LAKE, wade, walks, .8), garden = collider.add(Wader.floor());
 
   // ---- where the walker is -------------------------------------------------------------------
   type Place = { on: 'ground' } | { on: 'ring'; s: number; v: number } | { on: 'link'; i: number; t: number; w: number } | { on: 'boat'; b: number; push: THREE.Vector3 | null; off: number; side: number } | { on: 'hop'; from: { s: number; v: number; y: number }; b: number; board: boolean; v: number; t: number; push: THREE.Vector3 } | { on: 'well'; up: boolean; back: boolean; y: number; vy: number };
-  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], /** Which way somebody was going along the towpath. */ bound = 1, left = Infinity, gazing = 0, foamFade = 0, ran = false, echo: Echo | null = null, springA = 0, stoneOn = -1, /** For how long yet the dry stretch lies at the gate for whoever turns to look. */ dry = 0, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, was = { pitch: 0, yaw: 0, still: 0 };
+  const rescue = new Rescue(); let place = { on: 'ground' } as Place, anchor = ring.corner[0], /** Which way somebody was going along the towpath. */ bound = 1, left = Infinity, gazing = 0, foamFade = 0, ran = false, echo: Echo | null = null, springA = 0, stoneOn = -1, /** For how long yet the dry stretch lies at the gate for whoever turns to look. */ dry = 0, lean = 0, squat = 0, moonT = 0, bells2 = 0, call: number | null = null, /** How much the eye keeps the moon in the picture, 0 to 1, and whether somebody has turned the view there themselves. */ aloft = 0, own = false, hand = 0, mine = 0;
   /** The walk round: the furthest places up and down the stream since it began, and how much of it was on foot. */
   const lap = { lo: 0, hi: 0, foot: 0 }, /** The ride: how far in all, with which boat, and a hop of the walker's own. */ ride = { far: 0, b: 0 }, leap = { y: 0, v: 0 };
   const gapTo = (s: number, c: number) => mod(s - c + L / 2, L) - L / 2, /** Somebody who comes back to the bend where they left the ring, or steps out of a boat, is still on the same walk round it. */
@@ -337,7 +338,7 @@ export function canalWorld(game: Game): World {
       lanterns.update(gm, dt, (s) => fall(s) - ring.ramp(ring.cells[ring.index(s)], mod(s, L) - ring.cells[ring.index(s)].s0) - (1 - flow.level(s)) * EBB, (s) => flow.level(s), boats); EVE.uDone.value = lanterns.part; if (gm.finished('canal')) lanterns.call(gm.walker.pos, gm.time - since < 2);
       fish.forEach((f, i) => { const guest = mine >= 0 && i < 5; if (guest) f.s += clamp(gapTo(boats[mine].s + [1.9, .7, -.6, 1.2, -1.6][i], f.s) * 2.4, -9, 9) * dt; else f.s -= f.sp * dt; const s = mod(f.s, L), wet = flow.level(s), w = ring.weirs.find((x) => Math.abs(x - s) < .55), beat = gm.time * 2.1 + i * 2.3, arc = guest ? Math.max(0, Math.sin(beat)) : 0, leap = (w === undefined ? 0 : Math.cos((s - w) / .55 * Math.PI / 2)) * wet, v = guest ? (i % 2 ? 1.12 : -1.12) : f.v + Math.sin(gm.time * .5 + f.ph) * .3; frameOf(s, clamp(v, -1.35, 1.35), -.72 - (1 - wet) * .5 + leap * .85 + arc * 1.25, guest ? (arc > 0 ? Math.cos(beat) * .8 : 0) : w === undefined ? 0 : -(s - w) * -1.1, 0, M); M.multiply(new THREE.Matrix4().makeRotationY(guest ? 0 : Math.PI + Math.cos(gm.time * .5 + f.ph) * .12)).scale(V3(f.k, f.k, f.k)); carps.setMatrixAt(i, M); }); carps.instanceMatrix.needsUpdate = true;
       wicks.forEach((w, i) => w.update(gm, footing, homes[i], 2.4, dt)); flock.update(gm, dt); echo ??= new Echo(scene, gm.avatar.root, [mirror]); echo.update(); const nearPool = gm.walker.pos.distanceTo(POOL) < 9; echo.visible = nearPool;
-      bells.update(gm, dt); steps.update(gm, dt); cuplings.update(gm, dt, (s) => flow.level(s), GATE); frogs.update(gm, dt); wader.ridden = gm.walker.body === garden; wader.update(gm, dt); garden.move(wader.frame);
+      bells.update(gm, dt); steps.update(gm, dt); cuplings.update(gm, dt, (s) => flow.level(s), GATE); frogs.update(gm, dt); if (pond.update(gm.walker, dt)) sluice.spray(gm.walker.pos.clone().setY(poolY), .5); wader.ridden = gm.walker.body === garden; wader.update(gm, dt); garden.move(wader.frame);
       { const to = THREE.MathUtils.smoothstep(evening.beyond(gm.walker.pos), -.6, 5.5), was = eve; eve += clamp(to - eve, -dt * .45, dt * .45); evening.update(gm, eve); if (eve > .6) gm.close('moon'); moon.update(gm, dt, eve); if (eve !== was) { EVE.uEve.value = eve; gm.pipe.applyLook(mixLook(world.look, dusk, eve * eve * (3 - 2 * eve))); } }
       RT.forEach((t, i) => ring.at(t.s, t.v, 0, tesserae[i].p));
       // on the moon: long enough for the one in the sky to come into the picture
@@ -345,7 +346,7 @@ export function canalWorld(game: Game): World {
       // the pool: stand at its edge and look into it for a while
       { const d = gm.walker.pos.distanceTo(POOL), q = POOL.clone().setY(poolY).project(gm.orbit.cam), hits = cam.y > .6 && gm.orbit.overview < .4 && q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .95; gazing = d < ISLE + .2 && hits ? gazing + dt * (gm.walker.speed < .5 ? 1 : .3) : Math.max(0, gazing - dt * .5); if (gazing > .3 && d < ISLE) gm.measure('season', gazing / 2.4); if (gazing > 2.4) gm.wonder('season', POOL); }
       foamFade = Math.max(0, foamFade - dt * 2.2); if (foamFade > 0) { gm.pipe.fade = Math.max(gm.pipe.fade, foamFade); gm.pipe.fadeColor.set('#e9fff4'); } else gm.pipe.fadeColor.set('#efe6d2');
-      (world as any).debug = { bells, tower, evening, moon, wader, cuplings, frogs, stairA, place, anchor, ring, gap: ring.gap(cam), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL, GATE, STONE: Sluice.STONE, flow, sluice, lap, ride, lanterns, local };
+      (world as any).debug = { pond, bells, tower, evening, moon, wader, cuplings, frogs, stairA, place, anchor, ring, gap: ring.gap(cam), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL, GATE, STONE: Sluice.STONE, flow, sluice, lap, ride, lanterns, local };
     },
     sound(gm) {
       const p = gm.walker.pos, close = (d: number, a: number, b: number) => 1 - THREE.MathUtils.smoothstep(d, a, b), weir = Math.min(...ring.weirs.map((w) => ring.at(w, 0, 0, p0).distanceTo(p))), hill = Math.hypot(p.x, p.z), shore = Math.min(...[...isle, ...outer].map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
@@ -355,14 +356,20 @@ export function canalWorld(game: Game): World {
       if (place.on === 'link' || place.on === 'boat') return 'wood'; if (place.on !== 'ground') return 'stone';
       const p = gm.walker.pos; if (p.distanceTo(tower.walk[0]) < 11 && p.distanceTo(tower.c) > 4 && p.distanceTo(isle[0]) > ISLE) return 'wood';
       const flat = (c: THREE.Vector3) => Math.hypot(c.x - p.x, c.z - p.z), pool = flat(POOL); if (flat(evening.from) < evening.len && p.clone().sub(evening.from).dot(evening.dir) > 0 || p.y > .1 && flat(isle[0]) < ISLE) return 'wood';
-      return pool > 3.7 && pool < ISLE - .5 ? 'grass' : flat(isle[0]) < ISLE - .5 || flat(WELL) < ISLE - .5 || flat(evening.c) < 6 ? 'sand' : 'stone';
+      return pond.holds(gm.walker) ? 'wet' : pool > 3.7 && pool < ISLE - .5 ? 'grass' : flat(isle[0]) < ISLE - .5 || flat(WELL) < ISLE - .5 || flat(evening.c) < 6 ? 'sand' : 'stone';
     },
     camera(gm, dt) {
-      const o = gm.orbit; if (o.overview > .2) { const min = .52 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); } if (place.on === 'well') o.pitch += (1.05 - o.pitch) * (1 - Math.exp(-dt * 5));
+      const o = gm.orbit, c = world.cam, D = o.dist; if (place.on === 'well') o.pitch += (1.05 - o.pitch) * (1 - Math.exp(-dt * 5));
+      // whoever stands on the moon and steps back sees everything at once: the whole of it below, and above it the moon with them on it. The eye takes its time there, for it has a hundred metres to go
+      aloft += ((moon.far > 0 && eve > .5 ? 1 : 0) - aloft) * (1 - Math.exp(-dt * 1.6)); const steep = THREE.MathUtils.smoothstep, near = D < 13, still = o.idle > .7, on = moon.on > .5;
+      hand = hand * Math.exp(-dt * 1.5) + o.turns; if (moon.far <= 0 || near && still) own = false; else if (hand > .3) own = true; mine += ((own ? 1 : 0) - mine) * (1 - Math.exp(-dt * 3));   // a mouse that moves a little under the wheel turns nothing
+      c.focusTo = 50 + 45 * aloft; c.fov = CAM.fov + 6 * aloft * o.overview; c.minPitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-.3, .52, o.overview), THREE.MathUtils.lerp(-.3, mine * (6 + 8 * steep(D, 30, 50)) / D, steep(D, 12, 26)), aloft);   // from too low one would look under the water, or through the willows
+      const da = Math.atan2(o.dir.z * evening.dir.x - o.dir.x * evening.dir.z, o.dir.dot(evening.dir)); o.high = aloft * Math.max(0, o.pitch - .035) * (1 - steep(o.pitch, .34, .6)) * (1 - steep(Math.abs(da), .5, 1.1)) * steep(D, 12, 20);
       // on the moon's road the eye comes down until the moon stands over it, unless somebody is looking round themselves
-      const a = Math.atan2(o.dir.z, o.dir.x), turned = Math.abs(o.pitch - was.pitch) > 1e-4 || Math.abs(Math.sin(a - was.yaw)) > 1e-4; was.still = turned ? 0 : was.still + dt;
-      if (moon.far > 0 && eve > .5 && was.still > .7 && o.overview < .1) { const to = moon.on > .5 ? -.02 : .06, da = Math.atan2(o.dir.z * evening.dir.x - o.dir.x * evening.dir.z, o.dir.dot(evening.dir)); o.pitch += clamp(to - o.pitch, -.4, .4) * (1 - Math.exp(-dt * 1.5)); if (moon.on > .5 && gm.walker.speed < .4) o.dir.applyAxisAngle(Y, clamp(da, -1, 1) * (1 - Math.exp(-dt * 1.3))); }
-      was.pitch = o.pitch; was.yaw = Math.atan2(o.dir.z, o.dir.x);
+      if (moon.far > 0 && eve > .5 && !own && (still || !near)) {
+        const to = (on ? -.02 : .06) + .34 * steep(D, 12, 26) - .12 * steep(D, 55, 100); o.pitch += clamp(to - o.pitch, -.4, .4) * (1 - Math.exp(-dt * (near ? 1.5 : 5)));
+        if (on && gm.walker.speed < .4) o.dir.applyAxisAngle(Y, clamp(da, -1, 1) * (1 - Math.exp(-dt * 1.3)));
+      }
     },
     dispose() { EVE.uEve.value = EVE.uDone.value = 0; EVE.uFull.value = 1; game.pipe.fadeColor.set('#efe6d2'); },
   };

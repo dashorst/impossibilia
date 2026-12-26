@@ -10,11 +10,11 @@ import { clear } from '../../engine/water';
  * the gate, and sun, sky and lanterns follow it.
  */
 export const EVE = { uEve: { value: 0 }, /** Place on the moon's reflection, -1 to 1 to the right and away, whether anybody stands there, and how high off the ground they are. */ uMoonMan: { value: new THREE.Vector4() },
-  /** How full the canal is, which is what the spring lives on. */ uFull: { value: 1 }, /** Where drops fly up, and how long ago that was. */ uSplash: { value: new THREE.Vector4(0, -500, 0, 9) }, /** Rises to 1 once everything here is found. */ uDone: { value: 0 } };
+  /** How full the canal is, which is what the spring lives on. */ uFull: { value: 1 }, /** Where drops fly up, and how long ago that was. */ uSplash: { value: new THREE.Vector4(0, -500, 0, 9) }, /** And how high, 1 for the gate of the sluice. */ uSplashK: { value: 1 }, /** Rises to 1 once everything here is found. */ uDone: { value: 0 } };
 /** Half the width of the moon in the sky, in radians. */
 const MOON = .115;
 /** What the shaders of this world share: the face of the moon, for the one in the sky and the one on the water. */
-export const EVE_GLSL = 'uniform float uEve; uniform vec4 uMoonMan, uSplash; uniform float uFull, uDone;\n#ifndef MOON_FACE\n#define MOON_FACE\nfloat moonFace(vec2 q){ float n = texture(uNoise, vec3(q * .23 + 3.1, .37)).r * .75 + texture(uNoise, vec3(q * .8 + 1.7, .81)).r * .3; return smoothstep(.38, .62, n); }\n#endif\n';
+export const EVE_GLSL = 'uniform float uEve; uniform vec4 uMoonMan, uSplash; uniform float uFull, uDone, uSplashK;\n#ifndef MOON_FACE\n#define MOON_FACE\nfloat moonFace(vec2 q){ float n = texture(uNoise, vec3(q * .23 + 3.1, .37)).r * .75 + texture(uNoise, vec3(q * .8 + 1.7, .81)).r * .3; return smoothstep(.38, .62, n); }\n#endif\n';
 /** What the evening changes about the light of the morning. */
 export const DUSK: Partial<Look> = {
   sunDir: [-.97, .25, 0], sunColor: '#a9c4ff', sunPower: 1.15, skyAmb: '#5a6fc4', midAmb: '#8a6c9c', lowAmb: '#3a4a6c', ambPower: .5,

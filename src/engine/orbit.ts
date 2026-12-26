@@ -49,6 +49,7 @@ const LENS = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /** Third-person orbit whose idea of "up" follows the walker without ever snapping. */
 export class Orbit {
+  /** How much somebody asked to turn the view just now, in radians, whether or not it can go any further. */ turns = 0;
   readonly cam = new THREE.PerspectiveCamera(46, 1, .08, FAR);
   readonly dir = new THREE.Vector3(0, 0, 1); readonly up = new THREE.Vector3(0, 1, 0); readonly target = new THREE.Vector3();
   pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; /** Seconds since something last pushed the eye in. */ private open = 9; private past = false; private lens = 46; private lean = 0;
@@ -79,7 +80,7 @@ export class Orbit {
     if (v.t > back + v.up) this.tour = null;
   }
   reset(w: Walker, spec: CamSpec) {
-    this.tour = null; this.strayed = 0; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = this.pane = null;
+    this.tour = null; this.strayed = 0; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = this.high = 0; this.room = this.pane = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.lens = spec.fov; this.cam.fov = tall(this.lens, this.cam.aspect); this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
@@ -100,7 +101,7 @@ export class Orbit {
     inp.pitch += ((inp.held('KeyX', 'PageDown') ? 1 : 0) - (inp.held('KeyZ', 'PageUp') ? 1 : 0)) * dt * TILT;
     const s = this.spec, tilt = inp.pitch, yaw = inp.yaw + ((inp.held('KeyQ') ? 1 : 0) - (inp.held('KeyE') ? 1 : 0)) * dt * 1.7;
     const zk = ((inp.held('KeyF', 'Minus') ? 1 : 0) - (inp.held('KeyR', 'Equal') ? 1 : 0)) * dt * 1.6;
-    this.idle = yaw || inp.pitch ? 0 : this.idle + dt;
+    this.turns = Math.abs(yaw) + Math.abs(inp.pitch); this.idle = this.turns ? 0 : this.idle + dt;
     if (yaw || inp.pitch || inp.zoom || zk) this.intro = 0;
     // whoever walks up a wall has the floor they came from close behind them: the eye stays where it was and tips over as they get away from it
     const near = (1 - Math.exp(-dt * this.upRate)) * (this.crowded(w, col) ? .12 : 1), q = new THREE.Quaternion();
@@ -118,7 +119,7 @@ export class Orbit {
     const t = w.pos.clone().addScaledVector(w.up, 1.35 * w.scale).lerp(s.focus, this.overview); if (this.tour?.at) t.lerp(this.tour.at, this.tour.k);
     this.target.lerp(t, 1 - Math.exp(-dt * (this.overview > .01 ? 7 : 14)));
     // a wall behind the walker holds the eye back. It climbs a little and comes round to where there is more room, and otherwise it is simply close by
-    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, soon = 99, turn = 0, lean = 0;
+    const D = this.dist * w.scale, before = this.past, held = s.near ?? NEAR, still = this.dist < held && !!col; let v = this.view(this.pitch + this.raise), far = this.dist, soon = Infinity, turn = 0, lean = 0;
     if (this.room && this.dist < held) { this.raise *= Math.exp(-dt * 8); v = this.view(this.pitch + this.raise); far = this.room(v.clone().negate()); }
     else if (still) {
       const need = Math.min(this.dist, ROOM); let up = 0, best = -9, room = 0;
@@ -139,14 +140,14 @@ export class Orbit {
     else this.pull += (pull - this.pull) * (1 - Math.exp(-dt * (this.past || before ? 16 : this.room ? 9 : 2.6 * THREE.MathUtils.smoothstep(this.open, ...WAIT))));
     this.cam.position.copy(this.target).addScaledVector(v, -D * this.pull); this.cam.up.copy(this.up); this.cam.lookAt(this.target);
     this.lean += (lean - this.lean) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(this.lean) > 1e-4) this.cam.rotateOnWorldAxis(this.up, this.lean);
-    this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (this.dip > 1e-4) this.cam.rotateX(-this.dip);
+    this.dip += (this.low - this.dip) * (1 - Math.exp(-dt * 5)); if (Math.abs(this.dip - this.high) > 1e-4) this.cam.rotateX(this.high - this.dip);
     // close by the lens is wider, so that there is still something to see beside the walker
     this.lens += (s.fov + 15 * (1 - THREE.MathUtils.smoothstep(this.reach, 1.2, 3.6)) - this.lens) * (1 - Math.exp(-dt * 5)); this.cam.fov = tall(this.lens, this.cam.aspect);
     // nothing is drawn closer than the eye keeps away from walls: the further out that plane, the finer the depth of everything behind it
     this.front = Math.max(.08 + .16 * THREE.MathUtils.smoothstep(this.reach, 3.5, 7), this.dist > 30 ? this.dist * .0107 : 0); this.cam.near = Math.max(.03, this.front * w.scale); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }
   /** How far the eye should look down past what it looks at, in radians, when something covers the lower part of the picture. */
-  low = 0; private dip = 0;
+  low = 0; /** And how far up, when a world has something in the sky to show over what it looks at. */ high = 0; private dip = 0;
   /** How close to the eye something is still drawn, for a walker of size 1. */
   front = .08;
   /** Comes round behind whoever walks on. Whoever walks towards the eye wants to be seen from the front and is left alone. */
