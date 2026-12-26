@@ -8,6 +8,7 @@ import { U } from '../../engine/uniforms';
 import type { Body } from '../../engine/collider';
 import type { TorusCollider } from '../../engine/endless';
 import type { Game } from '../../engine/game';
+import { seat } from '../../engine/seat';
 import type { Walker } from '../../engine/walker';
 import { awning, bush, CORE, FRONT, GAP, glyph, HALF, HUES, L, mod, NEON, neon, Site, strokes, table, V } from './build';
 
@@ -17,10 +18,10 @@ import { awning, bush, CORE, FRONT, GAP, glyph, HALF, HUES, L, mod, NEON, neon, 
  * Each has a place, sleeps until someone comes near, and is drawn by a few swarms that all pieces share.
  */
 type M4 = THREE.Matrix4; type V3 = THREE.Vector3; type R = ReturnType<typeof rng>;
-export interface Spot { r: number; k: number; x: number; z: number; /** Paving this side of x and that side stays free of street furniture. */ half: number; /** Width of the plain house front it needs behind it. */ wall?: number }
+export interface Spot { r: number; k: number; x: number; z: number; /** Paving this side of x and that side stays free of street furniture. */ half: number; /** Width of the plain house front it needs behind it. */ wall?: number; /** Where the street plan keeps room for it, if it does not stand there: with another plan the whole city would be another one. */ plan?: number }
 /** Where everything is, by name. The street plan leaves room for them, and the route visits them. */
 export const SPOTS = {
-  parade: { r: 0, k: 0, x: 0, z: -.55, half: 0 }, ferry: { r: 2, k: 0, x: -1.3, z: 3.6, half: 1.7 }, ball: { r: 1, k: 3, x: 2.5, z: .5, half: 0 },
+  parade: { r: 0, k: 0, x: 0, z: -.55, half: 0 }, ferry: { r: 2, k: 0, x: .4, z: 3.6, half: 1.7, plan: -1.3 }, ball: { r: 1, k: 3, x: 2.5, z: .5, half: 0 },
   dancers: { r: 0, k: 0, x: -8, z: 7.3, half: 0 }, grump: { r: 0, k: 3, x: -2, z: 7.3, half: 0 }, bather: { r: 1, k: 1, x: -5, z: 7.3, half: 0 }, sleeper: { r: 2, k: 1, x: -11, z: 7.3, half: 0 },
   scarf: { r: 0, k: 1, x: -6, z: 3.5, half: 2.4 }, lanterns: { r: 0, k: 2, x: 1.3, z: 3.7, half: 2 }, organ: { r: 0, k: 3, x: 4, z: 2.3, half: 5.4, wall: 7 },
   shoal: { r: 1, k: 0, x: -8, z: 2.6, half: 0 }, hothouse: { r: 1, k: 1, x: 5, z: 2.4, half: 5 }, fountain: { r: 1, k: 2, x: 1.5, z: 3.6, half: 1.6 }, roost: { r: 1, k: 3, x: -3, z: 3, half: 2.2 },
@@ -71,11 +72,14 @@ export function buildPieces(site: (r: number, k: number, x: number) => Site, ran
   { // a star let into the paving, and a stud every metre away from it
     const s = at('star'); s.mid((g) => { const o: [number, number][] = Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? .45 : 1.15, a = i / 16 * 6.283; return [Math.cos(a) * r, Math.sin(a) * r]; }); g.with({ color: brass, rough: .25 }, () => { g.at(0, .012, 0, () => g.extrude(o, .03, { smooth: 2 }), 0, 1, Math.PI / 2); g.lathe([[1.3, 0], [1.36, .02], [1.42, 0]], 30); }); }); s.emit(0, .8, 0, NEON.violet, 1.6, 5); }
   { // two cables from street to street, for a floor that turns over between them
-    const s = at('ferry'); s.mid((g) => { g.with({ color: iron, rough: .4 }, () => { for (const q of [-1, 1]) { g.tube([V(q * 1.42, 0, 0), V(q * 1.42, GAP, 0)], .028, 6); for (const y of [0, GAP - .3]) g.at(q * 1.42, y, 0, () => g.lathe([[.2, 0], [.2, .06], [.08, .14], [.08, .3], [0, .3]], 12)); } }); neon(g, NEON.gold, () => { for (const q of [-1, 1]) for (let i = 1; i < 14; i++) g.sphere(.035, q * 1.42, i * GAP / 14, 0, 6); }, 3); }); s.emit(0, 1.4, 0, NEON.gold, 1.3, 5); s.emit(0, GAP - 1.4, 0, NEON.gold, 1.3, 5); s.emit(0, GAP / 2, 0, NEON.gold, 1, 5); }
+    const s = at('ferry'); s.mid((g) => { g.with({ color: iron, rough: .4 }, () => { for (const q of [-1, 1]) { g.tube([V(q * 1.42, 0, 0), V(q * 1.42, GAP, 0)], .028, 6); for (const y of [0, GAP - .3]) g.at(q * 1.42, y, 0, () => g.lathe([[.2, 0], [.2, .06], [.08, .14], [.08, .3], [0, .3]], 12)); } }); neon(g, NEON.gold, () => { for (const q of [-1, 1]) for (let i = 1; i < 14; i++) g.sphere(.035, q * 1.42, i * GAP / 14, 0, 6); }, 3);
+      // at either end the arrow of the springboard, but to the other street
+      g.with({ color: '#2a2c40' }, () => { g.box(.1, .9, .56, -1.42, 2.1, 0, .02); g.box(.56, .9, .1, 1.42, GAP - 3, 0, .02); }); const arrow = (d: number) => strokes(g, [[[0, -.3 * d], [0, .3 * d]], [[-.2, .1 * d], [0, .34 * d], [.2, .1 * d]]], 1, 0, 0, 0, .045);
+      neon(g, NEON.mint, () => { for (const z of [-1, 1]) { g.at(-1.42 + z * .07, 2.55, 0, () => arrow(1), z * Math.PI / 2); g.at(1.42, GAP - 2.55, z * .07, () => arrow(-1), z > 0 ? 0 : Math.PI); } }, 6); }); s.emit(0, 1.4, 0, NEON.gold, 1.3, 5); s.emit(0, GAP - 1.4, 0, NEON.gold, 1.3, 5); s.emit(0, GAP / 2, 0, NEON.gold, 1, 5); }
   // what is a back wall for one street is a floor for the next, and its windows are cellar lights: four rooms, seen from the ceiling's side
   for (const n of ['dancers', 'grump', 'bather', 'sleeper'] as const) { const s = at(n), m = (g: Geo) => g.hull(3.3, .16, 2.5, 0, 0, 0); s.mass(m); s.mid((g) => { g.with({ color: '#d8b98c', rough: .6 }, () => { for (const q of [-1, 1]) { g.box(3.4, .2, .16, 0, 0, q * 1.18, .02); g.box(.16, .2, 2.5, q * 1.6, 0, 0, .02); } }); g.with({ color: iron }, () => g.box(3.2, .1, 2.3, 0, 0, 0, 0)); }); s.emit(0, .7, 0, '#ffd08a', 1.5, 5); }
   // a roof, a bench and a light at every tram stop
-  for (const [id, x0] of Object.entries(STOPS)) { const r = +id[0], k = +id[1], x = wrapX(x0 + STOP_SHELTER), s = site(r, k, x).sub(x, 0, 4.1), hue = HUES[r][0]; s.mid((g) => { g.with({ color: iron, rough: .35 }, () => { for (const q of [-1, 1]) { g.box(.07, 2.35, .07, q * 1.25, 0, .3, .01); g.tube([V(q * 1.25, 1.9, .3), V(q * 1.25, 2.25, -.1), V(q * 1.25, 2.36, -.75)], .03, 5); } g.box(2.9, .06, 1.35, 0, 2.35, -.15, .02); g.box(2.4, .05, .4, 0, .44, .12, .01); for (const q of [-1, 0, 1]) g.box(.05, .44, .34, q * 1.1, 0, .12, 0); g.box(.06, 2.9, .06, -1.7, 0, -.5, .01); g.box(.5, .5, .06, -1.7, 2.75, -.5, .02); }); neon(g, hue, () => { g.box(2.9, .035, .03, 0, 2.36, -.84, 0); for (const z of [-1, 1]) g.at(-1.7, 3, -.5 + z * .045, () => strokes(g, glyph(rand), .36, 0, 0, 0, .07), z > 0 ? 0 : Math.PI); }, 5); g.with({ color: '#8fa8c0', rough: .1 }, () => g.box(2.4, 1.3, .03, 0, .8, .32, 0)); if (r !== 0) g.at(.4, .49, .12, () => { void 0; }); }); s.emit(0, 2, -.7, hue, 1.3, 5.5); }
+  for (const [id, x0] of Object.entries(STOPS)) { const r = +id[0], k = +id[1], x = wrapX(x0 + STOP_SHELTER), s = site(r, k, x).sub(x, 0, 4.1), hue = HUES[r][0]; s.thing(2.4, .5, .4, 0, 0, .12); s.thing(2.4, 2.1, .05, 0, 0, .32); s.mid((g) => { g.with({ color: iron, rough: .35 }, () => { for (const q of [-1, 1]) { g.box(.07, 2.35, .07, q * 1.25, 0, .3, .01); g.tube([V(q * 1.25, 1.9, .3), V(q * 1.25, 2.25, -.1), V(q * 1.25, 2.36, -.75)], .03, 5); } g.box(2.9, .06, 1.35, 0, 2.35, -.15, .02); g.at(0, 0, .12, () => seat(g, 2.4, .49, .4, -1)); g.box(2.4, .05, .4, 0, .44, .12, .01); for (const q of [-1, 0, 1]) g.box(.05, .44, .34, q * 1.1, 0, .12, 0); g.box(.06, 2.9, .06, -1.7, 0, -.5, .01); g.box(.5, .5, .06, -1.7, 2.75, -.5, .02); }); neon(g, hue, () => { g.box(2.9, .035, .03, 0, 2.36, -.84, 0); for (const z of [-1, 1]) g.at(-1.7, 3, -.5 + z * .045, () => strokes(g, glyph(rand), .36, 0, 0, 0, .07), z > 0 ? 0 : Math.PI); }, 5); g.with({ color: '#8fa8c0', rough: .1 }, () => g.box(2.4, 1.3, .03, 0, .8, .32, 0)); if (r !== 0) g.at(.4, .49, .12, () => { void 0; }); }); s.emit(0, 2, -.7, hue, 1.3, 5.5); }
   void table;
 }
 const SHOAL_Y = 3.35, SHOAL_Z = 2.55, FLOWER_H = 2.25;

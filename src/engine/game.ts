@@ -312,7 +312,7 @@ export class Game {
     const was = k.pos.clone(); k.went.set(0, 0, 0); k.sprang = false; const sits = this.rest.step(this, wish, jump, dt); this.avatar.sit = this.rest.part; this.avatar.seat = this.rest.high; if (sits) { /* the bench has them */ } else if (w.gate?.takes(this, dt)) { /* on their way through */ } else if (w.move) w.move(this, wish, run, jump, dt); else { w.lead?.(this, wish); k.step(w.collider, wish, run, jump, dt); }
     if (!k.went.lengthSq() && wish.lengthSq() > .01) k.went.copy(k.pos).sub(was).divideScalar(Math.max(dt, 1e-4) * k.scale);
     if (wasG && !k.grounded && (jump || k.sprang)) { this.spare = +this.treads; this.sprung.copy(k.pos); this.emit('jump', {}); } else if (k.grounded) this.spare = 0; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
-    const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); }
+    const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); this.rest.transform(M); }
     this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1 && !sits, dt); if (this.rest.part === 1 && !o.touring) o.dir.applyAxisAngle(o.up, dt * .04 * THREE.MathUtils.smoothstep(o.idle, 2, 5));   // whoever sits gets to see something
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < ALONE) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt); w.gate?.update(this, dt); this.melt.step(dt);

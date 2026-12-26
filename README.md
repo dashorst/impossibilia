@@ -59,6 +59,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/eye.mjs [worlds] [--route] [--player l\|k]` | How often does the picture go wrong for somebody who walks along walls and through rooms: walker out of sight, seen from above, a wall before the lens or over half the picture, a view that swings? The keys are those of one of two players. |
 | `tools/stuck.mjs [worlds] [minutes]` | Is there anywhere a walker can get to and not get away from? |
 | `tools/letout.mjs [worlds] [seconds each]` | Does somebody who is put inside something solid get out of it, and off whatever stands high, by walking alone? |
+| `tools/plunge.mjs [frames a second]` | Does whoever goes off the springboard of the City come down again, however they leave it and however fast the machine is? |
 | `tools/held.mjs [worlds] [places] [fps]` | Is anybody ever held up by a railing, a post or the rim of a basin? |
 | `tools/fuss.mjs [worlds] [minutes] [seeds] [new,half,done]` | How much of a stroll is taken up by words, circles, the leaning lamp, lights and rings that nobody asked for? |
 | `tools/word.mjs [worlds]` | Does what is said stand close to the walker, long enough to be read, and can it be read again? |

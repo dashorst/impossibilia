@@ -19,6 +19,7 @@ import type { Footways } from '../engine/ways';
 import { Laid, type Lay } from '../engine/laid';
 import { AX, brollyGeo, umbrellaGeo, CELL, CORE, crossing, festoon, frame, FRONT, GAP, HALF, house, HUES, L, LAMPS, mod, N, NEON, neon, type Parts, PICT, ROW, Site, stall, streetLamp, strokes, table, tower, Town, TRACK, tramDoors, tramGeo, tramHull, V, washing } from './city/build';
 import { guide } from './city/guide';
+import { repeat, seat } from '../engine/seat';
 import { buildPieces, type Name, Pieces, type Spot, SPOTS, STOPS } from './city/pieces';
 import { lanterns } from './city/lanterns';
 import { hearing } from './city/sound';
@@ -73,7 +74,7 @@ export function cityWorld(game: Game): World {
 
   for (let r = 0; r < 3; r++) { const m = new Site(F[r][0].clone().multiply(new THREE.Matrix4().makeTranslation(0, -CORE, 0)), parts[r * 8], town); m.solid(L, CORE * 2, CORE * 2, 0, -CORE, 0); }
   for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
-    const here: Spot[] = Object.values(SPOTS).filter((q) => q.r === r && q.k === k), stop = STOPS[`${r}${k}`], busy = (x: number, m = .9) => here.some((q) => Math.abs(mod(x - q.x + HALF, L) - HALF) < q.half + m) || stop !== undefined && Math.abs(mod(x - stop - 3.4 + HALF, L) - HALF) < 2 + m;
+    const here: Spot[] = Object.values(SPOTS).filter((q) => q.r === r && q.k === k), stop = STOPS[`${r}${k}`], busy = (x: number, m = .9) => here.some((q) => Math.abs(mod(x - (q.plan ?? q.x) + HALF, L) - HALF) < q.half + m) || stop !== undefined && Math.abs(mod(x - stop - 3.4 + HALF, L) - HALF) < 2 + m;
     const xc = crossing(k), hues = HUES[r], tw = towers.find((t) => t.r === r && t.k === k)!, near = (x: number) => Math.abs(mod(x - xc + HALF, L) - HALF), tracks = k % 2 === 0;
     for (const h of [-1, 1]) { const s = site(r, k, h * 5).sub(h * HALF / 2, 0, 0); // paving
       s.all((g) => g.with({ color: PAVING[r][tracks ? 0 : 1], pattern: 1, rough: .5 }, () => g.mesh([-10, 0, -CORE, 10, 0, -CORE, 10, 0, CORE, -10, 0, CORE], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 2, 1, 0, 3, 2])));
@@ -95,11 +96,12 @@ export function cityWorld(game: Game): World {
       else if (q === 1) { s.mid((g) => { g.with({ color: '#6c6380' }, () => g.lathe([[.62, 0], [.66, .3], [.72, .34], [.72, .42], [.54, .42], [.52, .34], [0, .34]], 16)); }); s.thing(1.1, .45, 1.1, 0, 0, 0); s.p.mid.mat4(s.M, () => s.p.soft.mat4(s.M, () => s.p.mid.at(0, .3, 0, () => s.p.soft.at(0, .3, 0, () => tree(s.p.mid, s.p.soft, { h: 3.4, r: .12, seed: 40 + i + r * 7 + k * 3, depth: 3, density: .5, leafSize: .27, bark: '#4a3b48', leaf: r === 0 ? ['#e0578a', '#f08aa6', '#c94277'] : r === 1 ? ['#5fc9a8', '#8fdcae', '#3fa08c'] : ['#a884ff', '#d0a0ff', '#7f62d8'] }))))); }
       else if (q === 2) { table(s.sub(-.7, 0, 0), R, R.pick(hues)); table(s.sub(.9, 0, .2), R, R.pick(hues)); }
       else if (q === 3) { s.thing(1, 1.8, .6, 0, 0, 0); const c = R.pick(hues); s.mid((g) => { g.with({ color: '#3a4664', rough: .3 }, () => g.box(.95, 1.75, .55, 0, 0, 0, .05)); for (const z of [-1, 1]) g.at(0, 0, z * .285, () => { neon(g, c, () => { for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) if (R() < .8) g.at((b - 1.5) * .19, .72 + a * .3, 0, () => g.lathe([[.045, 0], [.05, .13], [.03, .17], [.03, .2]], 7)); g.box(.8, .16, .02, 0, 1.53, 0, 0); }, 2.4); }, z < 0 ? Math.PI : 0); }); s.emit(0, 1.1, -.6, c, 1.2, 5); }
-      else if (q === 4) s.mid((g) => { g.with({ color: '#7d5a44' }, () => { g.box(1.7, .07, .42, 0, .42, 0, .02); g.box(1.7, .36, .06, 0, .52, .2, .02); }); g.with({ color: '#2a2c40' }, () => { for (const a of [-.7, .7]) g.box(.07, .45, .4, a, 0, 0, .01); }); });
+      else if (q === 4) { s.thing(1.7, .5, .4, 0, 0, 0); s.thing(1.7, .88, .06, 0, 0, .2); s.mid((g) => { seat(g, 1.7, .49, .42, -1); g.with({ color: '#7d5a44' }, () => { g.box(1.7, .07, .42, 0, .42, 0, .02); g.box(1.7, .36, .06, 0, .52, .2, .02); }); g.with({ color: '#2a2c40' }, () => { for (const a of [-.7, .7]) g.box(.07, .45, .4, a, 0, 0, .01); }); }); }
       else { town.steam.push({ p: s.world(0, .05, 0), up: V(0, 1, 0).transformDirection(s.M), s: 1.5 }); s.mid((g) => { g.with({ color: '#23222f' }, () => g.box(1.1, .03, .7, 0, 0, 0, 0)); g.with({ color: '#6a7088' }, () => { for (let a = 0; a < 7; a++) g.box(.04, .045, .7, (a - 3) * .16, 0, 0, 0); }); }); s.emit(0, .3, 0, NEON.amber, .5, 3); } }
     for (let i = 0; i < 4; i++) { const x = -HALF + 3 + i * 10.3 + R() * 2; const s = street(x); if (free(x) < 2 || busy(x, 1.2) || (r === 1 && k === 0) || near(x) < 4 && R() < .5) continue; if (tracks ? i % 2 : i % 2 === 0) festoon(s, V(x, 4.1, FRONT + .1), V(x + 1.5, 2.6, 4.7), R, hues.slice(0, 3), !tracks || i > 1); else if (r === 1 || !tracks) washing(s, V(x, 3.6, FRONT + .1), V(x + .6, 3.2, 4.8), R); }
   }
   buildPieces(site, R, mate, towers);
+  repeat(L);
   // two lines of washing between streets that hang from each other: each half has its own down
   for (const [r, k] of [[0, 0], [1, 0], [2, 2]]) { const x = crossing(k) - 1.8, s = site(r, k, x); washing(s, V(x, 5.6, 4.6), V(x + 3.6, 5.6, 4.6), R); washing(s, V(x, 5.9, 4.9), V(x + 3.6, 5.9, 4.9), R, V(0, 1, 0)); }
 
@@ -249,7 +251,7 @@ export function cityWorld(game: Game): World {
   /** Over to the street overhead, standing still. */
   const cross = (): Leg => { const f = SPOTS.ferry, m = mate(f.r, f.k, f.x, f.z)!, near = way.to(m.r, m.k, m.x - 2.4, m.z, .4) as Steer, on = way.to(m.r, m.k, m.x, m.z, .2) as Steer; let there = false; return (g, dt) => { if (pieces.seen.has('ferry')) return null; if (g.walker.body === pieces.ferry && pieces.crossed < .98) return {}; if (!there) { const p = near(g, dt); if (p) return p; there = true; } return pieces.crossed < 1 ? {} : on(g, dt) ?? {}; }; };
   const route: Leg[] = ([
-    rideTram(trams[0], (g) => g.got('tram')), way.to(0, 0, -5, -1.25, .25), along(0, 1, (g) => g.got('return')), pick(0), march(), way.to(0, 0, lx, -.9, 1.5), wait(.9), way.to(0, 0, -7, 2.9), by('dancers', .6, 7), stay('dancers'), wait(1.5), way.to(0, 0, boardAt.x, 4), leapOff(), toward((g) => way.under(g.walker) ? null : fold(way.at(0, 0, boardAt.x, 4.5), g.walker.pos, L), 0), way.to(0, 0, -7, 3),
+    rideTram(trams[0], (g) => g.got('tram')), way.to(0, 0, -5, -1.25, .25), along(0, 1, (g) => g.got('return')), pick(0), march(), way.to(0, 0, lx, -.9, 1.5), wait(.9), way.to(0, 0, -7, 2.9), by('dancers', .6, 7), stay('dancers'), wait(1.5), way.to(0, 0, boardAt.x, 4), leapOff(), toward((g) => { const q = fold(way.at(0, 0, boardAt.x, 4.5), g.walker.pos, L); return way.under(g.walker) && q.distanceTo(g.walker.pos) < .6 ? null : q; }, 0) /* straight back along the board, for one falls off its sides as well */, way.to(0, 0, -7, 3),
     pick(1), by('scarf', 1.4, 2), stay('scarf'), way.to(0, 1, 6, 2), way.to(0, 1, 18, 2), way.to(0, 1, -10, 2), // along the scarf, to the needle at its other end
     way.to(0, 2, -6, -1), way.to(0, 3, -6, 1), way.to(0, 0, -1, -1), way.to(0, 1, -3, 0), // round the house
     by('lanterns', -2.2, 1.2), stay('lanterns'), scale(2), by('grump', -.5, 7), stay('grump'), by('organ', -5.6, 1.6), by('organ', 5.2, 1.6), stay('organ', 1), pick(3), by('organ', -5.2, 1.6),
@@ -271,8 +273,13 @@ export function cityWorld(game: Game): World {
     q.with({ color: '#7fe9ff', glow: 2.6, vary: 0 }, () => { for (const z of [-.24, .24]) for (let i = 0; i < 5; i++) q.box(.05, .16, .02, -.9 + i * .45, 2.71, z, .01); }); }, facing(onward.into));
     town.things.push(new THREE.Box3().setFromCenterAndSize(onward.at, V(1.6, 7, 4.4)));   // nobody walks up it
     return new Gate({ ...onward, frame: [q.build(), inkMaterial(ws, {})], copies: everywhere(onward.at, L), many: 27 }, scene, col); })();
+  /** Where the draught takes whoever fell off something: near where they stood last, with the most ground round it and nothing over it. The way they were going does not tell, for one may come off the side of a board as well as its end. */
+  let sure = false; const landing = (w: Game['walker']) => {
+    const x = V(Math.abs(leapUp.x) < .6 ? 1 : 0, 0, Math.abs(leapUp.x) < .6 ? 0 : 1).projectOnPlane(leapUp).normalize(), down = leapUp.clone().negate(), here = w.pos.clone().sub(far), on = (p: THREE.Vector3) => { const h = col.cast(p.clone().add(here).addScaledVector(leapUp, .5), down, 1); return !!h && h.n.dot(leapUp) > .7; }, back = leap.clone(); let best = -1e9;
+    for (let r = 0; r < 5; r++) for (let i = 0; i < (r ? 12 : 1); i++) { const p = stood.clone().addScaledVector(x.clone().applyAxisAngle(leapUp, i * Math.PI / 6), r * .5); if (!on(p)) continue; let n = 0; for (let j = 0; j < 8; j++) if (on(p.clone().addScaledVector(x.clone().applyAxisAngle(leapUp, j * Math.PI / 4), .45))) n++; if (col.cast(p.clone().add(here).addScaledVector(leapUp, .3), leapUp, L - 3)) n -= 9; n -= p.distanceTo(back) * .5; if (n > best) { best = n; leap.copy(p); } }
+  };
   const world: World = {
-    fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', square: .64, brink: .55, climb, off: (p) => { const q = fold(p, boardP, L, V()).sub(boardP), F0 = F[0][0]; return Math.abs(q.dot(AX[0])) < .8 && q.dot(AX[2]) > 1.6 && q.dot(AX[2]) < 2.6 && Math.abs(q.dot(TQ2.setFromMatrixColumn(F0, 1))) < .5; } }, tesserae, lamps, cam, route, ways: lampway(),
+    fall: 8, key: 'city', name: 'The City Without Down', shader: ws, scene, collider: col, footing: { mode: 'cling', edge: 'hold', square: .64, brink: .55, climb, off: (p) => { const q = fold(p, boardP, L, V()).sub(boardP), F0 = F[0][0]; return Math.abs(q.dot(AX[0])) < .8 && q.dot(AX[2]) > .35 && q.dot(AX[2]) < 2.6 && Math.abs(q.dot(TQ2.setFromMatrixColumn(F0, 1))) < .5; } }, tesserae, lamps, cam, route, ways: lampway(),
     leads: (g) => Object.fromEntries(Object.entries({ fall: boardAt.clone().applyMatrix4(F[0][0]), tram: tramM(trams[0], trams[0].stop, M1) && V().setFromMatrixPosition(M1), ...(g.got('lamp') ? {} : atLamp ? { pool: poolAt } : { lamp: lampAt }) }).map(([id, p]) => [id, fold(p, g.walker.pos, L, V())])),
     wonders: [
       { id: 'return', line: 'Straight on, all the way back.' },
@@ -313,9 +320,10 @@ export function cityWorld(game: Game): World {
       // ---- wonders
       torus.far(w.pos, far); if (lane.lies) { lane.move(laneWay(w)); lane.update(dt); } const body = w.body, onFoot = w.grounded && !body;
       { const v = w.vel.clone(), sp = v.length(), astray = !onFoot || w.up.dot(up0) < .9 || (sp > .6 && v.normalize().dot(dir0) < .5); lost = astray ? lost + dt : Math.max(0, lost - 2 * dt); if (body || lost > DETOUR || lost > .3 && far.distanceTo(start) < 5) { lost = 0; start.copy(far); up0.copy(w.up); dir0.copy(w.vel).normalize(); } off.copy(far).sub(start); if (!astray) for (let i = 0; i < 3; i++) { const a = off.getComponent(i); if (Math.abs(up0.getComponent(i)) > .5 || Math.hypot(off.getComponent((i + 1) % 3), off.getComponent((i + 2) % 3)) > 6) continue; g.measure('return', (Math.abs(a) - 8) / (L - 8.4)); if (Math.abs(a) > L - .4) { g.wonder('return'); start.copy(far); } } }
-      if (!w.grounded && !air) { air = true; if (stood.distanceTo(far) > 1) stood.copy(far); leap.copy(stood); leapUp.copy(w.up); if (w.vel.lengthSq() > 1) leap.addScaledVector(V().copy(w.vel).normalize(), -1.3); } if (w.grounded) stood.copy(far);
+      if (!w.grounded && !air) { air = true; sure = false; if (stood.distanceTo(far) > 1) stood.copy(far); leap.copy(stood); leapUp.copy(w.up); if (w.vel.lengthSq() > 1) leap.addScaledVector(V().copy(w.vel).normalize(), -1.3); } if (w.grounded) stood.copy(far);
       // the draught between the houses brings them back over the ground they left, a step from its edge, also with a key held
-      if (!w.grounded && air) { const d = far.clone().sub(leap), fell = -d.dot(leapUp); if (fell > 9) { d.addScaledVector(leapUp, fell); if (d.length() > .2) { const k = 1 - Math.exp(-dt * 4), l = d.length(), to = d.divideScalar(-l); if (![.1, .9, 1.7].some((y) => col.cast(V().copy(w.pos).addScaledVector(w.up, y), to, l * k + .4))) { w.pos.addScaledVector(to, l * k); w.vel.multiplyScalar(1 - k); } } } }
+      // who has turned towards another floor on the way falls to that one, or the two would keep them hanging
+      if (!w.grounded && air && w.up.dot(leapUp) > .9) { const d = far.clone().sub(leap), fell = -d.dot(leapUp); if (fell > 9) { if (!sure) { sure = true; landing(w); d.copy(far).sub(leap); } d.addScaledVector(leapUp, fell); if (d.length() > .2) { const k = 1 - Math.exp(-dt * (4 + 6 * THREE.MathUtils.smoothstep(fell, 12, 30))), l = d.length(), to = d.divideScalar(-l); if (![.1, .9, 1.7].some((y) => col.cast(V().copy(w.pos).addScaledVector(w.up, y), to, l * k + .4))) { w.pos.addScaledVector(to, l * k); w.vel.multiplyScalar(1 - k); } } } }
       if (w.grounded && air) { air = false; const d = far.clone().sub(leap), fell = -d.dot(leapUp); d.addScaledVector(leapUp, fell); if (fell > L * .9 && d.length() < 6) g.wonder('fall'); }
       { const now = way.under(w)?.r ?? Math.max(rod, 0); other = !w.grounded || now !== rod ? other + dt : 0; const r = rod < 0 || w.grounded && other > DETOUR ? now : rod, b = w.pos.getComponent((r + 1) % 3), q = w.pos.getComponent((r + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), a = Math.atan2(cc, bb); // a terrace is left for another one only by standing in its street
         // through a tram, or a stretch along with it, is still the same way round
