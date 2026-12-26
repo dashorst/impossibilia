@@ -66,6 +66,8 @@ export class Helix {
     if (k.speed > SLOW) k.fwd.lerp(now.setY(0).normalize(), 1 - Math.exp(-dt * 12)).setY(0).normalize(); return null;
   }
   /** The view goes round with the stair, and drifts to where it looks across the eye when nobody holds it. */
+  /** Somebody else turns the view. */
+  still() { this.turned = this.angle(); }
   view(o: Orbit, dt: number) {
     const s = this.s, a = this.angle(); o.dir.applyAxisAngle(Y, this.turned - a); this.turned = a;
     if (this.ending && this.wish.dot(this.out()) < .8) { const d = Math.atan2(this.wish.clone().cross(this.out()).y, this.wish.dot(this.out())); o.dir.applyAxisAngle(Y, clamp(d * 6, -5, 5) * dt); return; }   // out of the door with whichever key they hold

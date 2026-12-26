@@ -75,6 +75,15 @@ class Ring {
   nearest(p: THREE.Vector3) { let best = 0, bd = 1e9; for (let e = 0; e < 4; e++) { const u = Math.min(SIDE, Math.max(0, (p.x - CORNER[e].x) * DIR[e].x + (p.z - CORNER[e].z) * DIR[e].z)), q = CORNER[e].clone().addScaledVector(DIR[e], u), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = e + Math.min(.9999, u / SIDE); } } return best; }
 }
 
+/** The floor of the pond: glazed tiles in rings, with arms of lighter ones that wind outward and never get there. Bare stone under so little water looks like no water at all. */
+function mosaic(o: Geo, R: number, y: number) {
+  const P: number[] = [], N: number[] = [], I: number[] = [], C: number[] = [], c = new THREE.Color(), rings = 13, w = (R - .02) / rings, blues = ['#0f4f78', '#14688f', '#1b83a3', '#2b9db0'], rnd = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  for (let i = 0; i < rings; i++) { const r = i * w, n = Math.max(6, Math.round(6.2832 * (r + w / 2) / .36 / 6) * 6); for (let k = 0; k < n; k++) {
+    const arm = (k / n * 6 + i * .21) % 1, pale = i > 1 && arm < .2, t = rnd(i, k); c.set(i < 1 ? '#d9b46a' : pale ? '#7fc3c6' : blues[Math.min(3, Math.floor(t * 2.2 + i / rings * 2))]).multiplyScalar(.9 + .2 * rnd(k, i + 7));
+    const g = .012, r0 = r + g, r1 = r + w - g, a0 = k / n * 6.2832 + g / (r + w), a1 = (k + 1) / n * 6.2832 - g / (r + w), b = P.length / 3; for (const [q, a] of [[r0, a0], [r1, a0], [r1, a1], [r0, a1]]) { P.push(Math.cos(a) * q, y, Math.sin(a) * q); N.push(0, 1, 0); C.push(c.r, c.g, c.b); } I.push(b, b + 2, b + 1, b, b + 3, b + 2); } }
+  o.with({ color: '#1d5f7c', vary: 0, rough: .95 }, () => { o.lathe([[R, y - .02], [0, y - .02]], 48, { collide: false }); o.mesh(P, N, I, { collide: false, colors: C }); });
+}
+
 export function stairWorld(game: Game): World {
   const ws: WorldShader = {}, scene = new THREE.Scene(), R = rng(11), ring = new Ring();
   const STONE = '#cdb48c', PALE = '#e2d0ae', TERRA = '#bf5f3d', VERD = '#5b9187', DEEP = '#a98a68';
@@ -187,7 +196,7 @@ export function stairWorld(game: Game): World {
       balustrade(ir, 38, [[back, 1.3]]);
       if (e === 0) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + .3, x = Math.cos(a) * 5.4, z = Math.sin(a) * 5.4; o.at(x, 0, z, () => o.with({ color: PALE }, () => o.lathe([[1, 0], [1.05, .32], [1.14, .36], [1.14, .46], [.86, .46], [.86, .36], [0, .36]], 20))); iWood.at(c.x + x, .3, c.z + z, () => iLeaf.at(c.x + x, .3, c.z + z, () => tree(iWood, iLeaf, { h: 4.6, seed: 60 + i, depth: 3, density: .6, leafSize: .37, leaf: ['#8a9a3e', '#a9ab4a', '#e0a23a'], bark: '#6a4a38' }))); }
       if (e === 1) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; o.at(Math.cos(a) * 5.6, 0, Math.sin(a) * 5.6, () => archBay(o, { w: 3.5, h: 4.4 + (i % 3) * .7, d: .55, pier: .5, spring: 2.5, trim: PALE }), -a + Math.PI / 2); const b = a + Math.PI / 10; o.at(Math.cos(b) * 5.87, 0, Math.sin(b) * 5.87, () => o.with({ color: PALE }, () => { o.lathe([[.68, 0], [.68, .22], [.6, .3], [.54, 2.3], [.64, 2.42], [.64, 2.6], [0, 2.66]], 14, { collide: false }); o.hullCyl(.66, 3.2, 0, 10); })); }   // a round pier over every joint: in the notch between two flat ones people got stuck
-      if (e === 2) o.with({ color: PALE }, () => { o.lathe([[4.7, 0], [4.7, .34], [4.3, .34], [4.3, .05], [0, .05]], 48, { collide: false }); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832; o.at(Math.cos(a) * 4.5, 0, Math.sin(a) * 4.5, () => o.hull(.4, .9, 1.25), -a); } o.hullCyl(4.4, .3, -.02, 20); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.2832; o.at(Math.cos(a) * 6.6, 0, Math.sin(a) * 6.6, () => bench(o, 1.7), -a - Math.PI / 2); } });
+      if (e === 2) { mosaic(o, 4.3, .05); o.with({ color: PALE }, () => { o.lathe([[4.7, 0], [4.7, .34], [4.3, .34], [4.3, .03]], 48, { collide: false }); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832; o.at(Math.cos(a) * 4.5, 0, Math.sin(a) * 4.5, () => o.hull(.4, .9, 1.25), -a); } o.hullCyl(4.4, .14, -.02, 20); /* they wade: any deeper and the rim would be a wall from inside */ for (let i = 0; i < 4; i++) { const a = i / 4 * 6.2832; o.at(Math.cos(a) * 6.6, 0, Math.sin(a) * 6.6, () => bench(o, 1.7), -a - Math.PI / 2); } }); }
       if (e === 3) o.at(0, 0, 0, () => { for (let i = 0; i < 3; i++) { const w = 7.6 - i * 2.2; o.box(w, 1.2, w, 0, i * 1.2, 0, .05); o.with({ color: PALE, collide: false }, () => { o.box(w + .12, .12, w + .12, 0, i * 1.2 + 1.09, 0, .03); o.box(w + .16, .14, w + .16, 0, i * 1.2, 0, .03); }); for (let s = 0; s < 4; s++) o.at(0, i * 1.2, 0, () => { const k = Math.round(w / .8); for (let j = 0; j < k; j++) { const x = (j + .5) * w / k - w / 2; if (s === 2 && Math.abs(x) < .95) continue; o.with({ color: (i + j) % 2 ? '#2f7f86' : '#b9502f', vary: .12, collide: false }, () => o.box(w / k - .12, .16, .05, x, .84, w / 2, .01)); if (j % 2 === (i & 1)) o.at(x, .26, w / 2 + .01, () => windowBay(o, .3, .44, { glow: 1.8, pane: '#e89a45', frame: PALE })); } }, s * Math.PI / 2); } for (let i = 0; i < 3; i++) o.at(0, i * 1.2, -(3.8 - i * 1.1) - 1.1 + .02, () => flight(o, 6, 1.5, .2, .1834)); o.at(1.1, 3.6, 1.1, () => lantern(o, { post: 2.4, s: 1.8 })); }, Math.atan2(n.x, n.z));
     });
     warm(c.x, 2.8, c.z, 11, 2.4);
@@ -195,7 +204,12 @@ export function stairWorld(game: Game): World {
   dress(o, iLeaf, ways); rillWater(ws, game, ways[2], ic[2]).forEach((m) => scene.add(m));
   const arches = new ArchBells(ws, Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 6.2832; return { p: new THREE.Vector3(ic[1].x + Math.cos(a) * 5.6, 3.55, ic[1].z + Math.sin(a) * 5.6), ry: -a + Math.PI / 2 }; })); scene.add(arches.mesh);
   add(iWood, inkMaterial(ws, { grain: 1.6 })); spread(iLeaf, leaf); col.cpos.push(...iWood.cpos);
-  { const pool = waterDisc(4.28, waterMaterial(ws, game.pipe, { deep: '#12405a', shallow: '#5fb0b4', clarity: 5, ripple: .1, foam: 0, speed: .25 })); pool.position.set(ic[2].x, .24, ic[2].z); scene.add(pool); }
+  // every step in the pond leaves a ring that widens and dies away: where, when, how strong
+  const drops = Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)); let dropped = 0, trod = 0, dry = true;
+  const wade = (k: Game['walker']) => { const inside = Math.hypot(k.pos.x - ic[2].x, k.pos.z - ic[2].z) < 4.25 && Math.abs(k.pos.y - .12) < .1; if (inside && (dry || k.travelled - trod > .85)) { drops[dropped++ % drops.length].set(k.pos.x, k.pos.z, uniforms.uTime.value, dry ? 1.7 : 1); trod = k.travelled; } dry = !inside; };
+  { const pool = waterDisc(4.28, waterMaterial(ws, game.pipe, { deep: '#0b4a68', shallow: '#7fd2dc', clarity: 3.4, ripple: .34, foam: 0, speed: .45, caustics: 1.5, uniforms: { uDrops: { value: drops } }, common: 'uniform vec4 uDrops[10];\n',
+      surface: `float crest = 0.; for (int i = 0; i < 10; i++) { vec2 q = vW.xz - uDrops[i].xy; float age = uTime - uDrops[i].z, r = length(q), x = (r - .2 - age * .95) / (.1 + age * .05); if (age > 5. || abs(x) > 3.) continue; float a = uDrops[i].w * exp(-x * x * .5 - age * .62) * smoothstep(0., .12, age); N += vec3(q.x, 0., q.y) / max(r, .05) * sin(x * 2.6) * a * .6; crest += cos(x * 2.6) * a; } N = normalize(N);`,
+      finish: 'col *= 1. + clamp(crest, -.7, 1.) * .5; col += (uSkyAmb + uSunColor * sun) * uShallow * max(crest, 0.) * .13;' })); pool.position.set(ic[2].x, .24, ic[2].z); scene.add(pool); }
   // terrace 0: domed pavilion where the walk begins
   o.at(tc[0].x, 0, tc[0].z, () => { for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 6.2832; o.at(Math.cos(a) * 3, 0, Math.sin(a) * 3, () => column(o, 3.7, .2)); } o.with({ color: PALE, collide: false }, () => o.lathe([[2.6, 3.7], [3.5, 3.7], [3.55, 3.95], [3.75, 4.05], [3.75, 4.25], [3.4, 4.3], [2.6, 4.3], [2.6, 3.7]], 40)); o.at(0, 4.25, 0, () => o.with({ collide: false }, () => dome(o, 3.1, { color: VERD, ribs: 16 }))); });
   // terrace 1: the lighthouse
@@ -252,13 +266,15 @@ export function stairWorld(game: Game): World {
   /** So many treads of either flight have no balustrade beside the mouth of a winding stair. */
   const SHORT = 1.38;
   /** Whether somebody at q, from the middle of the landing of corner e, is heading for the mouth of its winding stair: between the ends of the balustrades, wherever they come from. */
-  const heads = (e: number, q: THREE.Vector3, wish: THREE.Vector3) => { const n = CORNER[e].clone().normalize(), sd = side(e), on = -wish.dot(n), left = 2.9 + q.dot(n); return e !== LEAVES && on > .4 && left > 0 && Math.abs(q.dot(sd) + wish.dot(sd) * left / on) < 1.15; };
+  const heads = (e: number, q: THREE.Vector3, wish: THREE.Vector3) => { const n = CORNER[e].clone().normalize(), sd = side(e), on = -wish.dot(n), left = 2.9 + q.dot(n); return e !== LEAVES && on > .4 && left > 0 && Math.abs(q.dot(sd) + wish.dot(sd) * left / on) < 1.2; };
   /** Seconds somebody on the first steps of a flight has been heading for it. */
   let turning = 0;
   /** Somebody who has come down or up a whole flight goes on to the next one, round the corner and past the mouth, unless they stop there. */
   let passing = false;
   /** The way somebody was pushing when they were taken to be heading for it. That holds for as long as they go on pushing that way, also when they have been led a little to one side. */
   let bent: THREE.Vector3 | null = null;
+  /** How fast the way they push is turning, in radians a second. Who is still turning has not chosen yet, and is led nowhere. */
+  let spin = 0; const pushed = new THREE.Vector3();
   /** Speed along a way between two railings. Who pushes against one of them goes on along it, slower. */
   const along2 = (k: Walker, wish: THREE.Vector3, d: THREE.Vector3, o: THREE.Vector3, v: number, lim: number) => { const w = wish.dot(d), sp = Math.hypot(k.vel.x, k.vel.z); if (Math.abs(w) > .15) bound = Math.sign(w); const leans = Math.abs(v) > lim - .03 && wish.dot(o) * v > .1; return leans && Math.abs(w) < .45 ? bound * .45 * sp : k.vel.dot(d); };
   /** Between two railings. Who comes in right beside one of them is not moved over at once. */
@@ -377,7 +393,8 @@ export function stairWorld(game: Game): World {
       leap(gm, jump, dt);
       if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); if (h.r > HR) { const c = CORNER[place.e], a = (k.pos.x - c.x) * DIR[place.e].x + (k.pos.z - c.z) * DIR[place.e].z, b = -(k.pos.x - c.x) * OUT[place.e].x - (k.pos.z - c.z) * OUT[place.e].z, ss = THREE.MathUtils.smoothstep; k.pos.y += RISE * ss(a, W / 2 - .1, W / 2 + .1) * (1 - ss(b, W / 2 - .1, W / 2 + .1)); } anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
-      stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; if (place.on !== 'landing') meant = 0; const lim = W / 2 - .42; if (place.on !== 'landing') knock = 0; if (stood > 1.3) passing = false; if (bent && (wish.dot(bent) < .8 || place.on === 'bridge')) bent = null;
+      spin += ((wish.lengthSq() > .1 && pushed.lengthSq() > .1 ? Math.atan2(pushed.x * wish.z - pushed.z * wish.x, pushed.dot(wish)) / dt : 0) - spin) * (1 - Math.exp(-dt * 12)); pushed.copy(wish);
+      stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; if (place.on !== 'landing') meant = 0; const lim = W / 2 - .42; if (place.on !== 'landing') knock = 0; if (stood > 1.3) passing = false; if (bent && (wish.dot(bent) < .8 || place.on === 'bridge' || place.on === 'landing' && wish.dot(bent) < .96 && !heads(mod(place.base, 4), place.q, wish))) bent = null;   // whoever turns away from it is let go at once
       if (place.on === 'flight') {
         const f = Math.floor(place.s), e = mod(f, 4); place.s += along2(k, wish, DIR[e], OUT[e], place.v, lim) * dt / SIDE * ring.pace(e); place.v = between(place.v, k.vel.dot(OUT[e]) * dt, lim, dt); const u = (place.s - f) * SIDE;
         // beside the mouth of a winding stair there is no balustrade: whoever turns to it from the first steps is led round the corner to it
@@ -388,7 +405,7 @@ export function stairWorld(game: Game): World {
       } else if (place.on === 'landing') {
         const e = mod(place.base, 4), pe = mod(e + 3, 4), n = CORNER[e].clone().normalize(), sd = side(e), before = place.q.clone(), sp = Math.hypot(k.vel.x, k.vel.z);
         // whoever means the winding stair is led into the middle of its mouth
-        const aim = -wish.dot(n); meant = aim > .94 ? meant + dt : aim > .82 ? meant : 0; if (!bent && stood > 1.3 && heads(e, place.q, wish)) bent = wish.clone(); const down = !!bent || e !== LEAVES && aim > .82 && (stood > 1.5 || meant > .3); if (!down) knock = 0; if (down && place.q.dot(n) < -.5) { const s = place.q.dot(sd); place.q.addScaledVector(sd, -Math.sign(s) * Math.min(Math.abs(s), sp * .8 * dt)); }
+        const aim = -wish.dot(n); meant = aim > .94 ? meant + dt : aim > .82 ? meant : 0; const still = Math.abs(spin) < .5; if (!bent && still && stood > 1.3 && heads(e, place.q, wish)) bent = wish.clone(); const down = still && (!!bent || aim > .82 && heads(e, place.q, wish) && (stood > 1.5 || meant > .3)); if (!down) knock = 0; if (down && place.q.dot(n) < -.5) { const s = place.q.dot(sd); place.q.addScaledVector(sd, -Math.sign(s) * Math.min(Math.abs(s), sp * .8 * dt)); }
         const q = place.q.addScaledVector(k.vel, dt), an = q.dot(DIR[e]), ap = -q.dot(DIR[pe]);
         if (q.dot(n) > W * .5 - .1 && Math.abs(q.dot(sd)) < .85) place = { on: 'bridge', e, t: .015, v: q.dot(sd) };
         else if (down && q.dot(n) < -W * .47 && Math.abs(q.dot(sd)) < .7 && (knock += dt) > .15) {   // only who means it: cutting the corner on the way up is not going down to the garden
@@ -421,7 +438,7 @@ export function stairWorld(game: Game): World {
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
+      ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); wade(gm.walker); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1 && !gm.got('turn')) { ways2 = [wholeLap]; tapes[0].lay(wholeLap(), 1, 11); gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } }   // it waits where it was left

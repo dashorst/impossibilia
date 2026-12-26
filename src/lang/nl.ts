@@ -33,7 +33,7 @@ export const nl: Words & { lines: Lines } = {
   close: ['Tien prenten, zestig onmogelijkheden.', 'Niets ervan is te bouwen.'],
   watch: 'Leun achterover. De wandelaar kent de weg. Sleep en scrol om rond te kijken; met elke toets neem je het over.',
   dry: 'De sluis is dicht, en daaronder valt het kanaal droog. Kijk maar hoe ver dat gaat.',
-  folio: 'In de map, onder Tab, staat iets over alles wat hier nog te vinden is.', more: 'De map heeft nu meer te zeggen.',
+  folio: 'In de map, onder Tab, staat iets over alles wat hier nog te vinden is.', more: 'Nog aan het zoeken? Druk op Tab: de aanwijzingen zijn daar nu duidelijker.',
   led: 'Je lamp helt naar iets wat je nog niet gevonden hebt. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.', ledSheet: 'Je lamp helt naar het vel naar de volgende plek. Dat doet hij af en toe. Met G gaat hij iets anders zoeken.', ledTile: 'Je lamp helt naar de dichtstbijzijnde tegel. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.',
   across: 'Waar hij nu naartoe helt, dat is aan de andere kant van de muur. Hij brengt je naar de doorgang.',
 

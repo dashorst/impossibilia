@@ -19,6 +19,8 @@ import { Helix, hullRing, hullWall, ironRail, sector, stairs } from './helix';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), TAU = Math.PI * 2;
 const PALE = '#e2d0ae', STONE = '#cdb48c', TERRA = '#bf5f3d', VERD = '#5b9187', TEAL = '#2f7f86', GOLD = '#d9b36a', PLASTER = '#e6cfa6';
 const RI = 2.7, EYE = 1.12, TURNS = 2, DROP = 7.2, STEPS = 36, HEAD = 3.4, DOOR = .64, SPRING = 1.72;
+/** How far behind somebody the eye goes through a door, along the way they went. */
+const CLOSE = 2.7;
 /** Height of the gallery, its outer edge, and how high the drum stands above it. */
 export const TOP = 9.6, GALLERY = 5.15; const DRUM = 4.3;
 const wall = (y: number) => 3.42 - .4 * y / (TOP + DRUM);
@@ -99,7 +101,7 @@ export class Lighthouse {
   }
   private solid!: Geo;
   /** The shaft is solid for the eye and for feet, and moves. */
-  join(c: Collider) { this.plugs = [0, -DROP].map((y) => { const g = new Geo(1); hullWall(g, RI, y, y + SPRING + DOOR, this.a - DOOR / RI, this.a + DOOR / RI, 2); return c.add(g.collision(), M4.makeTranslation(this.at.x, 0, this.at.z)); }); this.body = c.add(this.solid.collision(), M4.makeTranslation(this.at.x, 0, this.at.z)); }
+  join(c: Collider) { this.plugs = [0, -DROP].map((y) => { const g = new Geo(1); hullWall(g, RI, y, y + SPRING + DOOR, this.a - DOOR / RI, this.a + DOOR / RI, 2); return c.add(g.collision(), M4.makeTranslation(this.at.x, 0, this.at.z)); }); this.bars = [0, TOP].map((y) => { const g = new Geo(1); hullWall(g, wall(y) + .02, y, y + SPRING + DOOR, this.a - DOOR / 3.4, this.a + DOOR / 3.4, 3); return c.add(g.collision(), M4.makeTranslation(this.at.x, 0, this.at.z)); }); this.body = c.add(this.solid.collision(), M4.makeTranslation(this.at.x, 0, this.at.z)); }
   private doors(ws: WorldShader) {
     const g = new Geo(84), w = DOOR - .012;
     const leaf: [number, number][] = [[0, .02], [w, .02], ...Array.from({ length: 9 }, (_, i): [number, number] => { const t = Math.PI / 2 * (1 + i / 8); return [w + Math.cos(t) * w, SPRING + Math.sin(t) * (DOOR - .02)]; })];
@@ -119,15 +121,30 @@ export class Lighthouse {
 
   /** How far the shaft has risen when the walker stands at `part` of the way down. */
   private lift(part: number) { return (TOP + DROP) * (part - .7 * Math.sin(part * TAU) / TAU); }
+  /** Whether they walk at the door. Who only brushes along the wall goes past it, and it is shut for them. */ private aims = false; private bars: Body[] = [];
   /** Whether somebody who walks from p towards `wish` goes in through one of the doors. */
   enters(p: THREE.Vector3, wish: THREE.Vector3) {
-    const d = V(p.x - this.at.x, 0, p.z - this.at.z), r = d.length(); if (r > 3.84 || wish.lengthSq() < .1) return false; const out = this.helix.out(0), lat = Math.abs(d.x * out.z - d.z * out.x), end = Math.abs(p.y) < 1 ? 0 : Math.abs(p.y - TOP) < 1 ? 1 : -1;
-    if (end < 0 || d.dot(out) < 0 || lat > DOOR || wish.dot(out) > -.15) return false; this.helix.board(p, end as 0 | 1); this.from = end as 0 | 1; this.inside = true; return true;
+    const d = V(p.x - this.at.x, 0, p.z - this.at.z), r = d.length(), out = this.helix.out(0); this.aims = r < 6 && d.dot(out) > 0 && wish.lengthSq() > .1 && wish.dot(out) < (r < 3.55 ? .1 : -.5) * wish.length(); if (r > 3.84 || !this.aims) return false; const lat = Math.abs(d.x * out.z - d.z * out.x), end = Math.abs(p.y) < 1 ? 0 : Math.abs(p.y - TOP) < 1 ? 1 : -1;
+    if (end < 0 || lat > DOOR) return false; this.helix.board(p, end as 0 | 1); this.from = end as 0 | 1; this.inside = true; return true;
   }
-  leave() { this.inside = false; }
+  leave() { this.inside = this.aims = false; this.trace.length = 0; }
+  /** The way somebody went, for as long as there is a door between them and the eye. */ private trace: THREE.Vector3[] = [];
+  /** Through a door the eye goes after them the way they went: nearer as they come up to it, then through it, and only then along the stair, or away from the tower. Says whether it is on its way. */
+  private follow(g: Game, dt: number) {
+    const o = g.orbit, k = V(g.walker.pos.x, 0, g.walker.pos.z), d = k.clone().sub(this.at).setY(0), r = d.length(), out = this.helix.out(0), t = this.trace, y = Math.abs(g.walker.pos.y) < 1 || Math.abs(g.walker.pos.y - TOP) < 1;
+    if (!this.inside && !t.length && !(this.aims && y && Math.abs(d.x * out.z - d.z * out.x) < DOOR * 1.4) || r > 6 || o.dist > 14 || o.touring) { t.length = 0; return false; }
+    if (!t.length) {   // from where it is now, and round by the front of the door for who came in along the wall
+      if (this.inside && r < RI - .1) return false; const e = o.cam.position.clone().setY(0), via = this.inside ? [e, this.at.clone().setY(0).addScaledVector(out, 4.4), k] : [e.clone().sub(k).setLength(9).add(k), k]; this.left = Math.min(o.reach, 7);
+      for (let j = 1; j < via.length; j++) { const n = Math.ceil(via[j].distanceTo(via[j - 1]) / .2); for (let i = 0; i < n; i++) t.push(via[j - 1].clone().lerp(via[j], i / n)); } } if (t[t.length - 1].distanceTo(k) > .05) { const met = t.findIndex((p, i) => i < t.length - 12 && p.distanceTo(k) < .5); if (met > 0) t.length = met; t.push(k.clone()); }   // who turns back takes back their way
+    // so far behind them along their way
+    const want = CLOSE + (Math.min(o.dist, 7) - CLOSE) * (this.inside ? 0 : THREE.MathUtils.smoothstep(r, 3.2, 5.2)); let left = this.left += THREE.MathUtils.clamp(want - this.left, -5 * dt, 5 * dt), q = t[0]; for (let i = t.length - 1, p = k; i >= 0; p = t[i--]) { const l = p.distanceTo(t[i]); if (l >= left) { q = p.clone().lerp(t[i], left / l); break; } left -= l; }
+    const eye = Math.hypot(q.x - this.at.x, q.z - this.at.z); if (this.inside ? eye < RI - .25 : !this.aims && eye > 4) { t.length = 0; return false; }
+    if (o.idle < .35) return false; const to = k.sub(q), l = to.length(), a = Math.atan2(o.dir.clone().cross(to).y, o.dir.dot(to)); o.dir.applyAxisAngle(Y, THREE.MathUtils.clamp(a * 7, -3, 3) * dt); o.pitch += (.2 - o.pitch) * (1 - Math.exp(-dt * 4)); o.room = () => l / Math.cos(o.pitch); return true;
+  }
+  private left = 9;
   /** The eye stays in the shaft with the walker, and on the gallery it turns to look along it, where there is room. */
   view(g: Game, dt: number) {
-    const o = g.orbit, h = this.helix, k = g.walker.pos; if (this.inside) h.view(o, dt); const out = h.out(0), door = this.inside && Math.min(Math.abs(h.phi), Math.abs(h.phi - h.s.end)) < .9; o.room = this.inside ? (back) => door && back.dot(out) > .35 ? 99 : this.free(g, back) : null;   // from outside it sees them through the door, until it looks along the stair
+    const o = g.orbit, h = this.helix, k = g.walker.pos; if (this.follow(g, dt)) { h.still(); return; } if (this.inside) h.view(o, dt); const out = h.out(0), door = this.inside && Math.min(Math.abs(h.phi), Math.abs(h.phi - h.s.end)) < .9; o.room = this.inside ? (back) => door && back.dot(out) > .35 ? 99 : this.free(g, back) : null;   // from outside it sees them through the door, until it looks along the stair
     const d = V(k.x - this.at.x, 0, k.z - this.at.z); if (this.inside || Math.abs(k.y - TOP) > .5 || d.length() > GALLERY || o.idle < .35 || o.dist > 14) return;
     d.normalize(); const a = Math.atan2(d.clone().cross(o.dir).y, d.dot(o.dir)), s = a < -.05 ? -1 : 1; if (Math.abs(a) < 1.05) o.dir.applyAxisAngle(Y, s * Math.min(1.05 - Math.abs(a), .02 + (1.05 - Math.abs(a)) * 1.6 * dt, dt * 1.2));
   }
@@ -152,6 +169,7 @@ export class Lighthouse {
       const lvl = e ? this.off - DROP : this.off, world = e ? TOP : 0, near = this.inside ? Math.abs(h.phi - (e ? h.s.end : 0)) * h.r < 2.3 : Math.abs(k.y - world) < 2 && d < 6.4 && rel.dot(out) > 1 && Math.abs(rel.dot(tan)) < 2.6, was = this.open[e];
       this.open[e] += ((near ? 1 : 0) - was) * (1 - Math.exp(-dt * (near ? 5 : 2.6))); if (near && !this.said[e]) { this.said[e] = true; g.emit('chime', { note: e ? 7 : 0, far: false, level: .35 }); } else if (!near && this.open[e] < .1) this.said[e] = false;
       this.plugs[e]?.jump(M4.makeTranslation(this.at.x, near ? -1e4 : this.inside ? this.off : world + (e ? DROP : 0), this.at.z));
+      this.bars[e]?.jump(M4.makeTranslation(this.at.x, this.inside || this.aims || d < 3.42 ? -1e4 : 0, this.at.z));
       const y = this.inside ? lvl : world, sw = this.open[e] * 1.75; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
     }
     this.leaves.instanceMatrix.needsUpdate = true; for (const m of this.cage) m.visible = this.inside || ((this.open[0] > .004 || this.open[1] > .004) && r > 3.35);   // from behind somebody who has just come out there is nothing of it in the way

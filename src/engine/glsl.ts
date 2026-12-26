@@ -39,6 +39,7 @@ float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
  * The nearer the lens something stands between eye and walker, the more of the picture it takes, so the wider it fades: a roof, an arch, a pillar. A ceiling or a wall that has both on the same side of it is not between them.
  * A rail, a rope or a post hides nobody. Those stay whole, unless one hangs so near the lens that it would.
  * Nothing is cut. Walls hold the eye on the walker's side of them, so this is for what the eye may pass: posts, railings, branches, awnings.
+ * A wall beside the walker hides nothing and stays whole: the outline fits them closely.
  * uCut: how close to the lens leaves and cloth are gone, on or off. Anything else gives way only when it all but touches it.
  */
 export const STAYS = /* glsl */ `
@@ -49,7 +50,7 @@ float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   // where it is seen, measured beside the walker and in outlines of the walker
   vec3 o = (d - f * t) * fl / max(t, .02 * uUnit) / uUnit, u = uFeet.xyz - f * dot(uFeet.xyz, f); u /= max(length(u), .2); float y = dot(o, u);
   float between = leaf ? 1. : smoothstep(-.3 * uUnit, .2 * uUnit, -dot(uFocus - w, n) * sign(dot(uEye - w, n)));   // the sides of a post go with its front
-  float a = smoothstep(1., 1.45, length(vec2(length(o - u * y) / .6, y / 1.05)) / (1. + (thin ? 0. : uCut.z * between * (1. - smoothstep(.4, .7, t / fl)) * (fl / max(t, .15 * fl) - 1.))));
+  float a = smoothstep(.76, 1., length(vec2(length(o - u * y) / .6, y / 1.05)) / (1. + (thin ? 0. : uCut.z * between * (1. - smoothstep(.4, .7, t / fl)) * (fl / max(t, .15 * fl) - 1.))));
   if (thin) a = max(a, smoothstep(.2, .35, t / fl));
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3, up / uUnit));   // the ground they stand on

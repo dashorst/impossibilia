@@ -76,7 +76,7 @@ walks on, quickly where a wall leads them another way than they push, slowly whe
 goes through a wall. It comes nearer instead, climbs a little and moves to the side with more room, and the lens gets wider. By
 itself it never climbs to where one looks down on the hat, because from there nobody knows which way is on. Behind something one
 can walk round on both sides, a pillar or a big ball, it steps out to the far side, but never out through the wall of a room. Along
-a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`stays` in `glsl.ts`), never a whole house or tree. The nearer it stands to the lens the wider the outline gets, so a roof or a column right before the eye leaves a clear view, while a wall beside the walker keeps a narrow gap. Floors, ceilings and side walls stay whole. From further out the
+a wall it turns away a little, so that the wall does not fill half the picture. What moves never pushes it. Of what still stands before the walker only their own outline fades (`stays` in `glsl.ts`), never a whole house or tree. The nearer it stands to the lens the wider the outline gets, so a roof or a column right before the eye leaves a clear view, while a wall beside the walker stays whole, because it hides nothing. Floors, ceilings and side walls stay whole. From further out the
 eye passes through walls, and with `cam.hollow` it stays out of the empty houses.
 
 Whatever is half there, a fading wall, smoke, a glass globe, a far block, says how much of it is `left` in its surface code. The
@@ -110,10 +110,18 @@ Town goes round with the street or the quay, and away from the fronts.
 
 The way into a winding stair of the endless stair is as wide as it looks: the balustrades of both flights end a tread and a half before it, and
 nothing bends out into the steps. Whoever heads for the doorway gets in, from the landing and from the first steps; whoever comes off a flight and
-goes on round the corner does not. Once inside they go down until the view has come round.
+goes on round the corner does not. Off a bridge it lies straight ahead and the flights only half a quarter turn beside it, so whoever is still turning
+is led nowhere, and whoever turns away from it is let go at once. Once inside they go down until the view has come round.
+
+Into the lighthouse the eye goes after the walker, the way they went: nearer as they come up to the door, then through it. Who only brushes along its wall
+goes past the door.
+
+The pond lies on glazed tiles and one wades in it. So little water over bare stone looks like no water at all.
 
 Where the ground tips, at an edge or the foot of a wall, the walker turns at once and the eye follows. Until it is there "ahead" is taken along through the same turn,
-so whoever keeps pushing keeps going. A tower in the City is a ladder: up or down it the walker is kept on the side they are on, and only a push to the side goes round.
+so whoever keeps pushing keeps going. The eye may turn by itself, to find room or to show something, but a push that is held keeps its way: only letting go,
+pushing another way or turning the view makes ahead what one sees again. In the City it does not come round to show the way across four streets until one stands still.
+An edge is gone round by who walks at it. Who walks along it stays on it, because three faces round the corner of a house are a quarter turn. A tower in the City is a ladder: up or down it the walker is kept on the side they are on, and only a push to the side goes round.
 The way across four streets counts on through a tram that stands in it.
 
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the

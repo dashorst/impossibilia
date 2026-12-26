@@ -271,7 +271,7 @@ export class Game {
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); this.pipe.negative += ((this.print === 'negative' && this.pending === null ? 1 : 0) - this.pipe.negative) * (1 - Math.exp(-dt * 9)); if (this.pipe.negative < .004) this.pipe.negative = 0; this.stuck += dt;
     const w = this.world, k = this.walker, o = this.orbit, inp = this.input, sc = this.script?.(this, dt);
     let wish: THREE.Vector3;
-    if (sc?.wish) wish = sc.wish.clone(); else { let [x, y] = inp.move; const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } const f = o.ahead(k.up), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
+    if (sc?.wish) wish = sc.wish.clone(); else { let [x, y] = inp.move; const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } o.holds(x, y); const f = o.ahead(k.up), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
     if (this.returning) wish.set(0, 0, 0);
     if (inp.touch && !sc && Math.hypot(...inp.fingers.push) > .35) o.nearer(dt);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;

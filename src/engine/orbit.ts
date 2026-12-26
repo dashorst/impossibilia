@@ -35,6 +35,8 @@ const PATIENCE = 1.1, LED = .9, ASIDE = .35;
 const LEAN = .2, WIDE = 2.4;
 /** Showing something: seconds on the way there and back, seconds there, and by how much the view may be turned meanwhile, in radians. */
 const UP = 1.7, STAY = 3.2, HAND = .3;
+/** A push that has turned by this much, in radians, is another push. */
+const ANEW = .7;
 const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** How long the way down from the whole structure takes, in seconds. */
 const DESCENT = 5.4;
@@ -53,9 +55,9 @@ export class Orbit {
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
   follow = true;
   /** What the eye is showing by itself: how far out and how steep, from which side if that matters, for how long, and how much somebody has turned the view meanwhile. */
-  private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; at: THREE.Vector3 | null; k: number; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number } | null = null;
-  /** Steps back to show something and returns, to where it looked before or to where `to` points. With `at` it looks at something else than the walker meanwhile. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. */
-  show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, to = null as THREE.Vector3 | null, at = null as THREE.Vector3 | null, up = UP, stay = STAY } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, at, up, stay, k: 0, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (to ?? this.tour?.side ?? this.dir).clone(), t: 0, hand: 0 }; }
+  private tour: { want: number; pitch: number; dir: THREE.Vector3 | null; at: THREE.Vector3 | null; k: number; up: number; stay: number; from: number; was: number; side: THREE.Vector3; t: number; hand: number; calm: boolean } | null = null;
+  /** Steps back to show something and returns, to where it looked before or to where `to` points. With `at` it looks at something else than the walker meanwhile. Whoever really turns the view or zooms has it back at once; a hand that rests on the mouse does not count. With `calm` it only comes round once they stand still: somebody who walks on, over one edge after another, would not know where they are. */
+  show(want: number, pitch: number, { dir = null as THREE.Vector3 | null, to = null as THREE.Vector3 | null, at = null as THREE.Vector3 | null, up = UP, stay = STAY, calm = false } = {}) { if (this.dist > 40) return; this.intro = 0; this.tour = { want, pitch, dir, at, up, stay, k: 0, from: this.tour?.from ?? this.want, was: this.tour?.was ?? this.pitch, side: (to ?? this.tour?.side ?? this.dir).clone(), t: 0, hand: 0, calm }; }
   /** Enough of that: back to the walker from here. */
   back() { const v = this.tour; if (v && v.t < v.up + v.stay) v.t = v.up + v.stay; }
   get touring() { return this.tour !== null; }
@@ -66,11 +68,11 @@ export class Orbit {
   private tread(turned: number, zoomed: boolean, dt: number) {
     const v = this.tour; if (!v) return; v.t += dt; v.hand = v.hand * Math.exp(-dt * 1.5) + turned; if (zoomed || v.hand > HAND) { if (!zoomed) this.want = v.from; this.tour = null; return; }
     const back = v.up + v.stay, going = v.t < back, k = going ? smooth(v.t / v.up) : 1 - smooth((v.t - back) / v.up); v.k = k; this.want = v.from * (v.want / v.from) ** k; this.pitch += ((going ? v.pitch : v.was) - this.pitch) * (1 - Math.exp(-dt * 2.4));
-    if (v.dir) { const to = (going ? v.dir : v.side).clone().addScaledVector(this.up, -(going ? v.dir : v.side).dot(this.up)); if (to.lengthSq() > 1e-4) { to.normalize(); this.dir.applyAxisAngle(this.up, Math.atan2(this.dir.clone().cross(to).dot(this.up), this.dir.dot(to)) * (1 - Math.exp(-dt * 2.4))); } }
+    if (v.dir && !(v.calm && this.pushes)) { const to = (going ? v.dir : v.side).clone().addScaledVector(this.up, -(going ? v.dir : v.side).dot(this.up)); if (to.lengthSq() > 1e-4) { to.normalize(); this.roam(Math.atan2(this.dir.clone().cross(to).dot(this.up), this.dir.dot(to)) * (1 - Math.exp(-dt * 2.4))); } }
     if (v.t > back + v.up) this.tour = null;
   }
   reset(w: Walker, spec: CamSpec) {
-    this.tour = null; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
+    this.tour = null; this.strayed = 0; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.lens = spec.fov; this.cam.fov = tall(this.lens, this.cam.aspect); this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
@@ -96,7 +98,7 @@ export class Orbit {
     const near = (1 - Math.exp(-dt * this.upRate)) * (this.crowded(w, col) ? .12 : 1), q = new THREE.Quaternion();
     // between two opposite ups there is no halfway: the eye tips over forwards until there is one, or it would hang upside down for good
     if (this.up.dot(w.up) < -.98) q.setFromAxisAngle(this.up.clone().cross(this.dir).normalize(), (w.up.dot(this.dir) < 0 ? -2 : 2) * near); else q.setFromUnitVectors(this.up, this.up.clone().lerp(w.up, near).normalize());
-    this.up.applyQuaternion(q).normalize(); this.dir.applyQuaternion(q);
+    this.up.applyQuaternion(q).normalize(); this.dir.applyQuaternion(q); this.tour?.side.applyQuaternion(q); this.strayed *= Math.exp(-Math.abs(yaw) * 5);
     this.dir.applyAxisAngle(this.up, yaw).addScaledVector(this.up, -this.dir.dot(this.up)).normalize();
     this.trail(w, dt);
     this.tread(Math.abs(yaw) + Math.abs(inp.pitch), !!(inp.zoom || zk), dt);
@@ -117,11 +119,12 @@ export class Orbit {
       // right up against the walker nobody sees them any more: then it goes round at once, also for whoever is turning the view, and on in the way they turn it
       const shut = this.reach < ALONE + .3;
       if (room < need && (shut ? yaw || this.idle > .3 : this.idle > .5 && w.vel.length() > .6 * w.scale)) { let most = room + .6; for (const a of SIDES) { if (yaw * a < 0) continue; const f = Math.min(need, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, a))) - Math.abs(a) * .5 + (a * this.swing > .1 ? .6 : 0); if (f > most) { most = f; turn = Math.sign(a) * (shut ? 3 : 1.5) * (1 - room / need); } } }
+      this.barred = Math.abs(this.strayed) > .05 && (turn !== 0 || this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, -this.strayed)) < need * .95);
       if (!s.aside && this.up.dot(w.up) > .9) { const side = this.up.clone().cross(v).normalize(), [l, r] = [1, -1].map((m) => Math.min(WIDE, this.look(w, col, side.clone().multiplyScalar(m * WIDE * w.scale)))); if (Math.max(l, r) >= WIDE) lean = (l > r ? 1 : -1) * LEAN * (1 - THREE.MathUtils.smoothstep(Math.min(l, r), .5, 1.7)); }
       for (const [a, more] of SOON) for (const q of [a, -a]) soon = Math.min(soon, this.look(w, col, v.clone().multiplyScalar(-D).applyAxisAngle(this.up, q), .45) + more);
       this.caught = Math.min(far, soon) < PINNED ? this.caught + dt : 0; this.past = this.dist > FREE && Math.min(far, soon) < FREE && (this.past || this.caught > CAUGHT) && this.beyond(w, col, v, D); if (this.past) far = soon = this.dist;
-    } else { this.past = false; this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) far = this.dist * this.outside(col, v, D); }
-    this.swing += (turn - this.swing) * (1 - Math.exp(-dt * 4)); this.dir.applyAxisAngle(this.up, this.swing * dt);
+    } else { this.barred = this.past = false; this.raise *= Math.exp(-dt * 3); if (s.hollow && col && this.overview < .35) far = this.dist * this.outside(col, v, D); }
+    this.swing += (turn - this.swing) * (1 - Math.exp(-dt * 4)); this.roam(this.swing * dt);
     if (s.sill !== undefined && this.overview < .02) far = Math.min(far, (1.35 - s.sill) / Math.max(1e-3, -Math.sin(this.pitch + this.raise)));
     const least = still ? LEAST / this.dist : 0, firm = Math.min(1, Math.max(least, far / this.dist)), pull = Math.min(firm, Math.max(least, soon / this.dist)); this.open = pull < this.pull - .02 ? 0 : this.open + dt;
     if (pull < this.pull) { this.pull -= Math.min((this.pull - pull) * (1 - Math.exp(-dt * 6)), EASE * dt / this.dist); if (firm < this.pull) this.pull += (firm - this.pull) * (1 - Math.exp(-dt * 40)); }
@@ -145,7 +148,8 @@ export class Orbit {
     // whoever walks on after looking down or up sees where they are going again
     const level = THREE.MathUtils.clamp(this.pitch, this.spec.pitch - .3, this.spec.pitch + .3); this.pitch += (level - this.pitch) * (1 - Math.exp(-dt * .5 * this.come));
     way.divideScalar(fast); const push = w.vel.clone().normalize(), to = (a: THREE.Vector3) => a.clone().cross(way).dot(this.up);
-    this.dir.applyAxisAngle(this.up, (LED * to(push) + ASIDE * to(this.dir)) * this.come * Math.min(1, fast / 3) * dt);
+    const by = (LED * to(push) + ASIDE * to(this.dir)) * this.come * Math.min(1, fast / 3) * dt, home = by * this.strayed < 0; if (home && this.barred) return; this.dir.applyAxisAngle(this.up, by);
+    if (home) this.strayed += Math.sign(by) * Math.min(Math.abs(by), Math.abs(this.strayed));   // coming back behind them turns nobody
   }
   /** Whether the eye would have less room than it needs once its up has caught up with the walker's, and less than it has now. */
   private crowded(w: Walker, col: Collider | null) {
@@ -153,7 +157,12 @@ export class Orbit {
     const q = new THREE.Quaternion().setFromUnitVectors(this.up, w.up), D = this.dist * w.scale, p = this.pitch + this.raise, back = this.view(p).multiplyScalar(-D), now = this.look(w, col, back), then = this.look(w, col, back.clone().applyQuaternion(q)); return then < Math.min(this.dist, ROOM) && then < now - .3;
   }
   /** Which way is ahead for somebody whose up is `up`. Who steps onto a wall or over an edge has turned at once, and the eye follows. Until it is there the way it looks is taken along through the same turn: what is left of it on the new ground would be next to nothing, and mostly sideways. */
-  ahead(up: THREE.Vector3) { const f = this.dir.clone(); if (this.up.dot(up) > -.98) f.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(this.up, up)); return f.addScaledVector(up, -f.dot(up)).normalize(); }
+  ahead(up: THREE.Vector3) { const f = this.dir.clone().applyAxisAngle(this.up, -this.strayed); if (this.up.dot(up) > -.98) f.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(this.up, up)); return f.addScaledVector(up, -f.dot(up)).normalize(); }
+  /** By how much the eye has turned of its own accord, to show something or to find room, under somebody who was pushing all the while. A push that is held keeps its way: ahead is still what it was when they began. Letting go, pushing another way or turning the view oneself makes it what one sees again. */
+  private strayed = 0; /** There is no room yet where the eye has strayed from. */ private barred = false; private pushes = false; private pushed = 0;
+  holds(x: number, y: number) { const a = Math.atan2(x, y); this.pushes = Math.hypot(x, y) > .1; if (!this.pushes || Math.abs(Math.atan2(Math.sin(a - this.pushed), Math.cos(a - this.pushed))) > ANEW) { this.strayed = 0; this.pushed = a; } }
+  /** The eye turns by itself. */
+  private roam(a: number) { this.dir.applyAxisAngle(this.up, a); if (this.pushes) this.strayed += a; }
   private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
   /** How many metres from the walker back to the eye are open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */
   private free(w: Walker, col: Collider, v: THREE.Vector3, D: number) {

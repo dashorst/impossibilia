@@ -33,7 +33,7 @@ export const es: Words & { lines: Lines } = {
   close: ['Diez láminas, sesenta imposibilidades.', 'Nada de esto se puede construir.'],
   watch: 'Siéntate y mira. El caminante conoce el camino. Arrastra y usa la rueda para mirar alrededor; con cualquier tecla lo llevas tú.',
   dry: 'La compuerta está cerrada y, más abajo, el canal se seca. Mira hasta dónde llega.',
-  folio: 'La carpeta, con Tab, dice algo sobre todo lo que aún queda por encontrar aquí.', more: 'La carpeta tiene ahora más que decir.',
+  folio: 'La carpeta, con Tab, dice algo sobre todo lo que aún queda por encontrar aquí.', more: '¿Sigues buscando? Pulsa Tab: allí las pistas son ahora más claras.',
   led: 'Tu lámpara se inclina hacia algo que aún no has encontrado. Lo hará de vez en cuando. Con G te lleva hasta allí.', ledSheet: 'Tu lámpara se inclina hacia la hoja que lleva al siguiente lugar. Lo hará de vez en cuando. Con G busca otra cosa.', ledTile: 'Tu lámpara se inclina hacia la tesela más cercana. Lo hará de vez en cuando. Con G te lleva hasta allí.',
   across: 'Aquello hacia lo que se inclina ahora está al otro lado del muro. Te lleva hasta el paso.',
 

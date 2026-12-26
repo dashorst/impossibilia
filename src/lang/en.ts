@@ -43,7 +43,7 @@ export const en = {
   close: ['Ten plates, sixty impossibilities.', 'None of it can be built.'],
   watch: 'Sit back. The walker knows the way. Drag and scroll to look round, and any key hands it to you.',
   dry: 'The gate is shut, and the canal below it runs dry. Watch how far that goes.',
-  folio: 'The folio, under Tab, has a word about everything that is still to be found here.', more: 'The folio has more to say now.',
+  folio: 'The folio, under Tab, has a word about everything that is still to be found here.', more: 'Still looking? Press Tab: the hints there are plainer now.',
   led: 'Your lamp leans towards something you have not found yet. It will do so now and then. G has it lead you all the way.', ledSheet: 'Your lamp leans towards the sheet to the next place. It will do so now and then. G has it look for something else.', ledTile: 'Your lamp leans towards the nearest tile. It will do so now and then. G has it lead you all the way.',
   across: 'What it leans towards now is on the other side of the wall. It leads you to the way through.',
 
