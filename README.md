@@ -21,7 +21,7 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 | Drag, or Q E | look around |
 | Scroll, or R F | step back until the whole structure is in view, or come closer |
 | 1 to 0 | go to another place |
-| Tab | the folio: what was found, and hints for what was not |
+| Tab | the folio: what was found, hints for what was not, and a way onto its page to walk about on it |
 | H | back to the gate of this place |
 | G | what the lamp looks for: tiles, wonders, the gate to the next place, or nothing |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
@@ -87,7 +87,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
 | `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the gate of a place, into `public/gates`, for the gates that lead there. Again when what stands around it changes |
 | `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, does its other side lead back, and does whoever walks in come out where they were seen, in whichever place it leads to? |
-| `tools/page.mjs` | The folio as a place: does the page stay as it lies whatever one walks with, does every print lead to its place and the glass back, and does the eleventh hold until the ten are finished? |
+| `tools/page.mjs` | The folio as a place: does the page stay as it lies whatever one walks with, does every print lead to its place and the glass back, can one get onto it from any place as often as one likes, and does the eleventh hold until the ten are finished? |
 | `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |

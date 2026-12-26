@@ -23,7 +23,7 @@ export const WANTED = 4;
 /** The point that was kept lies so high over the ground. Light and distance are written as in tools/gates.mjs. */
 const MEAN = .3, HIGH = 1.35, TOP = 6, NEAR = .3, FAR = 400;
 /** How far behind them the eye goes through after somebody, how far they walk on the other side before it is that place, and how fast. */
-const CLOSE = 2.3, ON = 2.55, PACE = 2.3, /** So far before it somebody is put down who wants to go on. */ AWAIT = 3.2;
+const CLOSE = 2.3, ON = 2.55, PACE = 2.3, /** Whoever has stepped back further than this is fetched to so near first, at such a pace: from far out the eye looks at the whole place and not at them, and would never go through. */ AFAR = 8, FETCH = 5, /** So far before it somebody is put down who wants to go on. */ AWAIT = 3.2;
 const AWAY = new THREE.Matrix4().makeTranslation(0, -1e4, 0), ID = new THREE.Matrix4(), PLUG = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
 /** From further off than this nobody makes out what is in it, and its pictures are not fetched. */
 const SEES = 60, /** How wide a frame is, more or less. */ RIM = .5, /** Half as wide as what the frame stands on, and half as wide as somebody. */ POST = .16, BODY = .32, /** Who stands on the other side of the ground, or on a wall beside it, is not at the gate, however near. */ UPRIGHT = .5;
@@ -119,7 +119,7 @@ class Side {
 
 export class Gate {
   /** What leads on, and what leads back to where they came from. */ readonly front: Side; readonly back: Side; private plugs: Body[]; private shut: THREE.Matrix4; private was = 9;
-  /** The nearest one, as it stands now, and how big it is. */ private at = new THREE.Vector3(); private up = new THREE.Vector3(); private into = new THREE.Vector3(); private side = new THREE.Vector3(); private s = 1; private C = new THREE.Matrix4(); private frame: THREE.InstancedMesh | null = null; private far = 9;
+  /** The nearest one, as it stands now, and how big it is. */ private at = new THREE.Vector3(); private up = new THREE.Vector3(); private into = new THREE.Vector3(); private side = new THREE.Vector3(); private s = 1; private C = new THREE.Matrix4(); private frame: THREE.InstancedMesh | null = null; /** How near the eye has come for the gate, or Infinity while it is left alone. */ private far = Infinity;
   /** Which side they went in from, how far they are, and whether they are there. */ private via: Side | null = null; private on = 0; private done = false;
   /** 0 while the way on is shut, 1 once nothing is in the way. */ part = -1; private opened = false; private told = -1;
   constructor(readonly spec: GateSpec, scene: THREE.Object3D, ...walls: Collider[]) {
@@ -181,8 +181,9 @@ export class Gate {
     // only from the side where it is shut is anything in the way
     const shut = g.watch.on || this.detour || !this.fits(k.scale) || !(z < 0 ? front : back).open; for (const q of this.plugs) q.jump(shut ? this.spec.copies ? PLUG.multiplyMatrices(this.C, this.shut) : this.shut : AWAY); o.pane = this.via ? null : this.wall;
     // the eye comes nearer as they come up to it, and goes through behind them
-    const via = this.via, wish = k.vel, meant = !shut && Math.abs(y) < 1 && Math.abs(x) < r && Math.abs(z) < 3.4 && wish.dot(into) * -Math.sign(z || 1) > .55 * Math.max(.6 * s, wish.length()); if (via || meant || this.far < 8) {
-      const at = via ? this.on : -Math.abs(z), want = via || meant ? THREE.MathUtils.lerp(o.want, CLOSE, THREE.MathUtils.smoothstep(at, -3.2, 1.6)) : 99; this.far = Math.min(this.far, o.dist); this.far += THREE.MathUtils.clamp(want - this.far, -6 * dt, 6 * dt); if (this.far >= o.dist - .02 && !via) { this.far = 9; o.room = null; } else o.room = (d) => via ? this.far : Math.min(this.far, this.wall(o.target, d) / s - .3); }
+    const via = this.via, wish = k.vel, meant = !shut && Math.abs(y) < 1 && Math.abs(x) < r && Math.abs(z) < 3.4 && wish.dot(into) * -Math.sign(z || 1) > .55 * Math.max(.6 * s, wish.length()); if (via) o.fetch(AFAR, FETCH);
+    if (via || meant || this.far < Infinity) {
+      const at = via ? this.on : -Math.abs(z), want = via || meant ? THREE.MathUtils.lerp(o.want, CLOSE, THREE.MathUtils.smoothstep(at, -3.2, 1.6)) : 99; this.far = Math.min(this.far, o.dist); this.far += THREE.MathUtils.clamp(want - this.far, (via ? -11 : -6) * dt, 6 * dt); if (this.far >= o.dist - .02 && !via) { this.far = Infinity; o.room = null; } else o.room = (d) => via ? this.far : Math.min(this.far, this.wall(o.target, d) / s - .3); }
     front.disc.visible = back.disc.visible = true; if (!via) return;
     const go = into.clone().multiplyScalar(via.way), a = Math.atan2(o.dir.clone().cross(go).dot(this.up), o.dir.dot(go)); o.dir.applyAxisAngle(this.up, THREE.MathUtils.clamp(a * 5, -2.6, 2.6) * dt); o.pitch += (.2 - o.pitch) * (1 - Math.exp(-dt * 4));
     const cam = o.cam, beyond = this.where(cam.position)[2] * via.way > -.34 /* from so near by the opening fills the page, and a little nearer it is too near to be drawn */; via.veil.visible = beyond; front.disc.visible = back.disc.visible = !beyond; if (beyond) { const { uBack, uNear } = (via.veil.material as THREE.ShaderMaterial).uniforms; uBack.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); uNear.value.copy(this.C).invert(); }

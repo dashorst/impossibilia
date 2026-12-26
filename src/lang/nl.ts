@@ -11,7 +11,7 @@ export const nl: Words & { lines: Lines } = {
   language: 'Nederlands',
   names: ['De trap die nooit boven komt', 'Het eeuwige kanaal', 'Het huis met drie vloeren', 'De stad zonder beneden', 'De wei met één kant', 'Het stadje in zichzelf', 'De schijf zonder rand', 'De papieren wereld', 'De tweelingdoolhoven', 'De toren van draaiende jaren'],
   page: 'De map',
-  prints: 'Loop een prent in om erheen te gaan.',
+  prints: 'Loop een prent in om erheen te gaan.', onto: 'Loop rond op deze bladzijde',
   last: 'Waar het op uitkomt',
   short: ['Trap', 'Kanaal', 'Huis', 'Stad', 'Wei', 'Stadje', 'Schijf', 'Papier', 'Doolhof', 'Toren'],
   loading: 'Laden', noWebgl: 'Deze plek wordt getekend met WebGL 2, en dat kent deze browser niet. Een recente Chrome, Edge, Firefox of Safari met hardwareversnelling wel.',

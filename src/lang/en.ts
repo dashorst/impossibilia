@@ -18,7 +18,7 @@ export const en = {
   names: ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'],
   /** Where the ten plates lead. */
   page: 'The Folio',
-  prints: 'Walk into a print to go there.',
+  prints: 'Walk into a print to go there.', onto: 'Walk on this page',
   last: 'What It Comes To',
   /** The same places on a key. */
   short: ['Stair', 'Canal', 'House', 'City', 'Meadow', 'Town', 'Disc', 'Paper', 'Labyrinths', 'Tower'],

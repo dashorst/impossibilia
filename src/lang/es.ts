@@ -11,7 +11,7 @@ export const es: Words & { lines: Lines } = {
   language: 'Español',
   names: ['La escalera que nunca llega', 'El canal perpetuo', 'La casa de los tres suelos', 'La ciudad sin abajo', 'El prado de una sola cara', 'El pueblo dentro de sí mismo', 'El disco sin borde', 'El mundo de papel', 'Los laberintos gemelos', 'La torre de los años que giran'],
   page: 'La carpeta',
-  prints: 'Entra en una estampa para ir allí.',
+  prints: 'Entra en una estampa para ir allí.', onto: 'Pasear por esta página',
   last: 'En lo que queda',
   short: ['Escalera', 'Canal', 'Casa', 'Ciudad', 'Prado', 'Pueblo', 'Disco', 'Papel', 'Laberintos', 'Torre'],
   loading: 'Cargando', noWebgl: 'Este lugar se dibuja con WebGL 2, y este navegador no lo ofrece. Un Chrome, Edge, Firefox o Safari actual con aceleración por hardware sí.',

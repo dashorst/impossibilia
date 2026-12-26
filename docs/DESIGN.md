@@ -141,14 +141,14 @@ Where a place repeats itself the gate is there in every copy, and the nearest on
 walker of the Disc. In the Meadow and the Labyrinths it stands on ground that leans. Who is shown round goes past it.
 To the eye the opening is a wall, or it would look at the walker's back through another place. H puts them in front of the side that leads on.
 
-Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. Somebody is a drawing there from the
+Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. The gates alone would lead there only once, for each remembers where somebody came from last. So the page under Tab has a way onto itself, beside the name of the place, with the walker drawn next to it, and the glass leads back to that place. Somebody is a drawing there from the
 moment they come in. The page lies straight before the eye and never turns (`sheet` in `world.ts`): up is up the page, aside is aside, with every key and with either thumb, and the eye stays over it. Whoever walks
 into a print drops into that place, and the gate there leads back to the page. A glass at its foot shows where they came from, and lets them back through. The eleventh stays in pencil until the ten are finished. The languages stand at the foot of the page, and it is written in the one
 somebody stands still on. There are no flags: those are of countries. Every print is a paper theatre of four cards; `tools/plates.mjs` makes the pictures and how they are cut.
 
 Nothing of the other place is there, for all materials share one sun, one fog and one set of lamps, and two places at once would be twice the work. `tools/gates.mjs` keeps the light and the
 distance to everything around the middle of the gate, or around the spot where a place without one begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
-is far. Once the walker is through the eye follows them, and the same picture fills the page. It is held while the place is built, and melts into it with the walker where they were seen.
+is far. Once the walker is through the eye follows them, fetched from however far out it was, for until it is through as well they are nowhere, and the same picture fills the page. It is held while the place is built, and melts into it with the walker where they were seen.
 In the Paper World the other side is a paper theatre, five printed cards one behind the other, which only becomes the place itself while one walks into it.
 
 ## On glass

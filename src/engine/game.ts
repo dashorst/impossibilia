@@ -294,7 +294,7 @@ export class Game {
     // the next world is built only once a frame of bare paper is on the screen
     if (this.arrival) { const { i } = this.arrival; this.draw(); this.melt.hold(this.canvas); this.begin(i); if (this.job) return; }
     if (this.pending !== null) {
-      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { if (i !== this.index && !this.watch.on) this.came.set(i, this.index); this.begin(i); if (this.job) return; } }
+      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { if (i !== this.index && !this.watch.on) this.came.set(i, this.index); if (i === FOLIO) this.cameBy = -1; this.begin(i); if (this.job) return; } }
       if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }

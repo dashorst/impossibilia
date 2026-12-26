@@ -67,6 +67,8 @@ export class Orbit {
   /** Somebody comes in through a gate: the eye is where it was, close behind them, and goes back to its own distance at its leisure. */
   enter(dir: THREE.Vector3, pitch: number, dist: number) { this.intro = 0; this.room = null; this.dir.copy(dir).addScaledVector(this.up, -dir.dot(this.up)).normalize(); this.pitch = pitch; this.dist = dist; this.quick = .9; }
   private quick = 7;
+  /** Comes in from further out than that, no faster than at such a pace. */
+  fetch(to: number, pace: number) { this.want = Math.min(this.want, to); if (this.dist > to) this.quick = Math.min(this.quick, pace); }
   back() { const v = this.tour; if (v && v.t < v.up + v.stay) v.t = v.up + v.stay; }
   get touring() { return this.tour !== null; }
   /** The way itself goes round by this much, and the view of whoever goes along it does too, also the one that a showing comes back to. */
