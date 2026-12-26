@@ -6,6 +6,8 @@ const a = V(), b = V(), c = V(), d = V(), e = V(); const q = new THREE.Quaternio
 
 /** The highest thing that can be climbed: a jump and the step up at the top of it. */
 const DROP = 2.7;
+/** Who has been walking in something solid for so many seconds is let out of it. Who has been trying to get down from one spot for as long, and has not got so many metres, is let down, as far as there is ground so far below. */
+const PATIENT = 3, TETHER = 2.2, DEEP = 16;
 /** Heights at which a wall is felt, on the ground and in the air. A walker ducks under a low beam; in a jump the head has to clear it too, or the next jump comes out behind the wall. */
 const WALK = [.42, 1.15], LEAP = [.42, 1.15, 1.62];
 
@@ -62,6 +64,32 @@ export class Walker {
     q.setFromUnitVectors(this.up, n); this.turn.premultiply(q); this.vel.applyQuaternion(q); this.fwd.applyQuaternion(q);
     this.up.copy(n); this.fwd.addScaledVector(n, -this.fwd.dot(n)).normalize();
   }
+  /** Whether p lies in something solid: whichever way one looks from there, there is one wall more to come out of than to go into. Solids may overlap. */
+  within(col: Collider, p: THREE.Vector3) {
+    const s = this.scale, x = new THREE.Vector3(Math.abs(this.up.x) < .6 ? 1 : 0, 0, Math.abs(this.up.x) < .6 ? 0 : 1).projectOnPlane(this.up).normalize(), o = p.clone().addScaledVector(this.up, .66 * s), at = new THREE.Vector3();
+    const inside = (d: THREE.Vector3) => { let n = 0, far = 0; for (let i = 0; i < 12 && n < 1; i++) { const h = col.cast(at.copy(o).addScaledVector(d, far), d, 60 * s - far, true); if (!h) break; n += h.out ? 1 : -1; far += h.dist + .004 * s; } return n > 0; };
+    if (!inside(this.up)) return false; for (let i = 0; i < 8; i++) if (!inside(x.clone().applyAxisAngle(this.up, i * Math.PI / 4))) return false; return true;
+  }
+  /** Ground for a body near p, not in anything and not against anything, or null. */
+  room(col: Collider, p: THREE.Vector3, deep = DEEP) {
+    const s = this.scale, up = this.up, h = col.cast(p.clone().addScaledVector(up, .62 * s), up.clone().negate(), (.62 + deep) * s, true); if (!h || h.out || h.n.dot(up) < .6 || this.within(col, h.p)) return null;
+    const x = new THREE.Vector3(Math.abs(up.x) < .6 ? 1 : 0, 0, Math.abs(up.x) < .6 ? 0 : 1).projectOnPlane(up).normalize(); for (const y of WALK) for (let i = 0; i < 8; i++) if (col.cast(h.p.clone().addScaledVector(up, y * s), x.clone().applyAxisAngle(up, i * Math.PI / 4), .34 * s, true)) return null; return h.p;
+  }
+  /** Where they have been for a while, for how long they have been trying to get away from there, and for how long they have been in something solid. */
+  private spot = V(); private tries = 0; private shut = 0; private look = 0;
+  /** Nobody is shut in or left up somewhere for good, however they got there. */
+  private letOut(col: Collider, wish: THREE.Vector3, dt: number) {
+    const s = this.scale, up = this.up; if (this.pos.distanceTo(this.spot) > TETHER * s) { this.spot.copy(this.pos); this.tries = 0; } if (!this.grounded || this.body || wish.lengthSq() < .3) return;
+    this.tries += dt; if ((this.look += dt) < .5) return; const d = wish.clone().normalize(); this.shut = this.within(col, this.pos) ? this.shut + this.look : 0; this.look = 0; if (this.shut) { if (this.shut > PATIENT) this.free(col, d); return; }
+    if (this.tries < PATIENT || WALK.some((y) => col.cast(this.pos.clone().addScaledVector(up, y * s), d, .7 * s, true))) return;
+    const to = this.pos.clone().addScaledVector(d, .4 * s), h = col.cast(to.clone().addScaledVector(up, .62 * s), up.clone().negate(), (.62 + DEEP) * s, true); if (h && !h.out && h.dist > 1.16 * s && h.n.dot(up) > .5) { this.pos.copy(to); this.grounded = false; this.vy = 0; this.airTime = 0; this.tries = 0; }
+  }
+  /** Out of what they are in, to the nearest ground beside it, or else on top of it. */
+  private free(col: Collider, d: THREE.Vector3) {
+    const s = this.scale, up = this.up, o = this.pos.clone().addScaledVector(up, .66 * s); let best: THREE.Vector3 | null = null;
+    for (let i = 0; i < 16; i++) { const e = d.clone().applyAxisAngle(up, i * Math.PI / 8), h = col.cast(o, e, 60 * s, true); if (!h) continue; for (const more of [.45, .9]) { const p = this.room(col, this.pos.clone().addScaledVector(e, h.dist + more * s)); if (p && (!best || p.distanceTo(this.pos) < best.distanceTo(this.pos))) best = p; } }
+    if (!best) { const h = col.cast(o, up, 60 * s, true); if (h) best = h.p.clone().addScaledVector(up, .02 * s); } if (best) { this.pos.copy(best); this.vy = 0; this.shut = 0; }
+  }
   /** Where they have been going lately. Who is moved to and fro on one spot is held up as well. */
   private net = V();
   /** Seconds somebody has been pushing at something without getting on, the way round it that was found for them, and on which side of it they are going. */
@@ -105,7 +133,7 @@ export class Walker {
   private climbable(col: Collider, d: THREE.Vector3) { const h = col.cast(this.pos.clone().addScaledVector(this.up, WALK[0] * this.scale), d, .7 * this.scale); return !!h && (this.footing.climb?.(h.n, h.p) ?? true); }
   /** wish: unit-or-zero direction in the tangent plane. */
   step(col: Collider, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number) {
-    this.turn.identity(); const led = this.help(col, wish, dt); this.sprang = led.jump && !jump; wish = led.wish; jump ||= led.jump;
+    this.turn.identity(); this.letOut(col, wish, dt); const led = this.help(col, wish, dt); this.sprang = led.jump && !jump; wish = led.wish; jump ||= led.jump;
     const s = this.scale;
     if (this.body) col.carry(this.body, this.pos);
     const top = (run ? this.runSpeed : this.walkSpeed) * s, k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
