@@ -14,11 +14,11 @@ interface Finger { id: number; x: number; y: number; x0: number; y0: number; at:
  */
 export class Fingers {
   /** The thumb on the stick, for whoever draws it. */ stick: Finger | null = null; private others: Finger[] = []; private apart = 0;
-  constructor(private o: { look(dx: number, dy: number): void; zoom(by: number): void; tap(): void; /** Nobody walks now, so the whole glass is for looking. */ quiet(): boolean }) {}
+  constructor(private o: { look(dx: number, dy: number): void; zoom(by: number): void; tap(): void; /** Nobody walks now, so the whole glass is for looking. */ quiet(): boolean; /** There is nothing to look round at, so the whole glass is for walking. */ sheet(): boolean }) {}
   down(e: PointerEvent) {
     const f: Finger = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 0 };
     if (this.stick && !this.others.length && e.timeStamp - this.stick.at < PAIR && this.stick.far < SLIP) { this.others = [this.stick, f]; this.stick = null; }
-    else if (!this.stick && !this.others.length && !this.o.quiet() && e.clientX < innerWidth / 2) this.stick = f; else if (!this.stick && this.others.length === 1 && !this.o.quiet() && e.clientX < innerWidth / 2 && e.timeStamp - this.others[0].at >= PAIR) this.stick = f; else if (this.others.length < 2) this.others.push(f);
+    else if (!this.stick && !this.others.length && !this.o.quiet() && (this.o.sheet() || e.clientX < innerWidth / 2)) this.stick = f; else if (!this.stick && this.others.length === 1 && !this.o.quiet() && e.clientX < innerWidth / 2 && e.timeStamp - this.others[0].at >= PAIR) this.stick = f; else if (this.others.length < 2) this.others.push(f);
     if (this.others.length === 2) { this.apart = this.gap(); for (const q of this.others) q.far = SLIP + 1; }   // neither of two is a tap
   }
   move(e: PointerEvent) {
@@ -36,5 +36,5 @@ export class Fingers {
   /** Where the stick is pushed, to the right and ahead, at most 1 long. */
   get push(): [number, number] { const s = this.stick; if (!s) return [0, 0]; const x = s.x - s.x0, y = s.y0 - s.y, l = Math.hypot(x, y); if (l < STILL) return [0, 0]; const k = Math.min(1, (l - STILL) / (REACH - STILL)) / l; return [x * k, y * k]; }
   /** Only straight ahead, more or less: a thumb that goes far to one side is steering. */
-  get runs() { const s = this.stick; return !!s && Math.hypot(s.x - s.x0, s.y - s.y0) > RUN && s.y0 - s.y > Math.abs(s.x - s.x0) * .8; }
+  get runs() { const s = this.stick; return !!s && Math.hypot(s.x - s.x0, s.y - s.y0) > RUN && (this.o.sheet() || s.y0 - s.y > Math.abs(s.x - s.x0) * .8); }
 }

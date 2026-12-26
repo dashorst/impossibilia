@@ -135,15 +135,15 @@ do that. It covered what one was looking at, and it was the same everywhere.
 Each is built of what its place is made of, and each has something else in the way (`covers.ts`), a quarter less of it with every find: the treads of a winding stair, a moon that is eclipsed,
 a case of books that loses a shelf at a time, a sheet that tears, blossom, louvres, the cells of two mazes, the pavement of the Disc from its rim inwards, a roller shutter, frost. With four finds nothing is left of it and one can walk in.
 
-A gate has two sides. That was the front, which leads on. The other side leads back to where somebody came from, with nothing in the way, or to the place before this one for whoever has
-not come through a gate. So it is the door they came in by as well: they step out of the gate of the next place on its far side, and what they see when they turn round is where they were.
+A gate has two sides. That was the front, which leads on. The other side leads back to where somebody came from, by whatever way, with nothing in it, or to the place before this one for whoever has
+not come from anywhere. So it is the door they came in by as well: they step out of the gate of the next place on its far side, and what they see when they turn round is where they were.
 Where a place repeats itself the gate is there in every copy, and the nearest one counts (`copies`): across the seams of the City and the Labyrinths, in the measure of every turn of the Town, and on the plane that slides under the
 walker of the Disc. In the Meadow and the Labyrinths it stands on ground that leans. Who is shown round goes past it.
 To the eye the opening is a wall, or it would look at the walker's back through another place. H puts them in front of the side that leads on.
 
-Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. Beside the page somebody
-is solid. On it they are a drawing, and what is up for them turns to the head of the page. Whoever walks into a print drops into that place, and the gate there leads back to the page.
-The eleventh stays in pencil until the ten are finished. The languages stand at the foot of the page, and it is written in the one
+Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. Somebody is a drawing there from the
+moment they come in. The page lies straight before the eye and never turns (`sheet` in `world.ts`): up is up the page, aside is aside, with every key and with either thumb, and the eye stays over it. Whoever walks
+into a print drops into that place, and the gate there leads back to the page. A glass at its foot shows where they came from, and lets them back through. The eleventh stays in pencil until the ten are finished. The languages stand at the foot of the page, and it is written in the one
 somebody stands still on. There are no flags: those are of countries. Every print is a paper theatre of four cards; `tools/plates.mjs` makes the pictures and how they are cut.
 
 Nothing of the other place is there, for all materials share one sun, one fog and one set of lamps, and two places at once would be twice the work. `tools/gates.mjs` keeps the light and the

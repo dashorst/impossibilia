@@ -49,6 +49,7 @@ export class Game {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
     this.save = o.fresh ? parseSave(null) : readSave();
     for (const k in this.save.found) { const all = wondersOf(k); if (all) this.save.found[k] = this.save.found[k].filter((id) => all.includes(id)); }   // an older save may name wonders that are no longer there
+    { const { last, back } = this.save; if (back !== null && back !== last && this.open(back)) this.came.set(last, back); }
     this.prints = new Prints(!o.fresh); this.watch = new Watch(this); this.input.aside = this.save.aside;
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
@@ -72,17 +73,24 @@ export class Game {
   home() { if (this.pending !== null || !this.ready) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   /** Somebody has walked through a gate. What they see there stays until that place is built, and they come in at the stride they had: where they are, and how it is looked at, from the gate they went into. */
-  through(i: number, at: Stance) { if (this.arrival) return; this.arrival = { i, at }; if (at.p.z > 0 || i === FOLIO) this.came.set(i, this.index); }
+  through(i: number, at: Stance) {
+    if (this.arrival) return; const page = i === FOLIO; if (i >= PLATES && at.p.z < 0 || this.index === FOLIO && this.cameBy > 0) { const about = (v: THREE.Vector3) => new THREE.Vector3(-v.x, v.y, -v.z); at = { ...at, p: about(at.p), fwd: about(at.fwd), dir: about(at.dir) }; if (page) this.cameBy = -1; } else if (page) this.cameBy = 1;
+    this.arrival = { i, at }; if (at.p.z > 0 || page) this.came.set(i, this.index);
+  }
+  /** Which way they went through the gate that brought them to the folio, 1 from its front. A page has one side, and so has the last place: one always comes to them from before, and whoever goes back turns round again. */ cameBy = -1;
   /** Somebody has gone into a picture of a place, and comes down in it from above. */
   drop(i: number) { if (this.arrival || !this.open(i)) return; this.arrival = { i }; this.came.set(i, this.index); }
-  /** From where they came to place i, as far as they went on through a gate: that is what is behind them there. */
+  /** From where they came to place i, whichever way that was: that is what is behind them there. Whoever goes back does not come from there. */
   private came = new Map<number, number>();
-  /** Where the near side of the gate in place i leads: back to where they came from, or else to the place before it. */
+  /** Where the near side of the gate in place i leads: back to where they came from, or to the place before it for whoever has not come from anywhere. */
   cameFrom(i: number) { const at = ORDER.indexOf(i); return this.came.get(i) ?? (i === FOLIO ? ORDER[0] : null) ?? (at > 0 ? ORDER[at - 1] : FOLIO); }
   private arrival: { i: number; at?: Stance } | null = null; private melt = new Melt();
   /** From what is told of a gate, or of where a place begins, to the place itself. */
   private frameOf(s: { fwd: THREE.Vector3; up?: THREE.Vector3 }) { const up = s.up ?? Y, ahead = s.fwd.clone().addScaledVector(up, -s.fwd.dot(up)).normalize(), right = ahead.clone().cross(up); return (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(ahead, v.z); }
+  /** Off a page they come in by any key, down or aside as well. For as long as they hold it they walk on the way they came in, or the one that brought them down to the glass would take them straight back. */
+  private onward: number | null = null;
   private comeIn(a?: Stance) {
+    const [x, y] = this.input.move; this.onward = this.input.sheet && !this.world.sheet && Math.hypot(x, y) > .1 ? Math.atan2(x, y) : null;
     this.arrival = null; if (!a) { const { p, fwd, up = Y } = this.world.spawn, at = { p: p.clone(), fwd: fwd.clone(), up: up.clone() }; this.steps = [at, at]; this.dropIn(); this.orbit.enter(this.orbit.dir.clone(), this.orbit.pitch, this.orbit.dist); return; }
     const s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3; s?: number } = this.world.gate?.stance(this) ?? this.world.spawn, up = s.up ?? Y; let out = this.frameOf(s);
     const p = s.p.clone().addScaledVector(out(a.p), s.s ?? 1); if (this.world.comes?.(this, p, out(a.fwd))) { out = this.frameOf(this.world.gate!.stance(this)); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist); return; } const h = this.world.collider?.cast(p.clone().addScaledVector(up, 1.2), up.clone().negate(), 3); if (h) p.copy(h.p);   // where the ground bends it is not quite where it was seen
@@ -128,7 +136,7 @@ export class Game {
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = w.gate?.before(this) ?? { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = this.lingers = 0; this.counts.clear(); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
-    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival.at); this.save.last = i; this.persist();
+    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival.at); this.save.last = i; this.save.back = this.came.get(i) ?? null; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
     if (staged) this.emit('enter', { world: w, index: i });
@@ -286,17 +294,17 @@ export class Game {
     // the next world is built only once a frame of bare paper is on the screen
     if (this.arrival) { const { i } = this.arrival; this.draw(); this.melt.hold(this.canvas); this.begin(i); if (this.job) return; }
     if (this.pending !== null) {
-      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { this.begin(i); if (this.job) return; } }
+      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { if (i !== this.index && !this.watch.on) this.came.set(i, this.index); this.begin(i); if (this.job) return; } }
       if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }
     this.inked += ((this.print ? 1 : 0) - this.inked) * (1 - Math.exp(-dt * 3)); this.pipe.inkBase = Math.max(Math.min(1, this.fadeT * (this.pending !== null ? 1.6 : 1.9)), this.inked < .004 ? 0 : this.inked);
     this.pipe.fade = Math.max(0, (this.fadeT - .55) / .45); this.pipe.negative += ((this.print === 'negative' && this.pending === null ? 1 : 0) - this.pipe.negative) * (1 - Math.exp(-dt * 9)); if (this.pipe.negative < .004) this.pipe.negative = 0; this.stuck += dt;
     const w = this.world, k = this.walker, o = this.orbit, inp = this.input, sc = this.script?.(this, dt);
-    let wish: THREE.Vector3;
-    if (sc?.wish) wish = sc.wish.clone(); else { let [x, y] = inp.move; const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } o.holds(x, y); const f = o.ahead(k.up), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
+    let wish: THREE.Vector3; if ((inp.sheet = !!w.sheet)) inp.yaw = inp.pitch = inp.glance = 0;
+    if (sc?.wish) wish = sc.wish.clone(); else { let [x, y] = inp.move; if (this.onward !== null) { const a = Math.atan2(x, y); if (Math.hypot(x, y) < .1 || Math.abs(Math.atan2(Math.sin(a - this.onward), Math.cos(a - this.onward))) > .6) this.onward = null; else [x, y] = [0, 1]; } const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } o.holds(x, y); const f = w.sheet?.ahead.clone() ?? o.ahead(k.up), r = w.sheet?.side.clone() ?? new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
     if (this.returning) wish.set(0, 0, 0);
-    if (inp.touch && !sc && Math.hypot(...inp.fingers.push) > .35) o.nearer(dt);
+    if (inp.touch && !sc && !w.sheet && Math.hypot(...inp.fingers.push) > .35) o.nearer(dt);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (jump && !k.grounded && this.spare > 0 && k.pos.distanceTo(this.sprung) < CEILING * k.scale) this.stepUp(); else if (jump && !k.grounded && !k.body && !this.spare && !this.returning && !this.rest.sits && this.world.tesserae.length) this.emit('short', {});
     w.gate?.past(this, wish);

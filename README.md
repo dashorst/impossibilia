@@ -82,7 +82,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
 | `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the gate of a place, into `public/gates`, for the gates that lead there. Again when what stands around it changes |
 | `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, does its other side lead back, and does whoever walks in come out where they were seen, in whichever place it leads to? |
-| `tools/page.mjs` | The folio as a place: is somebody a drawing on the page and solid beside it, does every print lead to its place, and does the eleventh hold until the ten are finished? |
+| `tools/page.mjs` | The folio as a place: does the page stay as it lies whatever one walks with, does every print lead to its place and the glass back, and does the eleventh hold until the ten are finished? |
 | `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |

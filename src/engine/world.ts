@@ -52,6 +52,8 @@ export interface World {
   again?(g: Game): void;
   /** The walker was put somewhere from outside (spawn, tests). Drop any private idea of where they are. */
   placed?(g: Game): void;
+  /** What is walked on lies straight before the eye, like a sheet of paper: these are to the right on it, and ahead. The view never turns there. */
+  sheet?: { side: THREE.Vector3; ahead: THREE.Vector3 };
   /** Puts somebody who comes out of the gate at p, where the place moves under them and p is not where they stay. Says whether it did. */
   comes?(g: Game, p: THREE.Vector3, fwd: THREE.Vector3): boolean;
   /** Last word on the camera, after the orbit. */

@@ -14,7 +14,8 @@ export class Input {
   private drag = false;
   /** Called for every press of a key or a button. A browser only lets sound start, or start again, from inside one. */
   readonly onPress: (() => void)[] = [];
-  readonly fingers = new Fingers({ look: (x, y) => { this.yaw -= x * .0056; this.glance -= x * .0056; this.pitch += y * .0046; }, zoom: (z) => { this.zoom += z; }, tap: () => { this.jump = true; }, quiet: () => this.quiet });
+  readonly fingers = new Fingers({ look: (x, y) => { this.yaw -= x * .0056; this.glance -= x * .0056; this.pitch += y * .0046; }, zoom: (z) => { this.zoom += z; }, tap: () => { this.jump = true; }, quiet: () => this.quiet, sheet: () => this.sheet });
+  /** What is walked on lies before the eye like a sheet of paper. Aside goes aside, with a thumb and with every key, and nothing turns the view. */ sheet = false;
   /** Whether this is played with fingers on glass. It follows what was used last, for some machines have both. */
   touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; onTouch: (() => void) | null = null;
   private by(touch: boolean) { if (touch !== this.touch) { this.touch = touch; this.onTouch?.(); } }
@@ -62,10 +63,10 @@ export class Input {
   get steps() { return this.aside ?? this.looked > .6; }
   private rate = 0;
   /** How far the walker and the view behind them turn together in dt seconds: with the arrow keys always, as if the eye were on a pole. */
-  turn(dt: number) { const s = this.steps, [side, ahead] = this.fingers.push, by = ahead > -.5 ? Math.sign(side) * Math.max(0, Math.abs(side) - .28) / .72 : 0, to = by ? by * .8 : (this.held('ArrowRight') || !s && this.held('KeyD') ? 1 : 0) - (this.held('ArrowLeft') || !s && this.held('KeyA') ? 1 : 0); this.rate += (to * 1.9 - this.rate) * (1 - Math.exp(-dt * (to ? 7 : 14))); if (!to && Math.abs(this.rate) < .02) this.rate = 0; return this.rate * dt; }
+  turn(dt: number) { if (this.sheet) return this.rate = 0; const s = this.steps, [side, ahead] = this.fingers.push, by = ahead > -.5 ? Math.sign(side) * Math.max(0, Math.abs(side) - .28) / .72 : 0, to = by ? by * .8 : (this.held('ArrowRight') || !s && this.held('KeyD') ? 1 : 0) - (this.held('ArrowLeft') || !s && this.held('KeyA') ? 1 : 0); this.rate += (to * 1.9 - this.rate) * (1 - Math.exp(-dt * (to ? 7 : 14))); if (!to && Math.abs(this.rate) < .02) this.rate = 0; return this.rate * dt; }
   get move(): [number, number] {
-    const [side, ahead] = this.fingers.push; if (side || ahead) return [side * (ahead > -.5 ? .6 : 1), ahead];   // a thumb pushed aside turns the view as well, or one would need two hands to go round a corner
-    const s = this.steps, x = (s && this.held('KeyD') ? 1 : 0) - (s && this.held('KeyA') ? 1 : 0), y = (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0);
+    const [side, ahead] = this.fingers.push; if (side || ahead) return [side * (ahead > -.5 && !this.sheet ? .6 : 1), ahead];   // a thumb pushed aside turns the view as well, or one would need two hands to go round a corner
+    const s = this.steps || this.sheet, x = (s && this.held('KeyD') || this.sheet && this.held('ArrowRight') ? 1 : 0) - (s && this.held('KeyA') || this.sheet && this.held('ArrowLeft') ? 1 : 0), y = (this.held('KeyW', 'ArrowUp') ? 1 : 0) - (this.held('KeyS', 'ArrowDown') ? 1 : 0);
     const l = Math.hypot(x, y) || 1; return [x / l, y / l];
   }
   get run() { return this.held('ShiftLeft', 'ShiftRight') || this.fingers.runs; }
