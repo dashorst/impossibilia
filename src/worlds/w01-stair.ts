@@ -231,9 +231,9 @@ export function stairWorld(game: Game): World {
 
   const start = { p: tc[2].clone().addScaledVector(tc[2].clone().normalize(), -3), fwd: tc[2].clone().negate().setY(0).normalize().applyAxisAngle(Y, -.14) };
   // beside the sundial, the gate: a ring of stone between two newels
-  const door = { ...besides(start, [-3.3, -1.1], [-.78, .62]), r: 1.35, mid: 1.3, cover: TREADS };
+  const door = { ...besides(start, [-3.25, -1.25], [-.5, .866]), r: 1.35, mid: 1.3, cover: TREADS };
   { const q = new Geo(61); q.paint({ color: PALE, collide: false }); q.at(door.at.x, 0, door.at.z, () => { roundFrame(q, door.r, door.mid, .26, .36); q.with({ color: STONE }, () => roundFrame(q, door.r + .2, door.mid, .1, .46)); for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; q.with({ color: i % 2 ? TERRA : VERD }, () => q.at(Math.cos(a) * (door.r + .13), door.mid + Math.sin(a) * (door.r + .13), 0, () => q.box(.1, .1, .4, 0, -.05, 0, .015), 0, 1, 0, a)); }
-      for (const s of [-1, 1]) q.at(s * (door.r + .36), 0, 0, () => { q.box(.44, .16, .62, 0, 0, 0, .03); q.box(.34, 1.02, .5, 0, .16, 0, .02); q.box(.46, .1, .62, 0, 1.18, 0, .03); q.sphere(.17, 0, 1.45, 0, 14); }); }, facing(door.into)); add(q);
+      for (const s of [-1, 1]) q.at(s * (door.r + .36), 0, 0, () => { q.box(.44, .16, .62, 0, 0, 0, .03); q.box(.34, 1.02, .5, 0, .16, 0, .02); q.box(.46, .1, .62, 0, 1.18, 0, .03); q.sphere(.17, 0, 1.45, 0, 14); }); }, facing(door.into)); add(q).userData.gate = true;
     col.at(door.at.x, 0, door.at.z, () => { for (const s of [-1, 1]) col.hull(.62, 3, .5, s * (door.r + .3), 0, 0); }, facing(door.into)); }
   const collider = new Collider(col.collision()), gate = new Gate(door, scene, collider); light.join(collider);
   // the ring of arches with the bells is nothing for the eye of who is outside it, and one smooth round wall for who is within: seen one by one its piers would push the eye in and out all the way round

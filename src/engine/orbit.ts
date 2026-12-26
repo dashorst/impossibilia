@@ -54,6 +54,8 @@ export class Orbit {
   pitch = .4; dist = 8; want = 8; spec: CamSpec = CAM; private pull = 1; idle = 0; upRate = 4.5; private intro = 0; private wasFar = false; private raise = 0; private come = 0; private swing = 0; private caught = 0; /** Seconds since something last pushed the eye in. */ private open = 9; private past = false; private lens = 46; private lean = 0;
   /** Set by a world while the walker is somewhere it knows better than walls can tell: how many metres the eye may go back along a direction. It neither climbs nor comes round then. */
   room: ((back: THREE.Vector3) => number) | null = null;
+  /** How far off something is, from a point along a direction, that the eye cannot see through and that holds nobody up: what is seen in a gate. */
+  pane: ((from: THREE.Vector3, d: THREE.Vector3) => number) | null = null;
   /** Whether the eye comes round behind the walker by itself. A world puts it off where its own ground decides where the eye has to be. */
   follow = true;
   /** What the eye is showing by itself: how far out and how steep, from which side if that matters, for how long, and how much somebody has turned the view meanwhile. */
@@ -77,7 +79,7 @@ export class Orbit {
     if (v.t > back + v.up) this.tour = null;
   }
   reset(w: Walker, spec: CamSpec) {
-    this.tour = null; this.strayed = 0; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
+    this.tour = null; this.strayed = 0; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = this.pane = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.lens = spec.fov; this.cam.fov = tall(this.lens, this.cam.aspect); this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
@@ -184,7 +186,10 @@ export class Orbit {
   }
   /** The same along one line, `back` from the walker. What moves does not count: it is gone again before the eye has got out of its way. With `across` only what stands that much across the line counts, not a wall that runs along it. */
   private look(w: Walker, col: Collider, back: THREE.Vector3, across = 0) {
-    const d = back.clone(), far = d.length(); d.divideScalar(far); const h = col.cast(this.target, d, far + .3 * w.scale, true);
+    const d = back.clone(), far = d.length(); d.divideScalar(far); const pane = this.pane?.(this.target, d) ?? 99; if (pane < far + .3 * w.scale) return Math.max(0, Math.min(this.solid(w, col, d, far, across), pane / w.scale - .3)); return this.solid(w, col, d, far, across);
+  }
+  private solid(w: Walker, col: Collider, d: THREE.Vector3, far: number, across: number) {
+    const h = col.cast(this.target, d, far + .3 * w.scale, true);
     if (h && across) { const v = this.view(this.pitch + this.raise).negate(), inward = v.addScaledVector(d, -v.dot(d)).normalize(); if (!col.cast(h.p.clone().addScaledVector(inward, SLIVER * w.scale).addScaledVector(d, -.4 * w.scale), d, .9 * w.scale, true)) return 99; }
     return !h || Math.abs(h.n.dot(d)) < across || Math.abs(h.n.dot(this.up)) <= .55 && this.slight(w, col, d, far, h.dist) ? 99 : Math.max(0, h.dist / w.scale - .3);
   }

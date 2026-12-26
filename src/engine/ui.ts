@@ -1,5 +1,5 @@
 import { DOZEN, frame, KEYS, type Game } from './game';
-import { ORDER, PLATES } from './world';
+import { FOLIO, ORDER, PLATES } from './world';
 import { folioIcon, lampIcon, Pad } from './pad';
 import { clueOf, forFingers, lang, LANGS, lineOf, nameOf, onSpeak, speak, words, type Lang } from '../lang';
 import { before, type Explained } from './save';
@@ -89,7 +89,7 @@ export class Ui {
     g.on('near', (e) => { const c = clueOf(g.world.key, e.id), s = c?.[1] || c?.[0]; if (s && g.asked) this.say(words().near(s)); });   // whoever did not ask can read it in the folio
     g.on('close', () => { this.queue = []; this.title(words().close[0], words().close[1], 13, true); });
     g.on('leave', (e) => { this.owed = this.later; this.later = null; this.queue = []; this.busy = 0; this.cap.style.opacity = '0'; this.card(nameOf(e.index)); });
-    g.on('enter', (e) => { this.tried = 0; if (this.owed && e.index < PLATES) this.say(`${this.owed.a}. ${this.owed.b}`); this.owed = null; this.title(nameOf(e.index), ''); });
+    g.on('enter', (e) => { this.tried = 0; if (this.owed && e.index < PLATES) this.say(`${this.owed.a}. ${this.owed.b}`); this.owed = null; this.wet = .7; this.title(nameOf(e.index), ''); if (e.index === FOLIO) this.once('prints', words().prints); });   // the ink of the name dries once the picture is there
   }
   /** What stands on the screen is written again in the language that was just chosen. What was said before in another one is not repeated. */
   private retell() {

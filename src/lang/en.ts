@@ -17,6 +17,8 @@ export const en = {
   language: 'English',
   names: ['The Stair That Never Arrives', 'The Perpetual Canal', 'The House With Three Floors', 'The City Without Down', 'The One-Sided Meadow', 'The Town Inside Itself', 'The Disc Without Edge', 'The Paper World', 'The Twin Labyrinths', 'The Tower of Turning Years'],
   /** Where the ten plates lead. */
+  page: 'The Folio',
+  prints: 'Walk into a print to go there.',
   last: 'What It Comes To',
   /** The same places on a key. */
   short: ['Stair', 'Canal', 'House', 'City', 'Meadow', 'Town', 'Disc', 'Paper', 'Labyrinths', 'Tower'],
@@ -29,10 +31,10 @@ export const en = {
   onwardLast: 'One more sheet hangs in the air near you. Walk into it.',
   stitched: 'This plate is stitched on your cloak now, and P prints it.',
   sheet: (name: string) => `${name} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`,
-  gate: (name: string) => `The gate near the door stands open. ${name} lies behind it. H brings you back to the door.`,
-  gateLast: 'All ten places are finished. The gate near the door leads to one more.',
+  gate: (name: string) => `The gate stands open. ${name} lies behind it. H puts you in front of it.`,
+  gateLast: 'All ten places are finished. The gate leads to one more.',
   sheetLast: 'One more sheet hangs in the air near you. Keep walking into it.',
-  wedged: 'H goes back to the door.',
+  wedged: 'H goes back to the start.',
   reeled: 'The tape has run back. The folio shows what it was measuring, and how far you came.',
   tile: 'Twelve tiles lie in every place. Every four of them give you a jump in the air there.',
   step: 'Four tiles hold a jump in the air: press Space again before you land.',
@@ -52,10 +54,10 @@ export const en = {
   // ---- keys drawn on the screen, and the board with all of them
   caps: { space: 'Space', enter: 'Enter', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
   lesson: { walk: 'on your keyboard: walk and turn', watch: 'or sit back and watch', keys: 'all the keys', jump: 'jump', run: 'run', hints: 'hints, and all places', mouse: 'Drag the mouse to look round, scroll to step back and see it whole' },
-  board: { title: 'What the keys do', forward: 'forward', back: 'back', turnLeft: 'turn left', turnRight: 'turn right', stepLeft: 'step left', stepRight: 'step right', lookLeft: 'look left', lookRight: 'look right', lookUp: 'look up', lookDown: 'look down', closer: 'closer', further: 'further', print: 'print', lamp: 'the lamp', door: 'the door', card: 'this card', silence: 'silence', run: 'run', places: 'places, hints', jump: 'jump', jumpAgain: 'jump, and again in the air', drag: 'Drag to look round.', scroll: 'Scroll to step back and see it whole.', tryThem: 'Try them, they light up. A click on this card puts it away.' },
+  board: { title: 'What the keys do', forward: 'forward', back: 'back', turnLeft: 'turn left', turnRight: 'turn right', stepLeft: 'step left', stepRight: 'step right', lookLeft: 'look left', lookRight: 'look right', lookUp: 'look up', lookDown: 'look down', closer: 'closer', further: 'further', print: 'print', lamp: 'the lamp', door: 'the start', card: 'this card', silence: 'silence', run: 'run', places: 'places, hints', jump: 'jump', jumpAgain: 'jump, and again in the air', drag: 'Drag to look round.', scroll: 'Scroll to step back and see it whole.', tryThem: 'Try them, they light up. A click on this card puts it away.' },
 
   // ---- how far somebody is
-  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', sheet: 'All found. Walk into the hanging sheet to go on', any: 'All found. The number keys go anywhere', gate: 'All found. The gate near the door leads on', press: (key: number) => `All found. Press ${key} to go on` },
+  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', sheet: 'All found. Walk into the hanging sheet to go on', any: 'All found. The number keys go anywhere', gate: 'All found. The gate leads on', press: (key: number) => `All found. Press ${key} to go on` },
 
   // ---- the folio
   card: (name: string, found: number, t: number) => `${name}: ${found} of 6 found, ${t} of 12 tiles`,
@@ -69,7 +71,7 @@ export const en = {
 
   // ---- who made it. *so* is slanted, **so** stands out, and [so](slopwater) leads to one of the addresses in ui.ts. The quotation stays in English everywhere
   /** Buttons and lines for somebody with fingers on glass. */
-  hands: { lamp: 'The lamp', folio: 'The folio', door: 'Back to the door', print: 'Print this plate', sound: 'Sound on or off', full: 'Full screen', help: 'What the fingers do' },
+  hands: { lamp: 'The lamp', folio: 'The folio', door: 'Back to the start', print: 'Print this plate', sound: 'Sound on or off', full: 'Full screen', help: 'What the fingers do' },
   by: 'Made by Claude',
   about: {
     imagination: ['On imagination',

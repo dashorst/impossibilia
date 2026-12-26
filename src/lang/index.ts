@@ -1,3 +1,4 @@
+import { FOLIO } from '../engine/world';
 import { en, type Words } from './en';
 import { es } from './es';
 import { nl } from './nl';
@@ -31,7 +32,7 @@ export function speak(l: Lang) { if (l === now) return; now = l; document.docume
 export const onSpeak = (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
 /** Where the walker can go, by number. */
-export const nameOf = (i: number) => words().names[i] ?? words().last;
+export const nameOf = (i: number) => words().names[i] ?? (i === FOLIO ? words().page : words().last);
 /** What is said about a wonder that was found. */
 export const lineOf = (world: string, w: { id: string; line: string }) => (words().lines as Record<string, Record<string, string>> | null)?.[world]?.[w.id] ?? w.line;
 export const clueOf = (world: string, id: string): [hint: string, plain?: string] | undefined => (words().clues as Record<string, Record<string, [string, string?]>>)[world]?.[id];

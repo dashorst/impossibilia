@@ -10,6 +10,8 @@ const hang = (name: string) => name === 'De tweelingdoolhoven' ? 'hangen' : 'han
 export const nl: Words & { lines: Lines } = {
   language: 'Nederlands',
   names: ['De trap die nooit boven komt', 'Het eeuwige kanaal', 'Het huis met drie vloeren', 'De stad zonder beneden', 'De wei met één kant', 'Het stadje in zichzelf', 'De schijf zonder rand', 'De papieren wereld', 'De tweelingdoolhoven', 'De toren van draaiende jaren'],
+  page: 'De map',
+  prints: 'Loop een prent in om erheen te gaan.',
   last: 'Waar het op uitkomt',
   short: ['Trap', 'Kanaal', 'Huis', 'Stad', 'Wei', 'Stadje', 'Schijf', 'Papier', 'Doolhof', 'Toren'],
   loading: 'Laden', noWebgl: 'Deze plek wordt getekend met WebGL 2, en dat kent deze browser niet. Een recente Chrome, Edge, Firefox of Safari met hardwareversnelling wel.',
@@ -19,10 +21,10 @@ export const nl: Words & { lines: Lines } = {
   onwardLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin.',
   stitched: 'Deze prent staat nu op je mantel geborduurd, en met P druk je hem af.',
   sheet: (name) => `${name} ${hang(name)} vlak bij je in de lucht. Loop erin en loop door om erheen te gaan, of blijf zo lang je wilt.`,
-  gate: (name) => `De poort bij de deur staat open. Erachter ligt ${name}. H brengt je terug naar de deur.`,
-  gateLast: 'Alle tien plekken zijn af. De poort bij de deur leidt naar nog een.',
+  gate: (name) => `De poort staat open. Erachter ligt ${name}. H zet je voor de poort.`,
+  gateLast: 'Alle tien plekken zijn af. De poort leidt naar nog een.',
   sheetLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin en loop door.',
-  wedged: 'Met H ga je terug naar de deur.',
+  wedged: 'Met H ga je terug naar het begin.',
   reeled: 'Het meetlint is teruggerold. In de map staat wat het aan het meten was, en hoe ver je kwam.',
   tile: 'Op elke plek liggen twaalf tegels. Elke vier geven je daar een sprong in de lucht.',
   step: 'Vier tegels zijn goed voor een sprong in de lucht: druk nog eens op de spatiebalk voor je landt.',
@@ -41,9 +43,9 @@ export const nl: Words & { lines: Lines } = {
 
   caps: { space: 'Spatie', enter: 'Enter', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
   lesson: { walk: 'op je toetsenbord: lopen en draaien', watch: 'of leun achterover en kijk', keys: 'alle toetsen', jump: 'springen', run: 'rennen', hints: 'aanwijzingen en alle plekken', mouse: 'Sleep met de muis om rond te kijken, scrol om achteruit te gaan en alles te zien' },
-  board: { title: 'Wat de toetsen doen', forward: 'vooruit', back: 'achteruit', turnLeft: 'linksom', turnRight: 'rechtsom', stepLeft: 'stap links', stepRight: 'stap rechts', lookLeft: 'kijk links', lookRight: 'kijk rechts', lookUp: 'kijk op', lookDown: 'kijk neer', closer: 'dichterbij', further: 'verder weg', print: 'afdruk', lamp: 'de lamp', door: 'de deur', card: 'deze kaart', silence: 'stil', run: 'rennen', places: 'plekken, tips', jump: 'springen', jumpAgain: 'springen, en in de lucht nog eens', drag: 'Sleep om rond te kijken.', scroll: 'Scrol om alles van ver te zien.', tryThem: 'Probeer ze, ze lichten op. Een klik sluit deze kaart.' },
+  board: { title: 'Wat de toetsen doen', forward: 'vooruit', back: 'achteruit', turnLeft: 'linksom', turnRight: 'rechtsom', stepLeft: 'stap links', stepRight: 'stap rechts', lookLeft: 'kijk links', lookRight: 'kijk rechts', lookUp: 'kijk op', lookDown: 'kijk neer', closer: 'dichterbij', further: 'verder weg', print: 'afdruk', lamp: 'de lamp', door: 'het begin', card: 'deze kaart', silence: 'stil', run: 'rennen', places: 'plekken, tips', jump: 'springen', jumpAgain: 'springen, en in de lucht nog eens', drag: 'Sleep om rond te kijken.', scroll: 'Scrol om alles van ver te zien.', tryThem: 'Probeer ze, ze lichten op. Een klik sluit deze kaart.' },
 
-  tally: { tiles: (t, all, now) => `${t} van ${all} tegels${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} van ${all} gevonden`, none: (all) => `${all} onmogelijke dingen te vinden`, hints: 'aanwijzingen', rest: 'aanwijzingen voor de rest', sheet: 'Alles gevonden. Loop het hangende vel in om verder te gaan', any: 'Alles gevonden. Met de cijfertoetsen kom je overal', gate: 'Alles gevonden. De poort bij de deur leidt verder', press: (key) => `Alles gevonden. Druk op ${key} om verder te gaan` },
+  tally: { tiles: (t, all, now) => `${t} van ${all} tegels${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} van ${all} gevonden`, none: (all) => `${all} onmogelijke dingen te vinden`, hints: 'aanwijzingen', rest: 'aanwijzingen voor de rest', sheet: 'Alles gevonden. Loop het hangende vel in om verder te gaan', any: 'Alles gevonden. Met de cijfertoetsen kom je overal', gate: 'Alles gevonden. De poort leidt verder', press: (key) => `Alles gevonden. Druk op ${key} om verder te gaan` },
 
   card: (name, found, t) => `${name}: ${found} van 6 gevonden, ${t} van 12 tegels`,
   didIt: (plain) => `Zo gaat het: ${plain[0].toLowerCase()}${plain.slice(1)}`,
@@ -54,7 +56,7 @@ export const nl: Words & { lines: Lines } = {
   eleventh: { pencil: 'Een elfde vel, nog in potlood. Het is voor wie ze alle tien afmaakt.', draws: 'Een elfde vel. Het tekent zichzelf terwijl jij loopt.', left: (n) => `Het elfde vel tekent zichzelf terwijl jij loopt. Nog ${COUNT[n].toLowerCase()} ${n > 1 ? 'prenten' : 'prent'} te gaan.` },
   again: { ask: 'Je begint dan met niets. Wat je gevonden hebt wordt opgeborgen, en je kunt het hier weer terughalen.', keep: 'Alles houden', over: 'Opnieuw beginnen', walk: 'Zelf lopen', watch: 'Achterover leunen en kijken', aside: 'A en D stappen opzij', turn: 'A en D draaien de blik', keys: 'Wat de toetsen doen', before: (n) => `Terug naar het vorige spel${n ? `, ${n} ${n > 1 ? 'prenten' : 'prent'}` : ''}`, about: 'Over dit spel' },
 
-  hands: { lamp: 'De lamp', folio: 'De map', door: 'Terug naar de deur', print: 'Deze prent afdrukken', sound: 'Geluid aan of uit', full: 'Schermvullend', help: 'Wat de vingers doen' },
+  hands: { lamp: 'De lamp', folio: 'De map', door: 'Terug naar het begin', print: 'Deze prent afdrukken', sound: 'Geluid aan of uit', full: 'Schermvullend', help: 'Wat de vingers doen' },
   by: 'Gemaakt door Claude',
   about: {
     imagination: ['Over verbeelding',

@@ -15,7 +15,7 @@ import { Melt } from './gate';
 import { Ways, type Footways } from './ways';
 import { Rest, seats } from './seat';
 import { Walker } from './walker';
-import { PLATES, type Lamp, type World, type WorldFactory } from './world';
+import { FOLIO, ORDER, PLATES, type Lamp, type World, type WorldFactory } from './world';
 
 /** What the lamp can look for: tiles, wonders, the sheet to the next place, or nothing at all until G is pressed again. */
 export type Aim = 'tiles' | 'wonders' | 'sheet' | 'rest';
@@ -66,7 +66,7 @@ export class Game {
   private gone = false;
 
   /** Whether the way to world i is open. */
-  open(i: number) { return !!this.factories[i] && (i < PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
+  open(i: number) { return !!this.factories[i] && (i !== PLATES || new Set(this.save.plates.map((p) => p[0])).size >= PLATES); }
   /** Opens place i from its door, also when it is the one they are in. */
   anew(i: number) { this.pending = i; this.fresh = true; }
   /** Back to the door of this place, for whoever has had enough of where they are. The sheet to the next place comes along, once there is one. */
@@ -74,11 +74,18 @@ export class Game {
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
   /** The sheet to the next place, for a place without a gate. */
   private hang(seconds: number) { if (!this.world.gate) this.sheet.call(seconds); }
-  /** Somebody has walked through a gate. What they see there stays until that place is built, and they come in at the stride they had: where they are, and how it is looked at, from where that place begins. */
-  through(i: number, at: Omit<Arrival, 'i'>) { if (!this.arrival) this.arrival = { i, ...at }; }
-  private arrival: Arrival | null = null; private melt = new Melt();
-  private comeIn(a: Arrival) {
-    const s = this.world.spawn, up = s.up ?? Y, ahead = s.fwd.clone().addScaledVector(up, -s.fwd.dot(up)).normalize(), right = ahead.clone().cross(up), out = (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(ahead, v.z); this.arrival = null;
+  /** Somebody has walked through a gate. What they see there stays until that place is built, and they come in at the stride they had: where they are, and how it is looked at, from the gate they went into. */
+  through(i: number, at: Stance) { if (this.arrival) return; this.arrival = { i, at }; if (at.p.z > 0 || i === FOLIO) this.came.set(i, this.index); }
+  /** Somebody has gone into a picture of a place, and comes down in it from above. */
+  drop(i: number) { if (this.arrival || !this.open(i)) return; this.arrival = { i }; this.came.set(i, this.index); }
+  /** From where they came to place i, as far as they went on through a gate: that is what is behind them there. */
+  private came = new Map<number, number>();
+  /** Where the near side of the gate in place i leads: back to where they came from, or else to the place before it. */
+  cameFrom(i: number) { const at = ORDER.indexOf(i); return this.came.get(i) ?? (i === FOLIO ? ORDER[0] : null) ?? (at > 0 ? ORDER[at - 1] : FOLIO); }
+  private arrival: { i: number; at?: Stance } | null = null; private melt = new Melt();
+  private comeIn(a?: Stance) {
+    this.arrival = null; if (!a) { const { p, fwd, up = Y } = this.world.spawn, at = { p: p.clone(), fwd: fwd.clone(), up: up.clone() }; this.steps = [at, at]; this.dropIn(); this.orbit.enter(this.orbit.dir.clone(), this.orbit.pitch, this.orbit.dist); return; }
+    const gate = this.world.gate?.spec, s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3 } = gate ? { p: gate.at, fwd: gate.into } : this.world.spawn, up = s.up ?? Y, ahead = s.fwd.clone().addScaledVector(up, -s.fwd.dot(up)).normalize(), right = ahead.clone().cross(up), out = (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(ahead, v.z);
     const p = s.p.clone().add(out(a.p)), h = this.world.collider?.cast(p.clone().addScaledVector(up, 1.2), up.clone().negate(), 3); if (h) p.copy(h.p);   // where the ground bends it is not quite where it was seen
     this.walker.place(p, out(a.fwd), up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist);
   }
@@ -121,8 +128,8 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.hang(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
-    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival); this.save.last = i; this.persist();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = w.gate?.before ?? { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.hang(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
+    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival.at); this.save.last = i; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
     if (staged) this.emit('enter', { world: w, index: i });
@@ -330,9 +337,10 @@ export class Game {
   /** `own` is false for a picture without the world's own way of drawing. */
   draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
-/** Who comes in through a gate: where they stand, which way they face, and from where they are seen, all measured from the beginning of the place. x is to the right, y up and z ahead. */
-interface Arrival { i: number; p: THREE.Vector3; fwd: THREE.Vector3; dir: THREE.Vector3; pitch: number; dist: number }
+/** Who comes in through a gate: where they stand, which way they face, and from where they are seen, all measured from the gate they come out of, or from the beginning of a place that has none. x is to the right, y up and z ahead. */
+interface Stance { p: THREE.Vector3; fwd: THREE.Vector3; dir: THREE.Vector3; pitch: number; dist: number }
 /** What the plates are called in the save, in order. */
+export const keyOf = (i: number) => KEYS[i] ?? (i === FOLIO ? 'folio' : 'coda');
 export const KEYS = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower'];
 /** What a find makes, and what the end of a plate makes. */
 const FOUND: Ring = { speed: 20, end: 26, wide: 1, grow: .1, ink: .75 }, FINISHED: Ring = { speed: 34, end: 520, wide: 55, grow: 1.5, ink: 1 };

@@ -10,6 +10,8 @@ const hang = (name: string) => name.startsWith('Los ') ? 'cuelgan' : 'cuelga';
 export const es: Words & { lines: Lines } = {
   language: 'Español',
   names: ['La escalera que nunca llega', 'El canal perpetuo', 'La casa de los tres suelos', 'La ciudad sin abajo', 'El prado de una sola cara', 'El pueblo dentro de sí mismo', 'El disco sin borde', 'El mundo de papel', 'Los laberintos gemelos', 'La torre de los años que giran'],
+  page: 'La carpeta',
+  prints: 'Entra en una estampa para ir allí.',
   last: 'En lo que queda',
   short: ['Escalera', 'Canal', 'Casa', 'Ciudad', 'Prado', 'Pueblo', 'Disco', 'Papel', 'Laberintos', 'Torre'],
   loading: 'Cargando', noWebgl: 'Este lugar se dibuja con WebGL 2, y este navegador no lo ofrece. Un Chrome, Edge, Firefox o Safari actual con aceleración por hardware sí.',
@@ -19,10 +21,10 @@ export const es: Words & { lines: Lines } = {
   onwardLast: 'Una hoja más cuelga en el aire cerca de ti. Entra caminando.',
   stitched: 'Esta lámina ya está bordada en tu capa, y con P la imprimes.',
   sheet: (name) => `${name} ${hang(name)} en el aire cerca de ti. Entra y sigue caminando para ir allí, o quédate cuanto quieras.`,
-  gate: (name) => `La puerta redonda, junto a la entrada, está abierta. Detrás está ${name}. H te lleva a la entrada.`,
-  gateLast: 'Los diez lugares están completos. La puerta junto a la entrada lleva a uno más.',
+  gate: (name) => `La puerta redonda está abierta. Detrás está ${name}. H te deja delante.`,
+  gateLast: 'Los diez lugares están completos. La puerta redonda lleva a uno más.',
   sheetLast: 'Una hoja más cuelga en el aire cerca de ti. Entra y sigue caminando.',
-  wedged: 'Con H vuelves a la puerta.',
+  wedged: 'Con H vuelves al principio.',
   reeled: 'La cinta métrica se ha recogido. La carpeta muestra qué estaba midiendo y hasta dónde llegaste.',
   tile: 'En cada lugar hay doce teselas. Cada cuatro te dan allí un salto en el aire.',
   step: 'Cuatro teselas sostienen un salto en el aire: pulsa Espacio otra vez antes de caer.',
@@ -41,9 +43,9 @@ export const es: Words & { lines: Lines } = {
 
   caps: { space: 'Espacio', enter: 'Intro', shift: 'Mayús', pageUp: 'RePág', pageDown: 'AvPág', tab: 'Tab' },
   lesson: { walk: 'en tu teclado: caminar y girar', watch: 'o siéntate y mira', keys: 'todas las teclas', jump: 'saltar', run: 'correr', hints: 'pistas y todos los lugares', mouse: 'Arrastra el ratón para mirar alrededor, usa la rueda para alejarte y verlo entero' },
-  board: { title: 'Qué hacen las teclas', forward: 'adelante', back: 'atrás', turnLeft: 'girar izq.', turnRight: 'girar der.', stepLeft: 'paso izq.', stepRight: 'paso der.', lookLeft: 'mirar izq.', lookRight: 'mirar der.', lookUp: 'ver arriba', lookDown: 'ver abajo', closer: 'acercar', further: 'alejar', print: 'imprimir', lamp: 'la lámpara', door: 'la puerta', card: 'esta ficha', silence: 'silencio', run: 'correr', places: 'lugares, pistas', jump: 'saltar', jumpAgain: 'saltar, y otra vez en el aire', drag: 'Arrastra para mirar.', scroll: 'Con la rueda te alejas y lo ves entero.', tryThem: 'Pruébalas, se iluminan. Un clic en esta ficha la guarda.' },
+  board: { title: 'Qué hacen las teclas', forward: 'adelante', back: 'atrás', turnLeft: 'girar izq.', turnRight: 'girar der.', stepLeft: 'paso izq.', stepRight: 'paso der.', lookLeft: 'mirar izq.', lookRight: 'mirar der.', lookUp: 'ver arriba', lookDown: 'ver abajo', closer: 'acercar', further: 'alejar', print: 'imprimir', lamp: 'la lámpara', door: 'el inicio', card: 'esta ficha', silence: 'silencio', run: 'correr', places: 'lugares, pistas', jump: 'saltar', jumpAgain: 'saltar, y otra vez en el aire', drag: 'Arrastra para mirar.', scroll: 'Con la rueda te alejas y lo ves entero.', tryThem: 'Pruébalas, se iluminan. Un clic en esta ficha la guarda.' },
 
-  tally: { tiles: (t, all, now) => `${t} de ${all} teselas${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} de ${all} encontradas`, none: (all) => `${all} cosas imposibles por encontrar aquí`, hints: 'pistas', rest: 'pistas para el resto', sheet: 'Todo encontrado. Entra en la hoja que cuelga para seguir', any: 'Todo encontrado. Con los números vas a cualquier parte', gate: 'Todo encontrado. La puerta junto a la entrada sigue adelante', press: (key) => `Todo encontrado. Pulsa ${key} para seguir` },
+  tally: { tiles: (t, all, now) => `${t} de ${all} teselas${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} de ${all} encontradas`, none: (all) => `${all} cosas imposibles por encontrar aquí`, hints: 'pistas', rest: 'pistas para el resto', sheet: 'Todo encontrado. Entra en la hoja que cuelga para seguir', any: 'Todo encontrado. Con los números vas a cualquier parte', gate: 'Todo encontrado. La puerta redonda sigue adelante', press: (key) => `Todo encontrado. Pulsa ${key} para seguir` },
 
   card: (name, found, t) => `${name}: ${found} de 6 encontradas, ${t} de 12 teselas`,
   didIt: (plain) => `Se hace así: ${plain[0].toLowerCase()}${plain.slice(1)}`,
@@ -54,7 +56,7 @@ export const es: Words & { lines: Lines } = {
   eleventh: { pencil: 'Una undécima hoja, aún a lápiz. Es para quien termine las diez.', draws: 'Una undécima hoja. Se dibuja sola mientras caminas.', left: (n) => `La undécima hoja se dibuja sola mientras caminas. ${n > 1 ? 'Faltan' : 'Falta'} ${COUNT[n].toLowerCase()} ${n > 1 ? 'láminas' : 'lámina'}.` },
   again: { ask: 'Empezarías sin nada. Lo que has encontrado se guarda, y puedes recuperarlo desde aquí.', keep: 'Conservarlo todo', over: 'Empezar de nuevo', walk: 'Caminar yo', watch: 'Sentarse y mirar', aside: 'A y D: pasos de lado', turn: 'A y D: girar la vista', keys: 'Qué hacen las teclas', before: (n) => `Volver a la partida anterior${n ? `, ${n} ${n > 1 ? 'láminas' : 'lámina'}` : ''}`, about: 'Sobre este juego' },
 
-  hands: { lamp: 'La lámpara', folio: 'La carpeta', door: 'Volver a la puerta', print: 'Imprimir esta lámina', sound: 'Sonido sí o no', full: 'Pantalla completa', help: 'Qué hacen los dedos' },
+  hands: { lamp: 'La lámpara', folio: 'La carpeta', door: 'Volver al principio', print: 'Imprimir esta lámina', sound: 'Sonido sí o no', full: 'Pantalla completa', help: 'Qué hacen los dedos' },
   by: 'Hecho por Claude',
   about: {
     imagination: ['Sobre la imaginación',

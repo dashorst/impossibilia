@@ -22,7 +22,7 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 | Scroll, or R F | step back until the whole structure is in view, or come closer |
 | 1 to 0 | go to another place |
 | Tab | the folio: what was found, and hints for what was not |
-| H | back to the door of this place, where the sheet to the next one then hangs |
+| H | back to the start of this place, before the gate or the sheet that leads to the next one |
 | G | what the lamp looks for: tiles, wonders, the sheet to the next place, or nothing |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
@@ -80,8 +80,9 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
-| `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the beginning of a place, into `public/gates`, for the gate that leads there. Again when that beginning changes |
-| `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, and does whoever walks in on either side come out where they were seen, in whichever place it leads to? |
+| `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the gate of a place, into `public/gates`, for the gates that lead there. Again when what stands around it changes |
+| `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, does its other side lead back, and does whoever walks in come out where they were seen, in whichever place it leads to? |
+| `tools/page.mjs` | The folio as a place: is somebody a drawing on the page and solid beside it, does every print lead to its place, and does the eleventh hold until the ten are finished? |
 | `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |
@@ -108,7 +109,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/firefox.mjs`, `tools/webkit.py` | Does it run in the other two browser engines? On Linux, `tools/hidden.sh` gives them an invisible screen. |
 | `tools/mac/chrome.mjs`, `tools/mac/safari.swift` | How does the built game run on a Mac? They stand on their own and need only Node and Swift. |
 | `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
-| `tools/plates.mjs` | Makes the pictures of the places for the folio and the sheets. |
+| `tools/plates.mjs` | Makes the pictures of the places for the folio and the sheets, and how each is cut into the cards that lie in the page. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |
 
 ## Licence

@@ -33,6 +33,7 @@ const PASSING: Record<string, [db: number, ...without: (keyof Ambience)[]]> = { 
 const within = (key: string, k: keyof Ambience) => { const [db, ...without] = PASSING[key]; return without.includes(k) ? 0 : (PLAN[key].amb[k] ?? 0) * 10 ** ((LEVEL[key][0] + db - CODA) / 20); };
 const ALL: Ambience = {}; for (const w of TEN) for (const k of Object.keys(PLAN[w].amb) as (keyof Ambience)[]) ALL[k] = Math.max(ALL[k] ?? 0, within(w, k));
 PLAN.coda = { amb: ALL, score: { root: 48, scale: [0, 2, 4, 7, 9, 11], tempo: 56, tone: 'pluck' }, step: 'soft' }; LEVEL.coda = [CODA, 14.5];
+PLAN.folio = { amb: { paper: .6, clock: .3 }, score: { root: 52, scale: [0, 2, 4, 7, 9], tempo: 46, tone: 'pluck' }, step: 'paper' }; LEVEL.folio = [24, 11];
 /** What one of the ten worlds asks of the finale's layers. */
 export const heardIn = (key: string): Partial<Record<keyof Ambience, number>> => Object.fromEntries((Object.keys(ALL) as (keyof Ambience)[]).map((k) => [k, within(key, k) / ALL[k]!]));
 /** Seconds after which a chime no longer tells on the ones that follow. */

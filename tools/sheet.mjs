@@ -1,7 +1,7 @@
 // node tools/sheet.mjs [worlds] [--shots dir] ; finishes a place at its door, waits for the sheet to the next one, leans on it and turns back, and then walks into it
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { open } from './harness.mjs';
-const a = process.argv.slice(2), dir = a.includes('--shots') ? a[a.indexOf('--shots') + 1] : null, ws = /^[\d,]+$/.test(a[0] ?? '') ? a[0].split(',').map(Number) : Array.from({ length: 10 }, (_, i) => i + 1); if (dir) mkdirSync(dir, { recursive: true });
+const a = process.argv.slice(2), dir = a.includes('--shots') ? a[a.indexOf('--shots') + 1] : null, ws = /^[\d,]+$/.test(a[0] ?? '') ? a[0].split(',').map(Number) : [4, 5, 6, 7, 9, 10] /* the others have a gate */; if (dir) mkdirSync(dir, { recursive: true });
 let bad = 0;
 for (const w of ws) {
   const { browser, page, errors } = await open({ w, width: 1280, height: 720 });

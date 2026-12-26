@@ -136,11 +136,19 @@ They take the place of the hanging sheet. The Stair, the Canal, the House and th
 other six still have theirs. A gate leads to the next place that is not finished, and after the tenth to *What It Comes To*.
 
 Each is built of what its place is made of, and each has something else in the way (`covers.ts`), a quarter less of it with every find: the treads of a winding stair, a moon that is eclipsed,
-a case of books that loses a shelf at a time, a sheet that tears. With four finds nothing is left of it and one can walk in, from either side: from behind one looks into the other half
-of the same place.
+a case of books that loses a shelf at a time, a sheet that tears. With four finds nothing is left of it and one can walk in.
+
+A gate has two sides. That was the front, which leads on. The other side leads back to where somebody came from, with nothing in the way, or to the place before this one for whoever has
+not come through a gate. So it is the door they came in by as well: they step out of the gate of the next place on its far side, and what they see when they turn round is where they were.
+To the eye the opening is a wall, or it would look at the walker's back through another place. H puts them in front of the side that leads on.
+
+Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. Beside the page somebody
+is solid. On it they are a drawing, and what is up for them turns to the head of the page. Whoever walks into a print drops into that place, and the gate there leads back to the page.
+The eleventh stays in pencil until the ten are finished. The languages stand at the foot of the page, and it is written in the one
+somebody stands still on. There are no flags: those are of countries. Every print is a paper theatre of four cards; `tools/plates.mjs` makes the pictures and how they are cut.
 
 Nothing of the other place is there, for all materials share one sun, one fog and one set of lamps, and two places at once would be twice the work. `tools/gates.mjs` keeps the light and the
-distance to everything around the spot where a place begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
+distance to everything around the middle of the gate, or around the spot where a place without one begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
 is far. Once the walker is through the eye follows them, and the same picture fills the page. It is held while the place is built, and melts into it with the walker where they were seen.
 In the Paper World the other side is a paper theatre, five printed cards one behind the other, which only becomes the place itself while one walks into it.
 

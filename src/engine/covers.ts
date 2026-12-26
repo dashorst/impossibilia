@@ -6,6 +6,8 @@
  */
 const HASH = 'float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }';
 export interface Cover { /** float cover(vec2 q, float k, out vec3 c) */ glsl: string; /** How much light there is on it besides the sky and the sun of the place. */ light?: number; /** How strongly its edge shines. */ edge?: number }
+/** Nothing at all. */
+export const NONE: Cover = { glsl: 'float cover(vec2 q, float k, out vec3 c){ c = vec3(0.); return -1.; }' };
 /** A moon that is eclipsed. */
 export const MOON: Cover = { glsl: `float cover(vec2 q, float k, out vec3 c){ float x = 2.08 * pow(1. - k, 1.15), sea = texture(uNoise, vec3(q * .23 + .31, .2)).r * .6 + texture(uNoise, vec3(q * .61, .7)).r * .4;
   c = mix(vec3(.62, .66, .7), vec3(1., .96, .86), smoothstep(.34, .62, sea)) * (.35 + .65 * sqrt(max(0., 1. - dot(q, q)))); return length(q - vec2(x, -.12 * x)) - 1.02; }` };
