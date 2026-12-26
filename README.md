@@ -1,6 +1,6 @@
 # Impossibilia
 
-**[Play it](https://dashorst.github.io/impossibilia/)** in the browser, in English, Spanish or Dutch, with a keyboard and a mouse.
+**[Play it](https://dashorst.github.io/impossibilia/)** in the browser, in English, Spanish or Dutch, with a keyboard and a mouse or with two thumbs.
 
 Ten worlds that cannot exist, to walk about in: a stair that never arrives, a canal that feeds its own waterfall, a town inside itself, a city without down. A calm game of discovery, and a tribute to the imagination of M.C. Escher.
 
