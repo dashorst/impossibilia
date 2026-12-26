@@ -273,6 +273,7 @@ export class Game {
     let wish: THREE.Vector3;
     if (sc?.wish) wish = sc.wish; else { let [x, y] = inp.move; const turn = inp.turn(dt); if (turn) { inp.yaw -= turn; if (!y && k.grounded) k.fwd.lerp(o.dir, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); } const f = o.dir.clone().addScaledVector(k.up, -o.dir.dot(k.up)).normalize(), r = new THREE.Vector3().crossVectors(f, k.up); wish = f.multiplyScalar(y).addScaledVector(r, x); }
     if (this.returning) wish.set(0, 0, 0);
+    if (inp.touch && !sc && Math.hypot(...inp.fingers.push) > .35) o.nearer(dt);
     const run = sc?.run ?? inp.run, jump = sc?.jump ?? inp.jump; inp.jump = false; const wasG = k.grounded, vy = k.vy;
     if (jump && !k.grounded && this.spare > 0 && k.pos.distanceTo(this.sprung) < CEILING * k.scale) this.stepUp(); else if (jump && !k.grounded && !k.body && !this.spare && !this.returning && !this.rest.sits && this.world.tesserae.length) this.emit('short', {});
     // a world that moves the walker itself says nothing about how fast they went: that is measured here, and whoever does not walk is not walking on

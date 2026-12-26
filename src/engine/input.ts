@@ -39,7 +39,7 @@ export class Input {
       e.preventDefault(); const u = e.deltaMode === 1 ? 16 : 1; this.zoom += Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey ? .012 : .0016);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.yaw -= e.deltaX * u * .0022;   // sideways only when meant: a trackpad never scrolls quite straight
     }, { passive: false });
-    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch
+    let pinch = 1; const pinched = (e: Event) => { e.preventDefault(); if (this.touch) return; const s = (e as Event & { scale: number }).scale; if (e.type === 'gesturechange') this.zoom -= Math.log(s / pinch) * 1.2; pinch = s; };   // Safari's own event for a pinch on a trackpad. A phone sends it too, for any two fingers, also when one of them walks and the other looks round
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, pinched);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }

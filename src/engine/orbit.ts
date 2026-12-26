@@ -9,6 +9,8 @@ export const CAM: CamSpec = { min: 2.4, max: 90, start: 8, pitch: .42, minPitch:
 const FAR = 2400;
 /** Up to this distance the eye stays on the walker's side of every wall. Further out it looks at the structure and passes through. */
 const NEAR = 14;
+/** Closer than this the eye is with the walker, and further off it looks at the place. */
+const WITH = 13;
 /** With less than ROOM metres between eye and walker the eye climbs as well, in these steps, but never beyond HIGH by itself: from straight above nobody knows which way is on. A step has to give COST metres for every radian. */
 const RAISES = [0, .2, .4, .6, .8], ROOM = 4.2, HIGH = 1, COST = 2.4;
 /** It also comes round to the side where there is more room, by looking this far to both sides, in radians. */
@@ -68,7 +70,7 @@ export class Orbit {
     if (v.t > back + v.up) this.tour = null;
   }
   reset(w: Walker, spec: CamSpec) {
-    this.tour = null; this.spec = spec; this.follow = true; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
+    this.tour = null; this.spec = spec; this.follow = true; this.close = 0; this.homing = false; this.come = this.swing = this.caught = this.lean = 0; this.past = false; this.up.copy(w.up); this.dir.copy(w.fwd); this.pitch = spec.pitch; this.want = this.dist = spec.start; this.pull = 1; this.raise = 0; this.room = null;
     this.target.copy(w.pos).addScaledVector(w.up, 1.35 * w.scale); this.lens = spec.fov; this.cam.fov = tall(this.lens, this.cam.aspect); this.cam.far = FAR; this.cam.updateProjectionMatrix();
   }
   /** Start wide on the whole structure, stay there for a moment, and come down from above behind the walker: steep for most of the way, so that nothing in between is flown through. It comes round as well, and ends where the walker faces. Somebody who sets off is caught up with sooner, and any look or zoom input ends it at once. */
@@ -78,6 +80,9 @@ export class Orbit {
     const f = this.fly, off = w.vel.length() > .5 * w.scale; f.t = off ? Math.max(f.t + dt * 2, f.hold) : f.t + dt; const k = smooth((f.t - f.hold) / DESCENT);
     this.dist = f.from * (this.want / f.from) ** k; this.pitch = f.steep + (this.spec.pitch - f.steep) * smooth((k - .55) / .45); const come = f.round * Math.sin(Math.PI / 2 * Math.min(1, f.t / (f.hold + DESCENT))); this.dir.applyAxisAngle(this.up, come - f.come); f.come = come; if (k >= 1) this.intro = 0;
   }
+  /** How far off somebody last had the eye while they were with the walker, and whether it is on its way back there. */ private close = 0; private homing = false;
+  /** Whoever walks on after stepping back is brought to the walker again. For somebody with fingers on glass, who has no key for it. */
+  nearer(dt: number) { if (this.tour) return; if (this.want > WITH) this.homing = true; if (!this.homing) return; const to = this.close || this.spec.start; this.want = Math.max(to, this.want * Math.exp(-dt * 1.8)); if (this.want <= to) this.homing = false; }
   /** How far the eye really is from the walker, walls included. */
   get reach() { return this.dist * this.pull; }
   /** 0 beside the walker, 1 looking at the whole structure. */
@@ -96,7 +101,7 @@ export class Orbit {
     this.trail(w, dt);
     this.tread(Math.abs(yaw) + Math.abs(inp.pitch), !!(inp.zoom || zk), dt);
     this.pitch = Math.min(s.maxPitch, Math.max(s.minPitch, this.pitch + inp.pitch));
-    this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); inp.yaw = inp.pitch = inp.zoom = 0;
+    this.want = Math.min(s.max, Math.max(s.min, this.want * Math.exp(inp.zoom + zk))); if (inp.zoom) this.homing = false; if (!this.homing && this.want < WITH && !this.tour) this.close = this.want; inp.yaw = inp.pitch = inp.zoom = 0;
     if (this.intro > 0) this.descend(w, dt); else this.dist += (this.want - this.dist) * (1 - Math.exp(-dt * 7));
     // a far view may look from below; coming back in from it, the eye returns above the walker's floor
     if (this.overview > .8) this.wasFar = true; if (this.wasFar && this.overview < .7) { if (this.pitch > .15 || tilt) this.wasFar = false; else this.pitch += (.18 - this.pitch) * (1 - Math.exp(-dt * 5)); }
