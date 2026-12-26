@@ -1,5 +1,5 @@
 /** How far a thumb goes from where it came down before the walker walks at full pace, in CSS pixels, and how far before they run. Closer than STILL it does nothing. */
-export const REACH = 46; const RUN = 88, STILL = 7;
+export const REACH = 46; const RUN = 96, STILL = 7;
 /** A finger that is up again within so many seconds and has hardly moved has tapped. */
 const TAP = .5, SLIP = 12;
 /** Two fingers that come down within so many milliseconds of each other belong together, wherever they land. */
@@ -35,5 +35,6 @@ export class Fingers {
   private gap() { const [a, b] = this.others; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; }
   /** Where the stick is pushed, to the right and ahead, at most 1 long. */
   get push(): [number, number] { const s = this.stick; if (!s) return [0, 0]; const x = s.x - s.x0, y = s.y0 - s.y, l = Math.hypot(x, y); if (l < STILL) return [0, 0]; const k = Math.min(1, (l - STILL) / (REACH - STILL)) / l; return [x * k, y * k]; }
-  get runs() { const s = this.stick; return !!s && Math.hypot(s.x - s.x0, s.y - s.y0) > RUN; }
+  /** Only straight ahead, more or less: a thumb that goes far to one side is steering. */
+  get runs() { const s = this.stick; return !!s && Math.hypot(s.x - s.x0, s.y - s.y0) > RUN && s.y0 - s.y > Math.abs(s.x - s.x0) * .8; }
 }

@@ -45,6 +45,8 @@ export interface World {
   wrap?(g: Game): THREE.Matrix4 | null;
   /** Replaces the default walking step completely. */
   move?(g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number): void;
+  /** Changes which way somebody goes before the walker takes the step, where a place wants to lend a hand. */
+  lead?(g: Game, wish: THREE.Vector3): void;
   /** A second jump, off tiles in the air. For worlds that move the walker themselves; without it the walker's own fall is turned round. */
   again?(g: Game): void;
   /** The walker was put somewhere from outside (spawn, tests). Drop any private idea of where they are. */

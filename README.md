@@ -73,6 +73,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/lang.mjs [folder for pictures]` | Is everything said in English, Spanish and Dutch, does it all fit on three sizes of screen, does the right language come up by itself and does a chosen one stay? |
 | `tools/publish.sh [--dry]` | Puts the version that is live on the `gh-pages` branch of github.com/dashorst/impossibilia: the built game only |
 | `tools/city.mjs` | Does somebody in the City get what they have earned: running after themselves, the lamp that shines up, the tile on whichever side of a tower they climb? |
+| `tools/tips.mjs` | Does somebody in the City, where the ground tips over at every edge, get up a tower and across all four streets, with W held and with a thumb? |
 | `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
 | `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |

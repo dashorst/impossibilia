@@ -38,6 +38,9 @@ export function guide(L: number, F: THREE.Matrix4[][], towers: { r: number; k: n
       if (!s && home && off(goal.o, w.pos).dot(goal.u) < 4 && w.up.dot(goal.u) < .5) return w.pos.clone().addScaledVector(goal.u, -3); if (!s && home) return fold(spot, w.pos, L); if (s) home = false; // walked up something that stands in the way
       if (s && s !== here) { here = s; hop = first(s, goal); climbing = false; } if (!hop || !here) return w.pos.clone().add((down(w, goal) ?? descend(w)).multiplyScalar(3));
       if (!hop.foot && Math.abs(w.up.dot(here.a)) > .9) return w.pos.clone().addScaledVector(hop.to.u, 3); // on the side of a house, in an alley
+      if (!hop.foot) for (const e of ends) if (e.s === here) { // a tower between them and the edge: beside it and past, or they would be up it again
+        const d = off(e.foot, w.pos), x = d.dot(here.a), y = d.dot(hop.to.u); if (s && Math.abs(x) < 1.7 && y < 0 && y > -4) return w.pos.clone().addScaledVector(here.a, x < 0 ? -3 : 3);
+        if (!s && Math.abs(x) < 1.6 && Math.abs(y) < 1.6 && w.up.dot(hop.to.u) < -.5) return w.pos.clone().addScaledVector(here.u, -3); }
       if (!hop.foot) return w.pos.clone().addScaledVector(here.a.clone().cross(w.up), 3 * Math.sign(here.a.clone().cross(here.u).dot(hop.to.u)));
       const base = fold(hop.foot, w.pos, L), door = base.clone().addScaledVector(here.z, -2.4); if (s && !climbing) { if (door.distanceTo(w.pos) > .6) return past(here, w.pos, door); climbing = true; }
       { const d = off(hop.foot, w.pos); if (!s && (Math.abs(d.dot(here.a)) > 1.9 || Math.abs(d.dot(here.z)) > 1.9)) { climbing = false; return w.up.dot(here.u) > .5 ? door : w.pos.clone().addScaledVector(here.u, -3); } }   // on a front or a roof instead of on the tower: back down to the street

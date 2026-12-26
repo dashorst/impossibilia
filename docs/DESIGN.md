@@ -112,13 +112,17 @@ The way into a winding stair of the endless stair is as wide as it looks: the ba
 nothing bends out into the steps. Whoever heads for the doorway gets in, from the landing and from the first steps; whoever comes off a flight and
 goes on round the corner does not. Once inside they go down until the view has come round.
 
+Where the ground tips, at an edge or the foot of a wall, the walker turns at once and the eye follows. Until it is there "ahead" is taken along through the same turn,
+so whoever keeps pushing keeps going. A tower in the City is a ladder: up or down it the walker is kept on the side they are on, and only a push to the side goes round.
+The way across four streets counts on through a tram that stands in it.
+
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
 ## On glass
 
 A phone gets the same game. The first finger on the left half of the glass is a stick, with its middle where it came down, and any other looks round;
-nothing has to be aimed at. Pushed aside it turns the view a little as well, so that one thumb is enough to get anywhere. Two small buttons
+nothing has to be aimed at. Far out, and only ahead, it runs. Pushed aside it turns the view a little as well, so that one thumb is enough to get anywhere. Two small buttons
 lie on the picture, the lamp and the folio, and what the other keys do stands in the folio as lines. `src/lang/touch.ts` holds what is said otherwise to
 somebody without keys. Upright the picture is higher than it is on a desk, or the walker would fill it.
 

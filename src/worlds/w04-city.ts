@@ -206,7 +206,22 @@ export function cityWorld(game: Game): World {
     if (d.length() < 12 && Math.abs(off(side - q.to)) > .95) q.to = Math.round(side / (Math.PI / 2)) * Math.PI / 2; q.at += off(q.to - q.at) * (1 - Math.exp(-dt * 4)); const c = Math.cos(q.at), e = Math.sin(q.at);
     q.t.up.copy(q.z).multiplyScalar(-c).addScaledVector(q.a, e); q.t.p.copy(q.c).addScaledVector(q.t.up, 1.1 / Math.max(Math.abs(c), Math.abs(e))); } };
   /** Up the tower that stands on this spot, to the tessera on its wall. */
-  const scale = (i: number): Leg => { const [r, k, x] = T[i], foot = way.to(r, k, x, 1.3, .4) as Steer, up = V().setFromMatrixColumn(F[r][k], 1), wall = V().setFromMatrixColumn(F[r][k], 2); let there = false; return (g, dt) => { const w = g.walker; if (has(g, i)) return null; const to = fold(tesserae[i].p, w.pos, L).sub(w.pos); if (w.up.dot(tesserae[i].up) > .9 && Math.abs(to.dot(w.up)) < .5 && to.length() < 10) return { wish: to.normalize() }; if (!there) { const p = foot(g, dt); if (p) return p; there = true; } return w.up.dot(up) > .5 ? { wish: wall } : { wish: up }; }; };
+  const scale = (i: number): Leg => {
+    const [r, k, x] = T[i], M = F[r][k], foot = way.to(r, k, x, 1.3, .4) as Steer, [a, up, wall] = [0, 1, 2].map((n) => V().setFromMatrixColumn(M, n)), mid = V(x, GAP / 2, 3.75).applyMatrix4(M); let there = false;
+    return (g, dt) => {
+      const w = g.walker; if (has(g, i)) return null; const to = fold(tesserae[i].p, w.pos, L).sub(w.pos); if (w.up.dot(tesserae[i].up) > .9 && Math.abs(to.dot(w.up)) < .5 && to.length() < 10) return { wish: to.normalize() };
+      const d = w.pos.clone().sub(fold(mid, w.pos, L)), beside = Math.max(Math.abs(d.dot(a)), Math.abs(d.dot(wall))) < 1.6; if (Math.abs(w.up.dot(up)) < .3 && beside && Math.abs(d.dot(up)) < GAP / 2 + .2) return { wish: up.clone().multiplyScalar(Math.sign(to.dot(up)) || 1) };
+      if (there && (w.up.dot(up) < .5 || Math.abs(d.dot(a)) > 1.3 || Math.abs(d.dot(wall)) > 3.2)) there = false;   // led away from it: from the start
+      if (!there) { const p = foot(g, dt); if (p) return p; there = true; } return { wish: wall };
+    };
+  };
+  /** A tower is a ladder: whoever goes up or down it is kept on the side they are on, or they would be round the corner of it with a push a little askew. Who pushes sideways goes round. */
+  const rungs = towers.map((t) => { const M = F[t.r][t.k], [a, up, z] = [0, 1, 2].map((n) => V().setFromMatrixColumn(M, n)); return { a, up, z, mid: V(t.x, GAP / 2, 3.75).applyMatrix4(M) }; });
+  const ladder = (g: Game, wish: THREE.Vector3) => {
+    const w = g.walker, l = wish.length(); if (l < .1 || !w.grounded || w.body) return;
+    for (const q of rungs) { if (Math.abs(w.up.dot(q.up)) > .3) continue; const d = w.pos.clone().sub(fold(q.mid, w.pos, L, TV3)); if (Math.abs(d.dot(q.up)) > GAP / 2 - .3 || Math.max(Math.abs(d.dot(q.a)), Math.abs(d.dot(q.z))) > 1.5) continue;
+      const on = wish.dot(q.up) / l; if (Math.abs(on) < .5) return; const side = Math.abs(w.up.dot(q.a)) > .7 ? q.z : q.a; wish.copy(q.up).multiplyScalar(Math.sign(on)).addScaledVector(side, -Math.max(-.5, Math.min(.5, d.dot(side) * 1.2))).setLength(l); return; }
+  };
   const pick = (i: number) => goal(i, T[i][0], T[i][1], T[i][2], T[i][3]);
   /** For the lamp: the same ways, along the streets and round the corner of a block, up a tower or onto a tram where a tile is up there. What lies elsewhere it points straight at. */
   const lampway = (): Footways => {
@@ -263,6 +278,7 @@ export function cityWorld(game: Game): World {
     spawn: { p: V(-9.3, 0, 3).applyMatrix4(F[0][0]), fwd: V(1, 0, 0) },
     tile: [[-1, -.35], [-.35, -.35], [-.35, -1], [.35, -1], [.35, -.35], [1, -.35], [1, .35], [.35, .35], [.35, 1], [-.35, 1], [-.35, .35], [-1, .35]], tileColor: '#ff7a5c', tileGlow: '#3dff7a',
     wrap: (g) => torus.wrap(g), around: lattice(L, 1), sound: ears.sound, step: ears.step,
+    lead: ladder,
     placed(g) { torus.turns.set(0, 0, 0); start.copy(g.walker.pos); up0.copy(g.walker.up); air = false; lost = other = 0; rod = -1; turned = 0; ride = 0; riding = null; seen = 0; },
     update(g, dt) {
       const w = g.walker, c = g.orbit.cam;
@@ -294,7 +310,8 @@ export function cityWorld(game: Game): World {
       if (!w.grounded && air) { const d = far.clone().sub(leap), fell = -d.dot(leapUp); if (fell > 9) { d.addScaledVector(leapUp, fell); if (d.length() > .2) { const k = 1 - Math.exp(-dt * 4), l = d.length(), to = d.divideScalar(-l); if (![.1, .9, 1.7].some((y) => col.cast(V().copy(w.pos).addScaledVector(w.up, y), to, l * k + .4))) { w.pos.addScaledVector(to, l * k); w.vel.multiplyScalar(1 - k); } } } }
       if (w.grounded && air) { air = false; const d = far.clone().sub(leap), fell = -d.dot(leapUp); d.addScaledVector(leapUp, fell); if (fell > L * .9 && d.length() < 6) g.wonder('fall'); }
       { const now = way.under(w)?.r ?? Math.max(rod, 0); other = !w.grounded || now !== rod ? other + dt : 0; const r = rod < 0 || w.grounded && other > DETOUR ? now : rod, b = w.pos.getComponent((r + 1) % 3), q = w.pos.getComponent((r + 2) % 3), cc = q - HALF - L * Math.round((q - HALF) / L), bb = b - L * Math.round(b / L), a = Math.atan2(cc, bb); // a terrace is left for another one only by standing in its street
-        const al = far.getComponent(r); if (r !== rod || body || !w.grounded && other > 1.3) { rod = r; ang = a; turned = 0; ax0 = al; trail = []; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; g.measure('round', Math.abs(turned) / AROUND); if (Math.abs(turned) < .3) trail = trail.slice(-1); { const last = trail[trail.length - 1], step = last ? far.distanceTo(last.p) : 9; if (w.grounded && step > .25) trail.push({ p: far.clone().addScaledVector(w.up, .07), up: w.up.clone(), m: last ? last.m + step : 0 }); }
+        // through a tram, or a stretch along with it, is still the same way round
+        const al = far.getComponent(r); if (r !== rod || !w.grounded && other > 1.3) { rod = r; ang = a; turned = 0; ax0 = al; trail = []; } else { turned += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)); ang = a; g.measure('round', Math.abs(turned) / AROUND); if (Math.abs(turned) < .3) trail = trail.slice(-1); { const last = trail[trail.length - 1], step = last ? far.distanceTo(last.p) : 9; if (onFoot && step > .25) trail.push({ p: far.clone().addScaledVector(w.up, .07), up: w.up.clone(), m: last ? last.m + step : 0 }); }
           if (Math.abs(turned) > AROUND && onFoot) { if (!g.got('round')) { const D = AX[r].clone().multiplyScalar(Math.sign(g.orbit.dir.dot(AX[r])) || 1); trod = trail; lane.lay(laneWay(w), 2, 9); g.orbit.show(19, .5, { dir: D }); } g.wonder('round'); turned = 0; ax0 = al; trail = []; } if (Math.abs(al - ax0) > 45) { turned = 0; ax0 = al; } } }
       { const f = c.getWorldDirection(V()); let i = 0; for (let j = 1; j < 3; j++) if (Math.abs(f.getComponent(j)) > Math.abs(f.getComponent(i))) i = j; const d = V().setComponent(i, Math.sign(f.getComponent(i))), chest = w.pos.clone().addScaledVector(w.up, 1.1), to = chest.clone().addScaledVector(d, L).sub(chest), not = !onFoot ? 'off the ground' : f.dot(d) <= .9 ? 'looks aside' : Math.abs(w.up.dot(d)) >= .1 ? 'looks up' : w.vel.dot(d) <= 1.5 ? 'stands' : g.orbit.dist >= 16 ? 'too far off' : open(w) ? '' : 'by the fronts', ok = !not; sight = ok ? unseen(chest.clone().add(to), V().crossVectors(w.up, d), c, w) : not; if (!sight) { seen += dt; g.measure('back', seen / 1.8); if (!g.got('back')) call = Math.min(1, seen / 1.2); if (seen > 1.8 && far.getComponent(i) * d.getComponent(i) - seenFrom > 5) { if (!g.got('back')) held = 3.5; g.wonder('back', chest.clone().add(to)); } way1.copy(to); } else if (!ok) { seen = Math.max(0, seen - .4 * dt); if (!seen) seenFrom = far.getComponent(i) * d.getComponent(i); } }
       if (body) { hop = 0; if (riding !== body) { riding = body; ride = 0; } ride += (trams.find((q) => q.body === body)?.v ?? 0) * dt; g.measure('tram', ride / (L - .8)); if (ride > L - .8) g.wonder('tram'); } else if (w.grounded || (hop += dt) > 1.2) riding = null; // a hop on board is still the same ride

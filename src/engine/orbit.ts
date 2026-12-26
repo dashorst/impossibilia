@@ -152,6 +152,8 @@ export class Orbit {
     if (!col || this.room || this.dist >= (this.spec.near ?? NEAR) || this.up.dot(w.up) > .97 || this.up.dot(w.up) < -.5) return false;
     const q = new THREE.Quaternion().setFromUnitVectors(this.up, w.up), D = this.dist * w.scale, p = this.pitch + this.raise, back = this.view(p).multiplyScalar(-D), now = this.look(w, col, back), then = this.look(w, col, back.clone().applyQuaternion(q)); return then < Math.min(this.dist, ROOM) && then < now - .3;
   }
+  /** Which way is ahead for somebody whose up is `up`. Who steps onto a wall or over an edge has turned at once, and the eye follows. Until it is there the way it looks is taken along through the same turn: what is left of it on the new ground would be next to nothing, and mostly sideways. */
+  ahead(up: THREE.Vector3) { const f = this.dir.clone(); if (this.up.dot(up) > -.98) f.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(this.up, up)); return f.addScaledVector(up, -f.dot(up)).normalize(); }
   private view(pitch: number) { return this.dir.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(this.up, -Math.sin(pitch)); }
   /** How many metres from the walker back to the eye are open. The eye is as wide as its picture: a wall may not cut off a corner of it either. */
   private free(w: Walker, col: Collider, v: THREE.Vector3, D: number) {
