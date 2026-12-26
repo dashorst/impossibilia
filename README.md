@@ -31,7 +31,7 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 
 On a phone or a tablet the left thumb walks from wherever it is put down (further is running), the right one looks round, a tap jumps, two fingers step back, and two buttons at the top are the lamp and the folio.
 
-Progress is kept in the browser. The game needs WebGL 2 with hardware acceleration.
+Progress is kept in the browser. The public page counts how often it is opened, what is reached and for how many minutes it is played, with [GoatCounter](https://www.goatcounter.com): no cookies, nothing kept that tells one player from another, and nothing at all from a copy that runs anywhere else ([count.ts](src/engine/count.ts)). The game needs WebGL 2 with hardware acceleration.
 
 ## Running
 
@@ -75,6 +75,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/street.mjs [part of a name]` | Do the houses of the Town go by evenly for somebody who runs with only W held, or does the eye keep being pushed in? |
 | `tools/touch.mjs [folder for pictures]` | Can somebody play it with two thumbs, on a phone held upright and on its side, and does everything fit? |
 | `tools/lang.mjs [folder for pictures]` | Is everything said in English, Spanish and Dutch, does it all fit on three sizes of screen, does the right language come up by itself and does a chosen one stay? |
+| `tools/count.mjs` | Does the public page count what is reached, once and without saying by whom, do checks and copies count nothing, and does the game go on when the counter is blocked? |
 | `tools/publish.sh [--dry]` | Puts the version that is live on the `gh-pages` branch of github.com/dashorst/impossibilia: the built game only |
 | `tools/city.mjs` | Does somebody in the City get what they have earned: running after themselves, the lamp that shines up, the tile on whichever side of a tower they climb? |
 | `tools/tips.mjs` | Does somebody in the City, where the ground tips over at every edge, get up a tower and across all four streets, with W held and with a thumb? |

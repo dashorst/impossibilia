@@ -81,7 +81,7 @@ export const nl: Words & { lines: Lines } = {
       'Toen kwamen twee dagen van spelen, testen en herstellen, met zo’n zeventig opmerkingen van de mens.',
     ],
     made: 'Ontworpen, getekend, op muziek gezet en geprogrammeerd door Claude Opus 5.6, een AI van Anthropic. Bijgestuurd en gespeeld door een mens.',
-    keeps: 'Wat je vindt wordt in deze browser bewaard en gaat nergens anders heen. Getekend met three.js en three-mesh-bvh.', licences: 'Hun licenties', source: 'De broncode staat op GitHub', back: 'Terug naar de map', return: 'Terug naar het maken van Impossibilia',
+    keeps: 'Wat je vindt wordt in deze browser bewaard. Hoe vaak het spel wordt geopend, hoe ver mensen komen en hoelang ze spelen wordt geteld met GoatCounter, zonder cookies en zonder te weten wie het was. Getekend met three.js en three-mesh-bvh.', licences: 'Hun licenties', source: 'De broncode staat op GitHub', back: 'Terug naar de map', return: 'Terug naar het maken van Impossibilia',
   },
 
   lines: {

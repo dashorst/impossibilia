@@ -167,6 +167,13 @@ up by itself, and `?lang=es` asks for one. Whole sentences are translated, never
 the folio is de map, a plate een prent, a sheet een vel; in Spanish la carpeta, la lámina, la hoja. A new line may not be longer than the longest one in
 its place: `tools/lang.mjs` looks.
 
+## What is counted
+
+The public page counts, and a copy or a check does not (`count.ts`). Only steps that somebody reached are counted, each once for every time the page is opened: it was opened, somebody stood in a place, walked, found the
+third wonder there, had four tiles, stayed for ten minutes, finished it, reached the end. Where people stop is the difference between two steps, so nothing has to be sent when they leave and nobody has to be followed. A place says how long it took only to
+whoever began it with nothing in the same sitting. Minutes stand still two minutes after the last step or look round, and what the walker finds for somebody who watches does not count. Nothing is kept in the browser for it, and the counter is asked
+not to tell visitors apart. The page about the game says so, and has to go on being true.
+
 ## The ending
 
 `coda`, *What It Comes To*, is index 10 and not a plate: `PLATES` is ten, and everything that counts plates stops there. It opens

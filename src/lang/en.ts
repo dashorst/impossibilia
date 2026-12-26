@@ -96,7 +96,7 @@ export const en = {
       'Then came two days of playing, testing and mending, and some seventy remarks from the human.',
     ],
     made: 'Designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic. Steered and played by a human.',
-    keeps: 'What you find is kept in this browser and goes nowhere else. Drawn with three.js and three-mesh-bvh.', licences: 'Their licences', source: 'The source is on GitHub', back: 'Back to the folio', return: 'Back to the making of Impossibilia',
+    keeps: 'What you find is kept in this browser. How often the game is opened, how far people come and how long they play is counted with GoatCounter, without cookies and without knowing who it was. Drawn with three.js and three-mesh-bvh.', licences: 'Their licences', source: 'The source is on GitHub', back: 'Back to the folio', return: 'Back to the making of Impossibilia',
   },
 };
 export type Words = Omit<typeof en, 'lines'> & { lines: Lines | null };

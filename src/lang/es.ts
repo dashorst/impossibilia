@@ -81,7 +81,7 @@ export const es: Words & { lines: Lines } = {
       'Después vinieron dos días de jugar, probar y arreglar, con unas setenta observaciones del humano.',
     ],
     made: 'Diseñado, dibujado, musicado y programado por Claude Opus 5.6, una IA de Anthropic. Guiado y jugado por un ser humano.',
-    keeps: 'Lo que encuentras se guarda en este navegador y no va a ninguna otra parte. Dibujado con three.js y three-mesh-bvh.', licences: 'Sus licencias', source: 'El código fuente está en GitHub', back: 'Volver a la carpeta', return: 'Volver a la creación de Impossibilia',
+    keeps: 'Lo que encuentras se guarda en este navegador. Cuántas veces se abre el juego, hasta dónde se llega y cuánto se juega se cuenta con GoatCounter, sin cookies y sin saber quién fue. Dibujado con three.js y three-mesh-bvh.', licences: 'Sus licencias', source: 'El código fuente está en GitHub', back: 'Volver a la carpeta', return: 'Volver a la creación de Impossibilia',
   },
 
   lines: {
