@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { castGround, Wickstilt } from '../creatures/creatures';
+import { besides, facing, Gate, roundFrame } from '../engine/gate';
+import { BOOKS } from '../engine/covers';
 import { Collider } from '../engine/collider';
 import { drift, grass, SWAY } from '../engine/flora';
 import { Geo } from '../engine/geo';
@@ -302,7 +304,12 @@ export function houseWorld(game: Game): World {
   const outer = buildOutside({ ws, mat, base, scene, col, light, trees, pot: POT, well: WELL, cup: CUP, orrery: ORR, scope }); light(YARD, PANE.z, .7, PANE.x, 6, AMBER, 2.4);
   { const q = new Geo(43), r = PANE.r; q.paint({ color: BRASS, rough: .3, vary: 0, collide: false }); for (const h of [0, -T]) q.at(PANE.x, h, PANE.z, () => { q.lathe([[r - .06, .0], [r - .06, .05], [r + .14, .055], [r + .22, 0]], 56); q.lathe([[r * .46, 0], [r * .46, .035], [r * .5, .035], [r * .5, 0]], 40); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; q.at(Math.cos(a) * r * .74, 0, Math.sin(a) * r * .74, () => q.box(r * .5, .035, .05, 0, 0, 0, .008), -a); } }, 0, 1, h ? Math.PI : 0); scene.add(new THREE.Mesh(q.build(), base)); }
 
-  const collider = new Collider(col.collision()), cartBody = collider.add(ctCol.collision()), wicks = [[READING, 14.5, 20.5, .9, '#5a2f2a', 5], [MAPS, 15.6, 13.4, .8, '#2b4a63', 17], [GARDEN, 14.6, 12.5, .7, '#4a5f35', 29], [YARD, 15, 10, .85, '#5a2f5a', 41], [WINTER, 12, 26.4, .75, '#8a5a6a', 53]].map(([k, x, z, s, c, e]) => { const w = new Wickstilt(ws, on(k as number, x as number, 0, z as number), s as number, c as string, e as number); w.up.copy(UPS[k as number]); ((k as number) < 3 ? room : outer.faces.find((f) => f.k === k)!.group).add(w.root); lamps.push(w.lamp); return { w, home: w.pos.clone() }; }), ground = castGround(game);
+  // on the open floor beyond the teacup, off every way through the room, the gate: a round case of walnut with books in it
+  const begin = { p: V(19.2, 0, 12.6), fwd: V(-1, 0, -.5).normalize() }, onward = { ...besides(begin, [3.2, 8.2], [.36, .93]), r: 1.35, mid: 1.3, cover: BOOKS, gain: .5 };
+  { const q = new Geo(61); q.paint({ color: WALNUT, pattern: 4, vary: .04, collide: false }); q.at(onward.at.x, 0, onward.at.z, () => { roundFrame(q, onward.r, onward.mid, .24, .52); q.with({ color: BRASS, rough: .3, pattern: 0 }, () => { roundFrame(q, onward.r - .01, onward.mid, .05, .56); roundFrame(q, onward.r + .2, onward.mid, .05, .56); });
+      for (const s of [-1, 1]) { q.at(s * (onward.r + .32), 0, 0, () => { q.box(.46, .1, .7, 0, 0, 0, .02); q.box(.38, .95, .56, 0, .1, 0, .02); q.box(.5, .08, .7, 0, 1.05, 0, .02); q.with({ color: BRASS, rough: .3, pattern: 0 }, () => q.sphere(.055, 0, .58, -.31, 10)); }); for (let i = 0; i < 4 - (s > 0 ? 1 : 0); i++) q.with({ color: ['#7c2a20', '#1f3f5e', '#b09a62', '#2f5a3a'][(i + (s > 0 ? 2 : 0)) % 4], pattern: 0 }, () => q.at(s * (onward.r + .32) + (i % 2) * .03, 1.13 + i * .085, 0, () => q.box(.3, .08, .42, 0, 0, 0, .01), i * .4 - .3)); } }, facing(onward.into)); add(q);
+    col.at(onward.at.x, 0, onward.at.z, () => { for (const s of [-1, 1]) col.hull(.6, 3, .56, s * (onward.r + .3), 0, 0); }, facing(onward.into)); }
+  const collider = new Collider(col.collision()), gate = new Gate(onward, room, collider), cartBody = collider.add(ctCol.collision()), wicks = [[READING, 14.5, 20.5, .9, '#5a2f2a', 5], [MAPS, 15.6, 13.4, .8, '#2b4a63', 17], [GARDEN, 14.6, 12.5, .7, '#4a5f35', 29], [YARD, 15, 10, .85, '#5a2f5a', 41], [WINTER, 12, 26.4, .75, '#8a5a6a', 53]].map(([k, x, z, s, c, e]) => { const w = new Wickstilt(ws, on(k as number, x as number, 0, z as number), s as number, c as string, e as number); w.up.copy(UPS[k as number]); ((k as number) < 3 ? room : outer.faces.find((f) => f.k === k)!.group).add(w.root); lamps.push(w.lamp); return { w, home: w.pos.clone() }; }), ground = castGround(game);
   const tome = new Tome(room, mat); lamps.push(tome.lamp);
   const moths = new Bookmoths(mat, [{ k: READING, x: 19, z: 17, n: 12 }, { k: MAPS, x: 15, z: 18, n: 9 }, { k: GARDEN, x: 17, z: 17, n: 11 }, { k: YARD, x: 17, z: 15, n: 9 }], RN); scene.add(moths.mesh); if (game.finished('house')) moths.gather = 1;
 
@@ -387,7 +394,7 @@ export function houseWorld(game: Game): World {
     footing: { mode: 'cling', edge: 'hold', normal: upAt, sided: true, skirt: true, climb: (_n, p) => Math.abs(clearance(p)) < .08 },
     look: { ...LOOK, sunDir: [.74, 1, .86], sunColor: '#ffc98a', sunPower: .85, skyAmb: '#6a5a78', midAmb: '#6d5868', lowAmb: '#4a3340', ambPower: .34, zenith: '#0a1030', horizon: '#241a38', nadir: '#120e22', skyPower: 1, cloud: [0, .2, 1, 1], cloudTint: '#40385a', fogColor: '#1b1530', fog: [.0035, 0, 0, 0], mist: [0, 0, .1, .02], mistColor: '#ffffff', shafts: .25, exposure: 1.12, contrast: 1.05, saturation: 1.12, shadowTint: '#e2dcff', highTint: '#fff2de', bloom: .42, hatch: .5, outline: .5, vignette: .5, aoTint: '#1c0f18', aoRadius: 1.5 },
     cam: { ...CAM, start: 7.5, pitch: .3, max: 56, fov: 54, focus: V(10, 10, 10), focusFrom: 16, focusTo: 48, minPitch: -.45 },
-    spawn: { p: V(19.2, 0, 12.6), fwd: V(-1, 0, -.5).normalize() },
+    spawn: begin, gate,
     tile: [[-.95, -.55], [0, -.35], [.95, -.55], [.78, 0], [.95, .55], [0, .35], [-.95, .55], [-.78, 0]], tileColor: '#b8432e',
 
     /** Stepping into the well: the same step, seen from the other room, is a step out of the air over the cushions. */

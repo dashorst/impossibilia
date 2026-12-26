@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Foldwings } from '../creatures/creatures';
 import type { Game } from '../engine/game';
+import { besides, facing, Gate as Onward } from '../engine/gate';
+import { TEAR } from '../engine/covers';
 import { Collider } from '../engine/collider';
 import { arc } from '../engine/geo';
 import { archBay } from '../engine/kit';
@@ -239,7 +241,11 @@ export function paperWorld(game: Game): World {
   const beamM = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: {}, vertexShader: 'out vec3 vN2, vV; out float vT; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vN2 = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz; vT = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'precision highp float; in vec3 vN2, vV; in float vT; layout(location = 0) out vec4 o; void main(){ float r = abs(dot(normalize(vN2), normalize(vV))); o = vec4(vec3(1., .70, .36) * pow(r, 2.2) * pow(vT, 2.6) * .16, 0.); }' });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(15, 92, 150, 64, 1, true), beamM); beam.position.copy(head).addScaledVector(V(...SUN).normalize(), -90); beam.quaternion.setFromUnitVectors(Y, V(...SUN).normalize()); beam.layers.set(2); beam.frustumCulled = false; scene.add(beam);
 
-  col.cpos.push(...table.cpos, ...g.cpos, ...line.cpos, ...bottle.cpos, ...scroll.cpos); const collider = new Collider(col.collision()); col.cpos.push(...sheets.cpos); const walled = new Collider(col.collision());
+  // the gate: a card that stands on two feet, with a round sheet in it that tears
+  const begin = { p: V(108, 5.08, 34), fwd: V(-1, 0, -.02).normalize() }, onward = { ...besides(begin, [3.7, .4], [.8, .6]), r: 1.35, mid: 1.5, cover: TEAR, paper: true };
+  { const q = new Ink(71), hole = Array.from({ length: 56 }, (_, i): [number, number] => { const a = i / 56 * Math.PI * 2; return [Math.cos(a) * onward.r, onward.mid + Math.sin(a) * onward.r]; }); q.paint(paint); q.at(onward.at.x, onward.at.y, onward.at.z, () => { q.extrude([[-1.95, 0], [1.95, 0], [1.95, 2.7], [1.55, 3.15], [.5, 3.15], [0, 3.6], [-.5, 3.15], [-1.55, 3.15], [-1.95, 2.7]], .07, { holes: [hole], collide: false }); for (const s of [-1, 1]) q.at(s * 1.72, 0, 0, () => q.extrude([[-.75, 0], [.75, 0], [0, 1.5]], .05, { collide: false }), Math.PI / 2); }, facing(onward.into)); add(q);
+    col.at(onward.at.x, onward.at.y, onward.at.z, () => { for (const s of [-1, 1]) col.hull(.6, 3, .3, s * (onward.r + .3), 0, 0); }, facing(onward.into)); }
+  col.cpos.push(...table.cpos, ...g.cpos, ...line.cpos, ...bottle.cpos, ...scroll.cpos); const collider = new Collider(col.collision()); col.cpos.push(...sheets.cpos); const walled = new Collider(col.collision()), gate = new Onward(onward, scene, collider, walled);
 
   // ---- life ----------------------------------------------------------------------------------------------------------------------
   const map = new TableMap(scene, ws, U, { x: MAP.x, z: MAP.z, w: MAP.w * 2, d: MAP.d * 2, tx: TX, tz: TZ }); map.hidden.push(lampMesh);
@@ -370,7 +376,7 @@ export function paperWorld(game: Game): World {
     key: 'paper', name: 'The Paper World', shader: ws, scene, collider: walled, footing, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: SUN, sunColor: '#ffd49a', sunPower: 2.5, skyAmb: '#8a93bd', midAmb: '#7d7f9e', lowAmb: '#6b5a4a', ambPower: .62, skyPower: 1, cloud: [0, .2, 1, 1], fogColor: '#0d1020', fog: [.0011, .01, 0, .05], mist: [0, 0, .1, .02], shafts: .06, exposure: 1.0, contrast: 1.05, saturation: 1.06, shadowTint: '#eceefc', highTint: '#fffaf0', bloom: .22, hatch: .5, outline: .8, vignette: .5, paper: '#f3e8cd', ink: '#11141f', aoTint: '#1f2136', aoRadius: 1.7 },
     cam: { ...CAM, start: 9, max: 215, pitch: .16, focus: V(-12, 0, 0), focusFrom: 36, focusTo: 150, minPitch: -.3, fov: 50 },
-    spawn: { p: V(108, 5.08, 34), fwd: V(-1, 0, -.02).normalize() },
+    spawn: begin, gate,
     tile: [[-1, -.5], [-.35, -.62], [0, -1], [.35, -.62], [1, -.5], [.72, 0], [1, .5], [.35, .38], [0, .02], [-.35, .38], [-1, .5], [-.72, 0]], tileColor: '#d2452a',
 
     ground: { c: V(0, 0, 0), r: 158 },

@@ -81,7 +81,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
 | `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the beginning of a place, into `public/gates`, for the gate that leads there. Again when that beginning changes |
-| `tools/gate.mjs` | Is the moon gate of the Canal shut until four things are found, and does whoever walks in on either side come out in the House where they were seen? |
+| `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, and does whoever walks in on either side come out where they were seen, in whichever place it leads to? |
 | `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |

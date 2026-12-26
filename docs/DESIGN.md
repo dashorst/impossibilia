@@ -130,14 +130,19 @@ The way across four streets counts on through a tram that stands in it.
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
-## The gate
+## The gates
 
-On trial, in the Canal only, beside the sheet and meant to take its place. Across from the tea house stands a small moon gate with a moon in it. Every find eclipses that moon by a
-quarter, and what shows in the shadow is the House. With four it is gone, and one can walk in, from either side: from behind one looks into the other half of the same room.
+They take the place of the hanging sheet. The Stair, the Canal, the House and the Paper World have one, near where one begins and beside the way, and there no sheet hangs any more. The
+other six still have theirs. A gate leads to the next place that is not finished, and after the tenth to *What It Comes To*.
+
+Each is built of what its place is made of, and each has something else in the way (`covers.ts`), a quarter less of it with every find: the treads of a winding stair, a moon that is eclipsed,
+a case of books that loses a shelf at a time, a sheet that tears. With four finds nothing is left of it and one can walk in, from either side: from behind one looks into the other half
+of the same place.
 
 Nothing of the other place is there, for all materials share one sun, one fog and one set of lamps, and two places at once would be twice the work. `tools/gates.mjs` keeps the light and the
-distance to everything around the spot where that place begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
+distance to everything around the spot where a place begins. For every point of the opening the line of sight goes on into that (`gate.ts`), so what is near moves before what
 is far. Once the walker is through the eye follows them, and the same picture fills the page. It is held while the place is built, and melts into it with the walker where they were seen.
+In the Paper World the other side is a paper theatre, five printed cards one behind the other, which only becomes the place itself while one walks into it.
 
 ## On glass
 

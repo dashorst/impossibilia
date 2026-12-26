@@ -14,6 +14,8 @@ import { archBay, bench, column, cornice, cypress, dome, flight, lantern, pot, r
 import { Laid, rounded, type Lay } from '../engine/laid';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
+import { besides, facing, Gate, roundFrame } from '../engine/gate';
+import { TREADS } from '../engine/covers';
 import { waterDisc, waterMaterial } from '../engine/water';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
@@ -227,7 +229,13 @@ export function stairWorld(game: Game): World {
   // ---- the ball that has been falling for ever -----------------------------------------------
   const joy = { value: 0 }, bg = new Geo(71); bg.paint({ color: '#e0a94e', rough: .22, vary: 0 }); bg.sphere(.26, 0, 0, 0, 28); bg.with({ color: '#8c4a2a' }, () => { bg.lathe([[.262, -.03], [.266, 0], [.262, .03]], 28); }); const ball = add(bg, inkMaterial(ws, { solid: true, grain: .2, surface: 's.metal = .75; s.emissive = s.albedo * uJoy;', common: 'uniform float uJoy;\n', uniforms: { uJoy: joy } })); let ballS = 1.6, ballV = .085, ballSpin = 0, company = 0, ballStep = 0;
 
-  const collider = new Collider(col.collision()); light.join(collider);
+  const start = { p: tc[2].clone().addScaledVector(tc[2].clone().normalize(), -3), fwd: tc[2].clone().negate().setY(0).normalize().applyAxisAngle(Y, -.14) };
+  // beside the sundial, the gate: a ring of stone between two newels
+  const door = { ...besides(start, [-3.3, -1.1], [-.78, .62]), r: 1.35, mid: 1.3, cover: TREADS };
+  { const q = new Geo(61); q.paint({ color: PALE, collide: false }); q.at(door.at.x, 0, door.at.z, () => { roundFrame(q, door.r, door.mid, .26, .36); q.with({ color: STONE }, () => roundFrame(q, door.r + .2, door.mid, .1, .46)); for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; q.with({ color: i % 2 ? TERRA : VERD }, () => q.at(Math.cos(a) * (door.r + .13), door.mid + Math.sin(a) * (door.r + .13), 0, () => q.box(.1, .1, .4, 0, -.05, 0, .015), 0, 1, 0, a)); }
+      for (const s of [-1, 1]) q.at(s * (door.r + .36), 0, 0, () => { q.box(.44, .16, .62, 0, 0, 0, .03); q.box(.34, 1.02, .5, 0, .16, 0, .02); q.box(.46, .1, .62, 0, 1.18, 0, .03); q.sphere(.17, 0, 1.45, 0, 14); }); }, facing(door.into)); add(q);
+    col.at(door.at.x, 0, door.at.z, () => { for (const s of [-1, 1]) col.hull(.62, 3, .5, s * (door.r + .3), 0, 0); }, facing(door.into)); }
+  const collider = new Collider(col.collision()), gate = new Gate(door, scene, collider); light.join(collider);
   // the ring of arches with the bells is nothing for the eye of who is outside it, and one smooth round wall for who is within: seen one by one its piers would push the eye in and out all the way round
   const eye = new Collider(new Float32Array(col.cpos.filter((_, i) => i < bellsAt || i >= bellsTo))); let within = false, outer = false, far = 9;
   const bellRoom = (o: Game['orbit'], w: Game['walker'], dt: number) => {
@@ -374,7 +382,7 @@ export function stairWorld(game: Game): World {
     key: 'stair', slides: () => place.on !== 'ground', name: 'The Stair That Never Arrives', shader: ws, scene, collider, eye, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route,
     look: { ...LOOK, sunDir: [-.62, .4, .42], sunColor: '#ffbe7a', sunPower: 2.7, skyAmb: '#7f9be0', midAmb: '#b08aa0', lowAmb: '#a8654c', ambPower: .46, zenith: '#1f5aa6', horizon: '#ffb67a', nadir: '#e9a98c', skyPower: 1.05, cloud: [.52, .22, 1, 1.05], cloudTint: '#ffd9bd', fogColor: '#f3bd9a', fog: [.0032, .012, -10, .16], mist: [.14, -36, .16, .0062], mistColor: '#ffe6d6', shafts: .55, exposure: .86, contrast: 1.06, saturation: 1.1, shadowTint: '#dfe0fb', highTint: '#fff4e4', bloom: .3, hatch: .62, outline: .5, vignette: .42, aoTint: '#3a1f33', aoRadius: 1.8 },
     cam: { ...CAM, start: 7.5, max: 105, focus: new THREE.Vector3(0, -2, 0), focusFrom: 14, focusTo: 52, minPitch: -.35 },
-    spawn: { p: tc[2].clone().addScaledVector(tc[2].clone().normalize(), -3), fwd: tc[2].clone().negate().setY(0).normalize().applyAxisAngle(Y, -.14) },
+    spawn: start, gate,
     tile: [[-1, -.5], [-.35, -.62], [0, -1], [.35, -.62], [1, -.5], [.72, 0], [1, .5], [.35, .38], [0, 0.02], [-.35, .38], [-1, .5], [-.72, 0]], tileColor: '#e2703a',
 
     leads: (gm) => ({ tower: light.at.clone().addScaledVector(light.helix.out(0), 4.1), leaves: gm.walker.pos.y < GARDEN / 2 ? lift : null }),

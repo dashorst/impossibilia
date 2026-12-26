@@ -72,12 +72,15 @@ export class Game {
   /** Back to the door of this place, for whoever has had enough of where they are. The sheet to the next place comes along, once there is one. */
   home() { if (this.pending !== null || !this.ready) return; this.homing = true; this.pending = this.index; }
   /** Cross-fade through paper to another world. Asking again on the way changes the destination; asking for this world cancels. */
+  /** The sheet to the next place, for a place without a gate. */
+  private hang(seconds: number) { if (!this.world.gate) this.sheet.call(seconds); }
   /** Somebody has walked through a gate. What they see there stays until that place is built, and they come in at the stride they had: where they are, and how it is looked at, from where that place begins. */
   through(i: number, at: Omit<Arrival, 'i'>) { if (!this.arrival) this.arrival = { i, ...at }; }
   private arrival: Arrival | null = null; private melt = new Melt();
   private comeIn(a: Arrival) {
-    const s = this.world.spawn, up = s.up ?? Y, right = s.fwd.clone().cross(up), out = (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(s.fwd, v.z); this.arrival = null;
-    this.walker.place(s.p.clone().add(out(a.p)), out(a.fwd), up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist);
+    const s = this.world.spawn, up = s.up ?? Y, ahead = s.fwd.clone().addScaledVector(up, -s.fwd.dot(up)).normalize(), right = ahead.clone().cross(up), out = (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(ahead, v.z); this.arrival = null;
+    const p = s.p.clone().add(out(a.p)), h = this.world.collider?.cast(p.clone().addScaledVector(up, 1.2), up.clone().negate(), 3); if (h) p.copy(h.p);   // where the ground bends it is not quite where it was seen
+    this.walker.place(p, out(a.fwd), up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist);
   }
   go(i: number) { if (!this.open(i)) return; this.pending = i === this.index ? null : i; if (this.pending === null && this.named !== null) { this.named = null; this.emit('leave', { index: i }); } }
   /** Nobody stays lost: whoever has been falling for a while drops back in from above, a step or two before the place they left. */
@@ -118,7 +121,7 @@ export class Game {
     this.pipe.setWorld(w.look, w.shader); this.pipe.ring.w = -1; this.pipe.inkBase = 0;
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
-    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.sheet.call(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
+    this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = 0; this.counts.clear(); this.sheet = new Sheet(w.shader, w.copies ?? w.around, !!w.around); w.scene.add(this.sheet.mesh); if (this.finished(w.key)) this.hang(5); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
     this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival); this.save.last = i; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
@@ -214,8 +217,8 @@ export class Game {
   get printable() { return this.index >= PLATES || this.finished(this.world.key); }
   private checkComplete() {
     const w = this.world, left = w.wonders.filter((x) => !this.got(x.id)).length; this.quiet = 0; if (this.index >= PLATES || this.finished(w.key)) return;
-    if (left) { if (left === 1) this.close(w.wonders.find((x) => !this.got(x.id))!.id); if (left <= 2 && w.wonders.length > 2) this.sheet.call(left === 1 ? 20 : 45); return; }   // nobody has to find the last two to go on
-    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ring = FINISHED; this.sheet.call(4); this.emit('complete', { world: w, count: this.save.plates.length });
+    if (left) { if (left === 1) this.close(w.wonders.find((x) => !this.got(x.id))!.id); if (left <= 2 && w.wonders.length > 2) this.hang(left === 1 ? 20 : 45); return; }   // nobody has to find the last two to go on
+    this.save.plates.push([w.key, '#' + new THREE.Color(w.tileColor).getHexString()]); this.persist(); this.ring = FINISHED; this.hang(4); this.emit('complete', { world: w, count: this.save.plates.length });
   }
   /** Whoever has found nothing for a while sees their lamp drift towards the nearest tile they do not have, for a moment and then again a good while later. Only whoever asks, with G, is led all the way. A tile that is not there yet waits far below the world. */
   /** Whether the lamp is leaning towards a wonder. */

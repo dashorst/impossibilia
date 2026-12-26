@@ -29,7 +29,8 @@ export const en = {
   onwardLast: 'One more sheet hangs in the air near you. Walk into it.',
   stitched: 'This plate is stitched on your cloak now, and P prints it.',
   sheet: (name: string) => `${name} hangs in the air near you. Keep walking into it to go there, or stay as long as you like.`,
-  gate: (name: string) => `The moon in the gate near the door is gone. ${name} lies behind it. H brings you back to the door.`,
+  gate: (name: string) => `The gate near the door stands open. ${name} lies behind it. H brings you back to the door.`,
+  gateLast: 'All ten places are finished. The gate near the door leads to one more.',
   sheetLast: 'One more sheet hangs in the air near you. Keep walking into it.',
   wedged: 'H goes back to the door.',
   reeled: 'The tape has run back. The folio shows what it was measuring, and how far you came.',
@@ -54,7 +55,7 @@ export const en = {
   board: { title: 'What the keys do', forward: 'forward', back: 'back', turnLeft: 'turn left', turnRight: 'turn right', stepLeft: 'step left', stepRight: 'step right', lookLeft: 'look left', lookRight: 'look right', lookUp: 'look up', lookDown: 'look down', closer: 'closer', further: 'further', print: 'print', lamp: 'the lamp', door: 'the door', card: 'this card', silence: 'silence', run: 'run', places: 'places, hints', jump: 'jump', jumpAgain: 'jump, and again in the air', drag: 'Drag to look round.', scroll: 'Scroll to step back and see it whole.', tryThem: 'Try them, they light up. A click on this card puts it away.' },
 
   // ---- how far somebody is
-  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', sheet: 'All found. Walk into the hanging sheet to go on', any: 'All found. The number keys go anywhere', press: (key: number) => `All found. Press ${key} to go on` },
+  tally: { tiles: (t: number, all: number, now: number | null) => `${t} of ${all} tiles${now === null ? '' : `: ${jumps(now)}`}`, found: (n: number, all: number) => `${n} of ${all} found`, none: (all: number) => `${all} impossible things to find here`, hints: 'hints', rest: 'hints for the rest', sheet: 'All found. Walk into the hanging sheet to go on', any: 'All found. The number keys go anywhere', gate: 'All found. The gate near the door leads on', press: (key: number) => `All found. Press ${key} to go on` },
 
   // ---- the folio
   card: (name: string, found: number, t: number) => `${name}: ${found} of 6 found, ${t} of 12 tiles`,

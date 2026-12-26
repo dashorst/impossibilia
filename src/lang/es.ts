@@ -19,7 +19,8 @@ export const es: Words & { lines: Lines } = {
   onwardLast: 'Una hoja más cuelga en el aire cerca de ti. Entra caminando.',
   stitched: 'Esta lámina ya está bordada en tu capa, y con P la imprimes.',
   sheet: (name) => `${name} ${hang(name)} en el aire cerca de ti. Entra y sigue caminando para ir allí, o quédate cuanto quieras.`,
-  gate: (name) => `La luna de la puerta redonda, junto a la entrada, ya no está. Detrás está ${name}. H te lleva a la entrada.`,
+  gate: (name) => `La puerta redonda, junto a la entrada, está abierta. Detrás está ${name}. H te lleva a la entrada.`,
+  gateLast: 'Los diez lugares están completos. La puerta junto a la entrada lleva a uno más.',
   sheetLast: 'Una hoja más cuelga en el aire cerca de ti. Entra y sigue caminando.',
   wedged: 'Con H vuelves a la puerta.',
   reeled: 'La cinta métrica se ha recogido. La carpeta muestra qué estaba midiendo y hasta dónde llegaste.',
@@ -42,7 +43,7 @@ export const es: Words & { lines: Lines } = {
   lesson: { walk: 'en tu teclado: caminar y girar', watch: 'o siéntate y mira', keys: 'todas las teclas', jump: 'saltar', run: 'correr', hints: 'pistas y todos los lugares', mouse: 'Arrastra el ratón para mirar alrededor, usa la rueda para alejarte y verlo entero' },
   board: { title: 'Qué hacen las teclas', forward: 'adelante', back: 'atrás', turnLeft: 'girar izq.', turnRight: 'girar der.', stepLeft: 'paso izq.', stepRight: 'paso der.', lookLeft: 'mirar izq.', lookRight: 'mirar der.', lookUp: 'ver arriba', lookDown: 'ver abajo', closer: 'acercar', further: 'alejar', print: 'imprimir', lamp: 'la lámpara', door: 'la puerta', card: 'esta ficha', silence: 'silencio', run: 'correr', places: 'lugares, pistas', jump: 'saltar', jumpAgain: 'saltar, y otra vez en el aire', drag: 'Arrastra para mirar.', scroll: 'Con la rueda te alejas y lo ves entero.', tryThem: 'Pruébalas, se iluminan. Un clic en esta ficha la guarda.' },
 
-  tally: { tiles: (t, all, now) => `${t} de ${all} teselas${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} de ${all} encontradas`, none: (all) => `${all} cosas imposibles por encontrar aquí`, hints: 'pistas', rest: 'pistas para el resto', sheet: 'Todo encontrado. Entra en la hoja que cuelga para seguir', any: 'Todo encontrado. Con los números vas a cualquier parte', press: (key) => `Todo encontrado. Pulsa ${key} para seguir` },
+  tally: { tiles: (t, all, now) => `${t} de ${all} teselas${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} de ${all} encontradas`, none: (all) => `${all} cosas imposibles por encontrar aquí`, hints: 'pistas', rest: 'pistas para el resto', sheet: 'Todo encontrado. Entra en la hoja que cuelga para seguir', any: 'Todo encontrado. Con los números vas a cualquier parte', gate: 'Todo encontrado. La puerta junto a la entrada sigue adelante', press: (key) => `Todo encontrado. Pulsa ${key} para seguir` },
 
   card: (name, found, t) => `${name}: ${found} de 6 encontradas, ${t} de 12 teselas`,
   didIt: (plain) => `Se hace así: ${plain[0].toLowerCase()}${plain.slice(1)}`,

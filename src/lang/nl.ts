@@ -19,7 +19,8 @@ export const nl: Words & { lines: Lines } = {
   onwardLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin.',
   stitched: 'Deze prent staat nu op je mantel geborduurd, en met P druk je hem af.',
   sheet: (name) => `${name} ${hang(name)} vlak bij je in de lucht. Loop erin en loop door om erheen te gaan, of blijf zo lang je wilt.`,
-  gate: (name) => `De maan in de poort bij de deur is weg. Erachter ligt ${name}. H brengt je terug naar de deur.`,
+  gate: (name) => `De poort bij de deur staat open. Erachter ligt ${name}. H brengt je terug naar de deur.`,
+  gateLast: 'Alle tien plekken zijn af. De poort bij de deur leidt naar nog een.',
   sheetLast: 'Er hangt nog één vel vlak bij je in de lucht. Loop erin en loop door.',
   wedged: 'Met H ga je terug naar de deur.',
   reeled: 'Het meetlint is teruggerold. In de map staat wat het aan het meten was, en hoe ver je kwam.',
@@ -42,7 +43,7 @@ export const nl: Words & { lines: Lines } = {
   lesson: { walk: 'op je toetsenbord: lopen en draaien', watch: 'of leun achterover en kijk', keys: 'alle toetsen', jump: 'springen', run: 'rennen', hints: 'aanwijzingen en alle plekken', mouse: 'Sleep met de muis om rond te kijken, scrol om achteruit te gaan en alles te zien' },
   board: { title: 'Wat de toetsen doen', forward: 'vooruit', back: 'achteruit', turnLeft: 'linksom', turnRight: 'rechtsom', stepLeft: 'stap links', stepRight: 'stap rechts', lookLeft: 'kijk links', lookRight: 'kijk rechts', lookUp: 'kijk op', lookDown: 'kijk neer', closer: 'dichterbij', further: 'verder weg', print: 'afdruk', lamp: 'de lamp', door: 'de deur', card: 'deze kaart', silence: 'stil', run: 'rennen', places: 'plekken, tips', jump: 'springen', jumpAgain: 'springen, en in de lucht nog eens', drag: 'Sleep om rond te kijken.', scroll: 'Scrol om alles van ver te zien.', tryThem: 'Probeer ze, ze lichten op. Een klik sluit deze kaart.' },
 
-  tally: { tiles: (t, all, now) => `${t} van ${all} tegels${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} van ${all} gevonden`, none: (all) => `${all} onmogelijke dingen te vinden`, hints: 'aanwijzingen', rest: 'aanwijzingen voor de rest', sheet: 'Alles gevonden. Loop het hangende vel in om verder te gaan', any: 'Alles gevonden. Met de cijfertoetsen kom je overal', press: (key) => `Alles gevonden. Druk op ${key} om verder te gaan` },
+  tally: { tiles: (t, all, now) => `${t} van ${all} tegels${now === null ? '' : `: ${jumps(now)}`}`, found: (n, all) => `${n} van ${all} gevonden`, none: (all) => `${all} onmogelijke dingen te vinden`, hints: 'aanwijzingen', rest: 'aanwijzingen voor de rest', sheet: 'Alles gevonden. Loop het hangende vel in om verder te gaan', any: 'Alles gevonden. Met de cijfertoetsen kom je overal', gate: 'Alles gevonden. De poort bij de deur leidt verder', press: (key) => `Alles gevonden. Druk op ${key} om verder te gaan` },
 
   card: (name, found, t) => `${name}: ${found} van 6 gevonden, ${t} van 12 tegels`,
   didIt: (plain) => `Zo gaat het: ${plain[0].toLowerCase()}${plain.slice(1)}`,
