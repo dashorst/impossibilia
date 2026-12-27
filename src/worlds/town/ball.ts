@@ -17,6 +17,7 @@ const SMALL = .25, FLIGHT = 4, HIGH = 14;
 export interface Spot { x: number; z: number }
 export class Ball {
   private m: THREE.InstancedMesh; private rest: THREE.Vector3; private r: number; private from = V(); private goal = V(); private kick = V(); private next: Spot; private t = -1; private spin = new THREE.Quaternion(); private squash = 0; private since = 99; private hop = 1; private nudge = 0; private solid: { m: THREE.Matrix4; r: number; body: ReturnType<Collider['add']> }[]; private due: [number, number, number][] = []; private now = V(); private eye: { yaw: THREE.Vector3; pitch: number } | null = null;
+  /** Seconds in the air, and how high it goes in metres of the street. */ flight = FLIGHT; high = HIGH;
   /** How often it has come from above: 0, 1 or 2. After the second time it is as large as a house and stays. */
   size = 0;
   constructor(scene: THREE.Scene, ws: WorldShader, private powers: { m: THREE.Matrix4 }[], private at0: Spot, private near: Spot[], private wide: Spot[], private street: (x: number) => number, private collider: Collider, private landed: (size: number, p: THREE.Vector3) => void) {
@@ -60,7 +61,7 @@ export class Ball {
     if (this.size === 2 && touch) { if (this.nudge <= 0) gm.emit('chime', { note: -12, far: false, level: .35 }); this.nudge = 1.4; } this.nudge -= dt;
     const p = this.rest.clone(); let r = this.r, tall = 1;
     if (this.t >= 0) {
-      this.t += dt / FLIGHT; const t = Math.min(1, this.t), side = t * (1 - t) ** 3; p.lerpVectors(this.from, this.goal, t).addScaledVector(this.kick, side * 2.2); p.y += 4 * HIGH * sigma(this.at0.x) * t * (1 - t);
+      this.t += dt / this.flight; const t = Math.min(1, this.t), side = t * (1 - t) ** 3; p.lerpVectors(this.from, this.goal, t).addScaledVector(this.kick, side * 2.2); p.y += 4 * this.high * sigma(this.at0.x) * t * (1 - t);
       const roll = V(this.goal.x - this.from.x, 0, this.goal.z - this.from.z).normalize(); this.spin.premultiply(new THREE.Quaternion().setFromAxisAngle(V().crossVectors(Y, roll), dt * 5));
       if (this.t >= 1) { // it has come down in the smaller town, and so the one from the larger town has come down here
         this.t = -1; this.size++; this.r *= RATIO; r = this.r; this.rest.copy(this.goal).applyMatrix4(G(1)); p.copy(this.rest); const q = G(1); this.spin.premultiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(q))); this.since = 0; this.squash = 1; this.hop = 1;
