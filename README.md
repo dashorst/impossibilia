@@ -115,6 +115,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/hands.mjs` | Keyboard, mouse and pictures over HTTP, for a player who has never seen the game. Time stands still between turns. |
 | `tools/plates.mjs` | Makes the pictures of the places for the folio, and how each is cut into the cards that lie in the page. |
 | `tools/shot.mjs`, `tools/video.mjs`, `tools/record.mjs` | Pictures, film and sound. |
+| `tools/trailer.mjs` | The trailer: films the shots in `tools/trailer/shots.js` step by step with their sound, plays the score and puts it all together. |
 
 ## Licence
 
