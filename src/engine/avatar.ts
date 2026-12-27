@@ -193,7 +193,7 @@ export class Avatar {
         p.addScaledVector(d, -k * .5); q.addScaledVector(d, k * .5);
         const o = this.sp[i - 2], e = p.clone().sub(o), m = e.length(), open = 1.84 * L; if (m < open) { if (m < .1 * L) e.copy(this.fwd).negate(); const c = (open - m) * .5 / Math.max(e.length(), 1e-6); p.addScaledVector(e, c); if (i > 2) o.addScaledVector(e, -c); }   // steel: it bows, and does not fold
       }
-      const g = p.clone().sub(this.hip), hh = g.dot(up); const lie = this.floor[i] + .03 * s; if (hh < lie) p.addScaledVector(up, lie - hh); g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
+      const g = p.clone().sub(this.hip), hh = g.dot(up); const lie = this.floor[i] + .03 * s; if (hh < lie) { p.addScaledVector(up, lie - hh); const thrown = p.clone().sub(this.so[i]).dot(up); if (thrown > 0) this.so[i].addScaledVector(up, thrown); } /* what comes up under it, like the seat of a bench, lifts it and does not throw it */ g.addScaledVector(up, -hh); const gl = g.length(), R = (.2 + .1 * Math.max(0, 1 - hh / s)) * s; if (gl < R && hh < 1.15 * s) p.addScaledVector(g, (R - gl) / Math.max(gl, 1e-4)); }
     const pa = this.tape.geometry.attributes.position as THREE.BufferAttribute, na = this.tape.geometry.attributes.normal as THREE.BufferAttribute;
     let last = side; for (let i = 0; i < TAIL; i++) {
       const p = this.sp[i], d = this.sp[Math.min(TAIL - 1, i + 1)].clone().sub(this.sp[Math.max(0, i - 1)]).normalize(), low = 1 - THREE.MathUtils.smoothstep((p.clone().sub(this.hip).dot(up) - this.floor[i]) / s, .04, .3);
