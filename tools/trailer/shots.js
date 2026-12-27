@@ -77,19 +77,31 @@ SHOTS.meadow = { w: 5, secs: 5, pre: 2, log: [],
   init(g) { film(g); const { at } = g.world; g.script = (gm) => { const { u } = at.locate(gm.walker.pos, gm.walker.up), q = at.point(u + .06, at.lane(u + .06)); return { wish: flat(gm.walker, q.sub(gm.walker.pos)).normalize() }; }; pass(g, 1.6); { const { u } = at.locate(g.walker.pos, g.walker.up), q = at.point(u + .19, at.lane(u + .19) - 2.3), w = g.world.debug.wicks[0]; g.world.debug.nests[0].copy(q); w.pos.copy(q); w.up.copy(g.walker.up); w.first = true; w.met = 0; } },
   step(g, t, dt) { const k = smooth(.6, 4, t), o = g.orbit; eye(g, 6 * (80 / 6) ** k, .12 + .3 * k); if (t < .8) turn(o, g.walker.fwd, 1 - Math.exp(-dt * 3)); else o.dir.applyAxisAngle(o.up, -dt * .78 * smooth(1.2, 2.6, t) * (1 - .7 * smooth(4, 5, t))); if (Math.abs(t % .5) < dt) { const q = g.world.at.locate(g.walker.pos, g.walker.up); this.log.push([+t.toFixed(1), +q.u.toFixed(2), +q.v.toFixed(1), +(q.v - g.world.at.lane(q.u)).toFixed(1), +(q.v - g.world.at.brook(q.u)).toFixed(1)]); } } };
 
-// A ball is kicked down into the small town in the bay. Behind them, on the same terrace of the same town four times as large, it is kicked as well, and that one comes down beside them. Then out of it all, until there is a town in every town.
-// The eye looks at where the large one comes from, from the first picture to the last, and only goes back and up.
-SHOTS.town = { w: 6, secs: 5, pre: 1, log: [], KICK: .5, AIR: 2.75, FAR: 25, HIGH: 10.5, TILT: 8.5, LENS: 57,
-  init(g) { film(g); g.update(1 / 60); const V = this.V = g.walker.pos.constructor, { ball, at, street, G } = g.world.debug, spot = (x, z) => at(x, z, street(x)); this.ball = ball; ball.watch = () => {}; /* there is less time than in the game, and so it does not go as high; and the large one is to be seen all the way */ ball.flight = this.AIR; ball.high = 4.6; ball.choose = () => ({ x: 101, z: 2.4 }); const p = spot(97.3, 3.1), to = ball.place.sub(p).setY(0).normalize(); g.put(p, to, new V(0, 1, 0));
-    /* the cat has come to watch */ g.world.debug.cat.x = 99.6; g.world.debug.cat.dir = -1; const me = ball.place; this.away = me.clone().applyMatrix4(G(1)).sub(me).setY(0).normalize(); g.orbit.dir.copy(this.away); const was = g.world.camera.bind(g.world); g.world.camera = (gm, dt) => { was(gm, dt); this.look(gm, dt); }; },
-  look(g, dt) { const V = this.V, k = g.walker, c = g.orbit.cam, t = this.t ?? -1, up = new V(0, 1, 0), a = smooth(.3, 3.3, t), x = Math.min(1, Math.max(0, (t - 2.5) / 2.5)), b = (Math.exp(2.6 * x * x * (3 - 2 * x)) - 1) / (Math.exp(2.6) - 1), chest = k.pos.clone().addScaledVector(k.up, 1.2 * k.scale), e = this.at ??= chest.clone(); e.lerp(chest, 1 - Math.exp(-dt * 10));
-    // back and up from beside them, and from there over the middle of it all
-    const far = 4.6 * (this.FAR / 4.6) ** a, high = .9 * (this.HIGH / .9) ** a, tilt = (7 + (this.TILT - 7) * a) / 57.3, from = e.clone().addScaledVector(this.away, -far).addScaledVector(up, high), to = from.clone().addScaledVector(this.away, Math.cos(tilt) * far).addScaledVector(up, -Math.sin(tilt) * far), top = this.away.clone().multiplyScalar(-104).addScaledVector(up, 92);
-    c.position.copy(from.lerp(top, b)).addScaledVector(up, this.ball.shake > .02 ? Math.sin(g.time * 55) * this.ball.shake * .045 : 0); c.up.copy(up); c.lookAt(to.lerp(new V(), b)); c.fov = 46 + (this.LENS - 46) * a; c.updateMatrixWorld(); },
+// Somebody kicks a ball out of the town. The eye goes with it, ever faster, comes round until it looks back at it, and lands with it in the next town: there they stand as they stood, as large in the picture, and the ball that comes down behind them is four times as large.
+// It is one flight from a place to the same place under G(-1). Half way everything is multiplied by G, so that the eye arrives at the walker themselves and not at one of their copies: nobody can see that, for the world is the same.
+SHOTS.town = { w: 6, secs: 5, pre: 1, log: [], KICK: .5, AIR: 3, ARC: 4.5, BACK: 5.6, OUT: 1.5,
+  init(g) { film(g); g.wonder = () => {}; /* its ring would run over them */ g.update(1 / 60); const V = this.V = g.walker.pos.constructor, { ball, at, street, G } = g.world.debug, spot = (x, z) => at(x, z, street(x)), up = this.up = new V(0, 1, 0); this.ball = ball; ball.watch = () => {}; ball.flight = this.AIR; ball.high = this.ARC; ball.choose = () => ({ x: 100.4, z: 1.35 });
+    /* and the gate is where the eye goes by */ { const gate = g.world.gate.spec, was = gate.copies; gate.copies = (gm) => was(gm).map((m) => m.clone().setPosition(0, -1e5, 0)); }
+    const me = ball.place, p = spot(97.3, 3.1), to = me.clone().sub(p).setY(0).normalize(); g.put(p, to, up.clone()); const s = this.s = g.walker.scale;
+    /* the cat has come to watch */ g.world.debug.cat.x = 99.6; g.world.debug.cat.dir = -1;
+    this.away = me.clone().applyMatrix4(G(1)).sub(me).setY(0).normalize(); this.stand = me.clone().addScaledVector(to, -.5 * s).addScaledVector(up, 1.05 * s); this.G = G; g.orbit.dir.copy(this.away);
+    const u = this.u = {}; g.world.scene.traverse((o) => { const q = o.material?.uniforms; for (const n of ['uUnit', 'uSunDir', 'uW']) u[n] ??= q?.[n]; if (o.material?.blendAlpha === .74) o.visible = false; /* the water that leaps from town to town would cross the picture right before the ball */ });
+    const was = g.world.camera.bind(g.world); g.world.camera = (gm, dt) => { was(gm, dt); this.look(gm); }; },
+  /** The time of the flight: 0 when the ball is kicked and 1 when it has come down. */
+  at() { return ((this.t ?? -1) - this.KICK) / this.AIR; },
+  /** How far the ball is by then. It is slow at first, for the eye to come along, and slow at the end, for to those who see it come it is four times as fast. */
+  way(T) { const [a, b] = [.6, .45]; return T + T * (1 - T) * ((a - 1) * (1 - T) - (b - 1) * T); },
+  look(g) { const { up, s, ball } = this, c = g.orbit.cam, T = this.at(), k = 4 ** -smooth(.08, 1.03, T), out = Math.sin(Math.PI * smooth(-.04, 1.03, T)), dir = this.away.clone().applyAxisAngle(up, -Math.PI / 2 * smooth(.02, .85, T)), there = this.stand.clone().applyMatrix4(this.G(-1)), D = this.BACK * k * (1 + this.OUT * out), H = D * (.2 + .16 * out);
+    // it looks at them, then at the ball, and at them again
+    const e = this.stand.clone().lerp(there, smooth(.3, .6, T)), w = smooth(-.07, .2, T) * (1 - smooth(.76, 1, T)); if (!ball.size) e.lerp(ball.middle, w);
+    const p = e.clone().addScaledVector(dir, -D).addScaledVector(up, H); let unit = s * k; this.past = T > .5; if (this.past) { const m = this.G(1); p.applyMatrix4(m); e.applyMatrix4(m); unit *= 4; } p.addScaledVector(up, ball.shake > .02 ? Math.sin(g.time * 55) * ball.shake * .045 : 0);
+    c.position.copy(p); c.up.copy(up); c.lookAt(e.addScaledVector(up, D * (this.past ? 4 : 1) * .13 * smooth(.72, .9, T) * (1 - smooth(.9, 1.06, T)))) /* a little up while the ball comes down */; c.fov = 46 + 10 * out; const q = unit / this.u.uUnit.value; this.u.uUnit.value = unit; c.near *= q; c.far *= q; c.updateProjectionMatrix(); c.updateMatrixWorld(); },
+  // G is a quarter turn as well, and the sun has to go along with it for the last picture to be the first
+  cam() { const a = Math.PI / 2 * ((this.past ? 1 : 0) - smooth(.1, .8, this.at())); this.u.uSunDir.value.applyAxisAngle(this.up, a); this.u.uW.value.set(Math.cos(a), Math.sin(a), 0, 0); },
   step(g, t, dt) { this.t = t; const b = this.ball, k = g.walker, d = b.place.sub(k.pos).setY(0), kicked = b.flying || b.size > 0, V = this.V; if (kicked && this.t0 === undefined) { this.t0 = t; this.log.push(['kick', +t.toFixed(2)]); } if (b.size && this.t1 === undefined) { this.t1 = t; this.log.push(['lands', +t.toFixed(2)]); }
-    const left = this.KICK - t, far = (d.length() - .6 * k.scale) / k.scale; g.script = () => ({ wish: kicked || far / 3.1 < left ? new V() : d.clone().normalize() });
-    if (b.flying && Math.abs(t % .25) < dt) { const q = b.middle.applyMatrix4(g.world.debug.G(1)).project(g.orbit.cam); this.log.push([+t.toFixed(1), +q.x.toFixed(2), +q.y.toFixed(2)].join(' ')); }
-    eye(g, Math.max(4.6, g.orbit.cam.position.distanceTo(k.pos)), .3); } };
+    if (b.flying) b.flight = dt / Math.max(1e-6, this.way(this.at()) - b.t); const left = this.KICK - .1 - t, far = (d.length() - .6 * k.scale) / k.scale; g.script = () => ({ wish: kicked || far / 3.1 < left ? new V() : d.clone().normalize() }); if (kicked) k.vel.multiplyScalar(Math.exp(-dt * 12)); /* they look round */ if (b.size) k.fwd.applyAxisAngle(this.up, -1.9 * (smooth(.35, 1.05, t - this.t1) - smooth(.35, 1.05, t - dt - this.t1)));
+    if (Math.abs(t % .25) < dt && t > 0) { const q = b.middle, c = g.orbit.cam; if (this.past && b.flying) q.applyMatrix4(this.G(1)); const l = q.distanceTo(c.position), r = (this.past ? 4 : 1) * .355 / l; q.project(c); this.log.push([+t.toFixed(2), +q.x.toFixed(2), +q.y.toFixed(2), +r.toFixed(3), ...(t < .8 || t > 4.7 ? k.pos.clone().addScaledVector(this.up, 1.2 * k.scale).sub(this.stand).toArray().map((v) => +v.toFixed(2)) : [])].join(' ')); }
+    eye(g, 5, .3); } };
 
 // Along a street, up a tower without a halt, and out on the street that was the ceiling, in one go. The eye stays with them: upright at first, while they walk up a wall, and then it comes round until the wall is the ground, and once more at the top.
 SHOTS.city = { w: 4, secs: 8, pre: 2, log: [], TOWER: 10, SIDE: 1, SWING: 1,
@@ -140,7 +152,7 @@ window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible world
 /** And how it ends. */
 window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Directed by Martijn Dashorst. Made by Claude, an AI.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
-window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
+window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.5, 35.5];
 /** When a tile is picked up. */
 window.TILE = 36.45;
 
