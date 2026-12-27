@@ -86,22 +86,24 @@ SHOTS.town = { w: 6, secs: 5, pre: 1, log: [], KICK: .5, AIR: 2.75,
     const go = .95 * smooth(.35, .8, t) * (1 - .72 * smooth(1, 1.7, t)) + 1.2 * smooth(3.2, 4.1, t), low = .14 + .32 * smooth(.7, 2.4, t) + .24 * smooth(3.2, 4.4, t);
     // the eye looks up a little after the ball for as long as it is on its way there
     const c = o.cam, m = b.middle, f = m.clone().sub(c.position), high = Math.atan2(f.y, Math.hypot(f.x, f.z)), up = kicked && !b.size ? smooth(0, .25, t - this.t0) * (1 - smooth(.45, .75, b.t)) : 0, want = low + (Math.max(.05, Math.min(low, .33 - high)) - low) * up; this.pitch = this.pitch === undefined ? low : this.pitch + (want - this.pitch) * (1 - Math.exp(-dt * 7)); eye(g, (t < -.5 ? 4.4 : o.dist) * Math.exp(go * dt), this.pitch);
-    // from beside them, so that the ball lies before their feet and not behind them, and round to the bay as it flies
-    const a = 1.05 * (1 - smooth(.25, 1.15, t)), d2 = k.pos.clone().setY(0).normalize().multiplyScalar(-Math.cos(a)).addScaledVector(this.along, Math.sin(a)); turn(o, d2, t < -.5 ? 1 : 1 - Math.exp(-dt * 8)); if (b.flying) { const q = m.clone().project(c); if (Math.abs(t % .2) < dt) this.log.push([+t.toFixed(1), +q.x.toFixed(2), +q.y.toFixed(2), +o.dist.toFixed(1)].join(' ')); } } };
+    // from their right, so that the ball lies before their feet; then round after the ball, until it is looked after and no further, or it would turn back in the picture
+    const a = .3 * (1 - smooth(3.3, 4.8, t)) + .78 * (1 - smooth(.35, 1.4, t)), d2 = k.pos.clone().setY(0).normalize().multiplyScalar(-Math.cos(a)).addScaledVector(this.along, -Math.sin(a)); turn(o, d2, t < -.5 ? 1 : 1 - Math.exp(-dt * 8)); if (b.flying) { const q = m.clone().project(c); if (Math.abs(t % .2) < dt) this.log.push([+t.toFixed(1), +q.x.toFixed(2), +q.y.toFixed(2), +o.dist.toFixed(1)].join(' ')); } } };
 
-// Off the board and out of the picture below, some of the way down with them, and into the same picture from above, onto the same board.
-SHOTS.city = { w: 4, secs: 8, pre: 3, log: [], SIDE: -1, FALL: 2.7, BACK: 4.6,
-  init(g) { film(g); const V = this.V = g.walker.pos.constructor, up = this.up = g.walker.up.clone(), d = this.d = new V(0, 0, 1), p = this.p = g.world.leads(g).fall.clone(); g.put(p.clone().addScaledVector(d, -1.5).addScaledVector(up, .2), d, up); g.script = () => ({ wish: new V() }); this.jumped = false;
-    const was = g.world.camera?.bind(g.world); g.world.camera = (gm, dt) => { was?.(gm, dt); this.look(gm); }; },
-  /** Wherever they are, the board that is nearest to them. */
-  board(g) { const L = 40, q = this.p.clone(); for (const a of ['x', 'y', 'z']) q[a] += L * Math.round((g.walker.pos[a] - q[a]) / L); return q; },
-  look(g) { const t = this.t ?? -1; if (t > this.FALL && t < this.BACK) return; const V = this.V, c = g.orbit.cam, x = new V(1, 0, 0), b = this.board(g), k = smooth(this.BACK + 1.2, 8, t); c.position.copy(b).addScaledVector(x, this.SIDE * (6.8 - .8 * k)).addScaledVector(this.up, 1.1).addScaledVector(this.d, 1.9); c.up.copy(this.up); c.lookAt(b.clone().addScaledVector(this.up, 1).addScaledVector(this.d, 1.2)); c.fov = 50; c.near = .1; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.orbit.target.copy(b); },
-  pace(t) { return this.air ? t < this.FALL ? 1 : t < this.BACK ? .6 : .36 : 1; },
-  // in the air there is nothing but the rain
-  after(g, t, dt) { this.hush = (this.hush ?? 1) + ((this.air ? 0 : 1) - (this.hush ?? 1)) * (1 - Math.exp(-dt * (this.air ? 14 : 5))); for (const [k, b] of Object.entries(audio.buses)) b.gain.value *= k === 'rain' ? .45 + .55 * this.hush : this.hush; },
-  step(g, t, dt) { this.t = t; const V = this.V, k = g.walker, o = g.orbit; if (t > .1 && !this.jumped) g.script = () => { const go = k.pos.clone().sub(this.board(g)).dot(this.d) > 1.7; if (go) this.jumped = true; return { wish: this.d.clone(), jump: go }; }; else if (this.jumped) g.script = () => ({ wish: k.grounded || k.airTime > .35 ? new V() : this.d.clone() });
-    if (this.jumped && !k.grounded && !this.air && !this.t1) { this.air = true; this.t0 = t; this.log.push(['off', +t.toFixed(2)]); } if (this.air && k.grounded) { this.air = false; this.t1 = t; this.log.push(['down', +t.toFixed(2)]); }
-    eye(g, 6.4, 1.08); turn(o, this.d, 1 - Math.exp(-dt * 4)); if (t > 7) g.print = 'ink'; } };
+// Along a street, up a tower without a halt, and out on the street that was the ceiling, in one go. The eye stays with them: upright at first, while they walk up a wall, and then it comes round until the wall is the ground, and once more at the top.
+SHOTS.city = { w: 4, secs: 8, pre: 2, log: [], TOWER: 10, SIDE: 1, SWING: 1,
+  init(g) { film(g); const V = this.V = g.walker.pos.constructor, D = g.world.debug, T = D.towers[this.TOWER], M = D.F[T.r][T.k], col = (i) => new V().setFromMatrixColumn(M, i); this.ahead = col(0).multiplyScalar(this.SIDE); this.up = col(1); this.out = col(2).multiplyScalar(this.SWING); this.foot = new V(T.x - this.SIDE * 1.1, 0, 3.75).applyMatrix4(M); this.eye = null;
+    g.put(new V(T.x - this.SIDE * 14.1, .1, 3.75).applyMatrix4(M), this.ahead.clone(), this.up.clone());
+    // one tile is left, and it is on their way up
+    { const q = g.world.tesserae[0]; q.p.copy(this.foot).addScaledVector(this.up, 7.4).addScaledVector(this.out, .55); q.up = this.ahead.clone().negate(); g.tileState[0].got = false; g.tileState[0].t = 0; }
+    // straight on: against the tower, up it, and a few steps on the street overhead
+    g.script = () => { const on = g.walker.up.dot(this.up); return { wish: on > .7 ? this.ahead.clone().multiplyScalar(.93) : on > -.7 && this.t2 === undefined ? this.up.clone() : this.t - (this.t2 ?? this.t) < .75 ? this.ahead.clone().negate() : new V() }; };
+    const was = g.world.camera?.bind(g.world); g.world.camera = (gm, dt) => { was?.(gm, dt); this.look(gm, dt); }; },
+  look(g, dt) { const V = this.V, k = g.walker, L = 40, near = (q, p) => { for (const a of ['x', 'y', 'z']) q[a] += L * Math.round((p[a] - q[a]) / L); return q; }, chest = k.pos.clone().addScaledVector(k.up, 1.1), foot = near(this.foot.clone(), k.pos), high = k.pos.clone().sub(foot).dot(this.up), n = this.ahead.clone().negate(), { up, out } = this, t = this.t ?? -2, end = this.t2 === undefined ? 0 : t - this.t2;
+    // how far it has come round with them: a quarter by the time they are half way up, for right behind somebody who begins to climb is under the street; and the other quarter once they step off
+    const wall = k.up.dot(up) > .7 ? 0 : Math.PI / 2 * smooth(-1, 5.6, high), over = this.t3 === undefined ? 0 : smooth(0, 1.7, t - this.t3), turn = wall + Math.PI / 2 * over, c = Math.cos(wall), s = Math.sin(wall), D = 3.9 + .8 * (this.t2 === undefined ? smooth(3, 6, high) : 1), off = n.clone().multiplyScalar(c * D + s * 1.3).addScaledVector(up, c * 1 - s * D).addScaledVector(out, .9 + 2 * smooth(1, 5, high)) /* a little beside them, or they would stand before the tile */, last = up.clone().multiplyScalar(-1.7).addScaledVector(out, 6.4 + 1.2 * smooth(1, 3, end)).addScaledVector(n, 1.8); off.lerp(last, over);
+    const e = this.eye ??= { at: chest.clone(), v: new V(), off: off.clone(), turn }; near(e.at, chest); if (high > 8 && k.up.dot(up) < .7) this.t3 ??= t; { const w = 8; e.v.addScaledVector(chest.clone().sub(e.at), w * w * dt).multiplyScalar(1 / (1 + 2 * w * dt)); e.at.addScaledVector(e.v, dt); } const q = 1 - Math.exp(-dt * 5); e.off.lerp(off, q); e.turn += (turn - e.turn) * q;
+    const o = g.orbit, cam = o.cam, crown = up.clone().multiplyScalar(Math.cos(e.turn)).addScaledVector(n, Math.sin(e.turn)); cam.position.copy(e.at).add(e.off); cam.up.copy(crown); cam.lookAt(e.at.clone().addScaledVector(crown, .25 + 1.1 * smooth(.8, 2.4, end))); cam.fov = 50 + 8 * smooth(.3, 2, end); cam.near = .08; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); o.target.copy(e.at); o.up.copy(crown); },
+  step(g, t, dt) { this.t = t; const on = g.walker.up.dot(this.up), now = on > .7 ? 0 : on > -.7 ? 1 : 2; if (now !== this.was) { this.was = now; this.log.push([['street', 'tower', 'overhead'][now], +t.toFixed(2)]); if (now === 2) this.t2 ??= t; } if (g.tileState[0].got && !this.has) { this.has = true; this.log.push(['tile', +t.toFixed(2)]); } eye(g, 5.4, .2); if (t > 7.2) g.print = 'ink'; } };
 
 // The City is one of ten prints on a page, and the walker a drawing between them. At the end into another one.
 SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [],
@@ -137,16 +139,18 @@ window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible world
 window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Directed by Martijn Dashorst. Made by Claude, an AI.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
 window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
+/** When a tile is picked up. */
+window.TILE = 34.38;
 
 /*
  * The score: one tune in quavers from the first picture to the last. A phrase, its answer, its slower self below, its mirror above and chords over it, in A, by way of D and E back to A an
- * octave higher. In the fall the bass is gone and everything else goes up; with the board it is there again. On the bench the same tune takes its time.
+ * octave higher. Up the tower the bass is gone and everything else goes up; with the ground it is there again. On the bench the same tune takes its time.
  */
 window.SCORE = (a, c) => a.on('score', () => {
-  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, OFF = 31.27, DOWN = 35.5, REST = 45.5, END = 58.5;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, UP = 32.5, DOWN = 35.5, REST = 45.5, END = 58.5;
   const glass = (m, t, len, vol, pan = 0) => a.tone(hz(m), t, len, vol, { fm: [3.01, .5], pan, wet: .8, dry: .35 }), pluck = (m, t, len, vol, pan = 0) => { a.tone(hz(m), t, len, vol, { type: 'triangle', pan, wet: .5, dry: .5 }); a.tone(hz(m) * 2.001, t, len * .4, vol * .3, { pan, wet: .4 }); }, reed = (m, t, len, vol, pan = 0, attack = .5) => { a.tone(hz(m), t, len, vol, { type: 'triangle', attack, pan, wet: .8, dry: .3 }); a.tone(hz(m) * 1.003, t, len, vol * .7, { attack: attack * 1.2, pan: -pan, wet: .8, dry: .3 }); };
   // from, to, the root, and what sings: the tune, its slower self, its mirror, the high one, the bass, the chords
-  const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 15, 45, 'tune slow mirror bass high'], [15, 20, 50, 'tune slow mirror bass high'], [20, 25, 52, 'tune slow mirror bass high chords'], [25, 31, 57, 'tune slow mirror bass high chords'], [31, DOWN, 57, 'tune slow mirror high chords lift'], [DOWN, REST, 57, 'tune slow mirror bass high chords'], [REST, END, 57, 'calm slow']];
+  const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 15, 45, 'tune slow mirror bass high'], [15, 20, 50, 'tune slow mirror bass high'], [20, 25, 52, 'tune slow mirror bass high chords'], [25, UP, 57, 'tune slow mirror bass high chords'], [UP, DOWN, 57, 'tune slow mirror high chords lift'], [DOWN, REST, 57, 'tune slow mirror bass high chords'], [REST, END, 57, 'calm slow']];
   let b = 0; for (const [from, to, root, all] of parts) { const has = (w) => all.includes(w), up = root + 12, first = b, n = Math.round((to - from) / L), low = root > 52 ? root - 12 : root; if (has('bass')) reed(low - (low > 45 ? 12 : 0), from, to - from + .5, .06, 0, .06);
     for (let i = 0; i < n; i++, b++) { const t = from + i * L, bar = b >> 3, T = bar % 4 === 2 ? N : M, d = T[b % 8], k = Math.max(0, (t - 20) / 16);
       if (has('calm')) { if (b % 2 === 0) glass(at(up, T[(b >> 1) % 8]), t, L * 8, .06, -.3); if (b % 8 === 0) { reed(at(low - 12, [0, 3, 1, 4][bar % 4]), t, 4.4, .05, 0, .5); for (const q of [0, 2, 4]) glass(at(up, T[(b >> 1) % 8] + q), t + .02, L * 10, .02, (q - 2) * .3); } }
@@ -157,10 +161,10 @@ window.SCORE = (a, c) => a.on('score', () => {
       if (has('bass') && b % 2 === 0) reed(at(low - (low > 45 ? 12 : 0), (b >> 1) % 5), t, L * 3, .042, 0, .02);
       if (has('chords') && b % 4 === 0) for (const q of [0, 2, 4]) glass(at(up, d + q), t, L * 6, .026 * (1 + Math.min(.6, k * .6)), (q - 2) * .3);
       if (has('lift')) { glass(at(up + 12, d), t + L / 2, L * 3, .03, .4); if (b % 4 === 2) for (const q of [0, 2, 4]) glass(at(up + 12, d + q), t, L * 6, .014, (2 - q) * .3); } } }
-  // the air goes by for as long as they fall
-  { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = a.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(260, OFF); f.frequency.exponentialRampToValueAtTime(1500, DOWN); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(.0005, OFF); g.gain.exponentialRampToValueAtTime(.08, DOWN - .1); g.gain.linearRampToValueAtTime(0, DOWN + .05); s.connect(f).connect(g).connect(c.destination); s.start(OFF); s.stop(DOWN + .1); }
   for (let i = 0; i < 10; i++) glass(at(69, i), DOWN + i * .0625, 5, .022, (i % 2 ? 1 : -1) * .4); reed(33, DOWN, 6, .1, 0, .02);   // and there is the ground
   for (const [i, m] of [33, 45, 57, 64, 69, 73, 76, 81].entries()) glass(m, END + i * .05, 6, .045, (i - 3.5) * .15); reed(33, END, 5, .09, 0, .02);
+  // the tile, light and quick
+  [0, 2, 4, 7].forEach((d, i) => glass(at(81, d), TILE + i * .06, 2.4, .034, .2 - i * .15));
   // and every find rings, a step higher each time
   FINDS.forEach((t, i) => { glass(at(69, i), t, 5, .055, .1); glass(at(69, i) + 12, t + .09, 4, .03, -.2); glass(at(69, i + 2), t + .18, 4, .026, .3); });
   const g = a.out.gain; g.cancelScheduledValues(0); g.setValueAtTime(.8, 0);
