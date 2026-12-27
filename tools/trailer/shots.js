@@ -132,7 +132,7 @@ window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible world
   [20.5, 24.7, 'To cross a meadow that has only one side.'], [25.5, 29.7, 'To leave a town, and find it inside itself.'], [31, 37, 'To discover that down is merely a matter of perspective.'],
   [46.3, 48.5, 'Give in to the vibes.'], [48.8, 51, 'Embrace the exponentials.'], [51.3, 53.5, 'Enjoy the scenery.'], [54.6, 57.4, 'And relax.']];
 /** And how it ends. */
-window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Made by Claude, an AI. Steered and played by a human.'];
+window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Directed by Martijn Dashorst. Made by Claude, an AI.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
 window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
 
