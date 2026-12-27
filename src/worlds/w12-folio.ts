@@ -36,6 +36,8 @@ const LANE = -3, GLASS = 1.85, BEGIN = 6.1, /** Half as wide as the glass. */ RO
 const RIM = .7, TALL = 2;
 /** How far the eye is off the page, and off a screen that stands upright, and how much of the table is seen beside it. */
 const OVER = 10.5, TALLER = 14, OUT = 1.2, /** It looks at it from a little above, in radians. */ LEAN = .2;
+/** How long a dash of the line behind them is, how much paper there is between two, and how many there are before the oldest goes. */
+const DASH = .26, BARE = .2, DASHES = 900;
 /** Seconds it takes to go into a print, and how far within its edge that begins. */
 const FALL = 1.15, EDGE = .22;
 
@@ -126,6 +128,10 @@ export function folioWorld(game: Game): World {
   // a stroke under the language it is written in, and one that grows under whoever stands on another
   const under = TONGUES.map((q) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, .045).rotateX(-Math.PI / 2).translate(.5, 0, 0), inkMaterial(ws, { color: '#a5482c', grain: 0, hatch: 0, solid: true })); const n = 4; o.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); o.geometry.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => i % 4 === 3 ? -1 : i % 4 ? 0 : .9), 4)); o.position.set(q.x, .02, -q.up + .16); o.userData.noShadow = true; scene.add(o); return { q, o, t: 0 }; });
 
+  // where they have walked since they came in: a dotted line in red ink, as on a map. The next time the page is clean again
+  const trace = (() => { const g = new THREE.PlaneGeometry(DASH, .08).rotateX(-Math.PI / 2), n = 4; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => i % 4 === 3 ? -1 : i % 4 ? 0 : .9), 4)); const o = new THREE.InstancedMesh(g, inkMaterial(ws, { color: '#b5381f', grain: 0, hatch: 0, solid: true, finish: 's.ink = 0.;' }), DASHES); o.name = 'trace'; o.count = 0; o.frustumCulled = false; o.userData.noShadow = true; scene.add(o); return { o, n: 0, last: V(NaN) }; })();
+  const mark = (at: THREE.Vector3) => { const t = trace, step = DASH + BARE, d = at.clone().sub(t.last).setY(0); let l = d.length(); if (!(l < 3)) { t.last.copy(at).setY(0); return; } d.divideScalar(l || 1); while (l > step) { l -= step; const p = t.last.clone().addScaledVector(d, DASH / 2); t.last.addScaledVector(d, step); if (printAt(p, -.15) || Math.hypot(p.x - LANE, -p.z - GLASS) < ROUND + .2) continue; t.o.setMatrixAt(t.n % DASHES, new THREE.Matrix4().makeRotationY(Math.atan2(-d.z, d.x)).setPosition(p.x, .018, p.z)); t.n++; t.o.count = Math.min(t.n, DASHES); t.o.instanceMatrix.needsUpdate = true; } };
+
   // ---- the glass for looking at prints, which lies on the page ----------------------------------------------------------------------
   const spec = { at: V(LANE, .05, -(GLASS - 1.34)), into: INTO.clone(), up: UP.clone(), r: ROUND, mid: 1.34, cover: NONE, free: true, one: true, seen: { at: V(LANE, 6.8, -BEGIN), into: INTO.clone(), up: UP.clone() } };
   { const q = new Geo(7); q.paint({ color: '#c79a4a', vary: 0, collide: false, rough: .28 }); leaning(q, spec.at, INTO, UP, () => { roundFrame(q, spec.r, spec.mid, .17, .16); q.with({ color: '#7d5a26' }, () => { roundFrame(q, spec.r - .012, spec.mid, .045, .2); roundFrame(q, spec.r + .13, spec.mid, .05, .2); });
@@ -164,6 +170,7 @@ export function folioWorld(game: Game): World {
       const sq = 1 - press * .985; a.root.matrixAutoUpdate = false; a.root.matrix.copy(M.makeScale(1, sq, 1)).setPosition(0, .07 * press, -hop); a.root.matrixWorldNeedsUpdate = true; uniforms.uSq.value = sq;
       figure.wear(a, press > .5);
       g.orbit.follow = false; if (!gate.goes) { g.orbit.room = () => 99; g.orbit.dir.copy(INTO); g.orbit.pitch = LEAN; } world.look.lamp = .5 - .46 * press;   // on the page their lamp would be right against the paper, and so would the wall behind them
+      if (!into && !gate.goes && press > .5) mark(k.pos);
       for (const u of under) { const on = !into && !gate.goes && k.speed < .3 && Math.abs(k.pos.x - u.q.x - u.q.wide / 2) < u.q.wide / 2 + .15 && Math.abs(-k.pos.z - u.q.up - .1) < .45, mine = u.q.l === lang(); u.t = on && !mine ? u.t + dt : mine ? 0 : Math.max(0, u.t - dt * 3); if (u.t > STAND) speak(u.q.l); const s = mine || u.t > STAND ? 1 : u.t / STAND; u.o.visible = s > 0; u.o.scale.x = Math.max(.001, s * u.q.wide); }
       const near = printAt(k.pos, -.5); for (const p of prints) p.ink.value.y += ((p === near ? .12 : 0) - p.ink.value.y) * (1 - Math.exp(-dt * 6)); uniforms.uPx.value = Math.max(4.6, g.pipe.internalSize[1] / 900 * 5.6);
     },
