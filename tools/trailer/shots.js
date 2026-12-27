@@ -15,7 +15,8 @@ const eye = (g, dist, pitch) => { const o = g.orbit; o.want = o.dist = dist; o.p
 // Close behind them up the first flight, and then back until all four are in the picture: they have been round, and only ever went up.
 // The building is joined anew at every half flight, which is not to be seen from afar: at a walk they are not there yet when it ends.
 SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [],
-  init(g) { film(g); const V = this.V = g.walker.pos.constructor, D = [new V(1, 0, 0), new V(0, 0, 1), new V(-1, 0, 0), new V(0, 0, -1)], leg = g.world.route[2];
+  // what there is to find here has been found, or the tape would be laid along the whole round just then
+  init(g) { film(g); g.save.found.stair = g.world.wonders.map((w) => w.id); const V = this.V = g.walker.pos.constructor, D = [new V(1, 0, 0), new V(0, 0, 1), new V(-1, 0, 0), new V(0, 0, -1)], leg = g.world.route[2];
     // on and on: straight up a flight, and to the right on every landing
     const round = (gm) => { const p = g.world.debug.place, e = (((p.on === 'flight' ? Math.floor(p.s) : p.base) % 4) + 4) % 4, out = D[(e + 3) % 4]; return { wish: D[e].clone().addScaledVector(out, p.on === 'flight' ? -p.v * .4 : -p.q.dot(out) * 1.5).normalize() }; };
     let on = false; g.script = walkOn(g, [g.world.route[0], g.world.route[1], (gm, dt) => (on ||= !leg(gm, dt)) ? round(gm) : leg(gm, dt)]);
@@ -76,19 +77,19 @@ SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [],
     c.up.set(0, 0, -1); c.lookAt(l); c.fov = 46; c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld(); } };
 
 // Somebody sits down under the lanterns, and there is nothing left to do but look.
-SHOTS.bench = { w: 2, secs: 15, pre: 3, log: [],
+SHOTS.bench = { w: 2, secs: 18.4, pre: 3, log: [],
   init(g) { film(g); g.script = null; const V = this.V = g.walker.pos.constructor, R = g.rest, s = this.s = R.places[4], side = this.side = s.front ?? 1; this.z = new V().setFromMatrixColumn(s.m, 2).normalize().multiplyScalar(side); this.x = new V().setFromMatrixColumn(s.m, 0).normalize(); g.put(new V(-2.4, 0, side * (s.d / 2 + 1.1)).applyMatrix4(s.m), this.x.clone(), new V(0, 1, 0)); this.sat = false; },
   step(g, t, dt) { const V = this.V, k = g.walker, s = this.s, R = g.rest, at = new V(0, 0, this.side * (s.d / 2 + .5)).applyMatrix4(s.m), to = at.clone().sub(k.pos).setY(0);
     if (!this.sat) { if (t < -.6) g.script = () => ({ wish: new V() }); else if (to.length() > .2) g.script = () => ({ wish: to.clone().normalize().multiplyScalar(.75) }); else { this.sat = true; g.script = null; R.on = s; R.side = this.side; R.t = 0; R.rising = R.free = false; R.from.copy(k.pos); R.to.set(0, 0, this.side * (s.d / 2 - .2)).applyMatrix4(s.m); this.log.push(['sat', +t.toFixed(2)]); } }
-    const o = g.orbit, e = smooth(-3, 12, t); eye(g, 5.6 + 3.4 * e, .12 - .125 * e); turn(o, this.z.clone().applyAxisAngle(new V(0, 1, 0), -.7 + 2.4 * e), 1 - Math.exp(-dt * 8));   // until the moon is there as well
+    const o = g.orbit, e = smooth(-3, 14, t); eye(g, 5.6 + 3.4 * e, .12 - .125 * e); turn(o, this.z.clone().applyAxisAngle(new V(0, 1, 0), -.7 + 2.4 * e), 1 - Math.exp(-dt * 8));   // until the moon is there as well
     } };
 
 /** What stands over it, after what the game says about itself: from, to, and the line. Times are those of the whole film. */
 window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible worlds?'], [3.8, 7.6, 'To climb a staircase that never ends.'], [10.4, 14.7, 'To follow a canal downhill, back to where it began.'], [15.4, 19.7, 'To step into a drawing.'],
   [20.5, 24.7, 'To cross a meadow that has only one side.'], [25.5, 29.7, 'To leave a town, and find it inside itself.'], [31, 37, 'To discover that down is merely a matter of perspective.'],
-  [46.3, 48.7, 'Give in to the vibes.'], [49, 51.4, 'Embrace the exponentials.'], [51.7, 54.3, 'Enjoy the scenery, and relax.']];
+  [46.3, 48.5, 'Give in to the vibes.'], [48.8, 51, 'Embrace the exponentials.'], [51.3, 53.5, 'Enjoy the scenery.'], [54.6, 57.4, 'And relax.']];
 /** And how it ends. */
-window.ENDS_WITH = [54.8, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Made by Claude, an AI. Steered and played by a human.'];
+window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Made by Claude, an AI. Steered and played by a human.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
 window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
 
@@ -97,7 +98,7 @@ window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
  * octave higher. In the fall the bass is gone and everything else goes up; with the board it is there again. On the bench the same tune takes its time.
  */
 window.SCORE = (a, c) => a.on('score', () => {
-  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, OFF = 31.27, DOWN = 35.5, REST = 45.5, END = 55;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, OFF = 31.27, DOWN = 35.5, REST = 45.5, END = 58.5;
   const glass = (m, t, len, vol, pan = 0) => a.tone(hz(m), t, len, vol, { fm: [3.01, .5], pan, wet: .8, dry: .35 }), pluck = (m, t, len, vol, pan = 0) => { a.tone(hz(m), t, len, vol, { type: 'triangle', pan, wet: .5, dry: .5 }); a.tone(hz(m) * 2.001, t, len * .4, vol * .3, { pan, wet: .4 }); }, reed = (m, t, len, vol, pan = 0, attack = .5) => { a.tone(hz(m), t, len, vol, { type: 'triangle', attack, pan, wet: .8, dry: .3 }); a.tone(hz(m) * 1.003, t, len, vol * .7, { attack: attack * 1.2, pan: -pan, wet: .8, dry: .3 }); };
   // from, to, the root, and what sings: the tune, its slower self, its mirror, the high one, the bass, the chords
   const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 15, 45, 'tune slow mirror bass high'], [15, 20, 50, 'tune slow mirror bass high'], [20, 25, 52, 'tune slow mirror bass high chords'], [25, 31, 57, 'tune slow mirror bass high chords'], [31, DOWN, 57, 'tune slow mirror high chords lift'], [DOWN, REST, 57, 'tune slow mirror bass high chords'], [REST, END, 57, 'calm slow']];
