@@ -7,7 +7,7 @@ const walkOn = (g, legs, run = () => false) => { let i = 0; const V = g.walker.p
 /** Lets the game go on by itself, without a picture. */
 const pass = (g, secs, until) => { for (let i = 0; i < secs * 60 && !until?.(); i++) g.update(1 / 60); };
 /** Nothing to pick up, no mark round whoever is far off, and an eye that goes where it is told. */
-const film = (g) => { const o = g.orbit; o.intro = 0; o.follow = false; g.world.mark = false; g.tileState.forEach((s) => { s.got = true; s.t = 1; }); g.quiet = g.stuck = -1e6; o.show = () => {}; };
+const film = (g) => { const o = g.orbit; o.intro = 0; o.centre = () => o.overview; /* the shots were laid out with this */ o.follow = false; g.world.mark = false; g.tileState.forEach((s) => { s.got = true; s.t = 1; }); g.quiet = g.stuck = -1e6; o.show = () => {}; };
 /** Turns the eye to look along d, by part k of what is left. */
 const turn = (o, d, k = 1) => { const q = d.clone().addScaledVector(o.up, -d.dot(o.up)).normalize(), a = Math.atan2(o.dir.clone().cross(q).dot(o.up), o.dir.dot(q)); o.dir.applyAxisAngle(o.up, a * k); };
 const eye = (g, dist, pitch) => { const o = g.orbit; o.want = o.dist = dist; o.pitch = pitch; o.follow = false; if (dist < 14) o.room = () => 99; };
@@ -15,9 +15,9 @@ const eye = (g, dist, pitch) => { const o = g.orbit; o.want = o.dist = dist; o.p
 /** Tells a wickstilt where to stand or go and where to look: `says` answers with { p, look, speed, bow }, and it turns there at its leisure. */
 const stilt = (w, says) => { let fwd = null; w.first = true; w.update = (g, ground, home, range, dt) => { const V = w.pos.constructor, q = says(g, dt), h = g.world.collider.cast(q.p.clone().addScaledVector(w.up, 1.2), w.up.clone().negate(), 4), p = h ? h.p : q.p, to = q.look.clone().sub(p); to.addScaledVector(w.up, -to.dot(w.up)).normalize(); fwd = fwd ? fwd.lerp(to, 1 - Math.exp(-dt * 2.2)).normalize() : to; w.lead(g.time, { p, up: w.up.clone(), fwd: new V().copy(fwd) }, q.speed ?? 0, q.bow ?? 0, ground, dt); }; };
 
-// Close behind them up the first flight, and then back until all four are in the picture: they have been round, and only ever went up.
+// Close behind them up the first flight, and then round the stair at one pace, further and further off and with them in the middle, until all of it is in the picture.
 // The building is joined anew at every half flight, which is not to be seen from afar: at a walk they are not there yet when it ends.
-SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [],
+SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [], ROUND: .56, WIDE: 30, FAR: 82,
   // what there is to find here has been found, or the tape would be laid along the whole round just then
   init(g) { film(g); g.save.found.stair = g.world.wonders.map((w) => w.id); const V = this.V = g.walker.pos.constructor, D = [new V(1, 0, 0), new V(0, 0, 1), new V(-1, 0, 0), new V(0, 0, -1)], leg = g.world.route[2];
     // on and on: straight up a flight, and to the right on every landing
@@ -26,10 +26,11 @@ SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [],
     pass(g, 90, () => (g.world.debug?.place?.s ?? 0) >= 5.3); g.orbit.dir.copy(D[1]);
     // somebody with a lamp stands on the landing, out of the way
     const k = g.walker.pos, stand = k.clone().addScaledVector(D[1], 12).addScaledVector(D[0], 1.35), h = g.world.collider.cast(stand.clone().add(new V(0, 9, 0)), new V(0, -1, 0), 14); this.log.push(['stand', h ? +(h.p.y - k.y).toFixed(1) : null]); if (h) stand.copy(h.p); stilt(g.world.debug.wicks[0], (gm) => ({ p: stand, look: gm.walker.pos, bow: gm.walker.pos.distanceTo(stand) < 3.6 ? .8 : 0 })); },
-  step(g, t, dt) { const V = this.V, o = g.orbit, a = Math.PI / 2 * (smooth(.2, 2.4, t) + smooth(1.8, 5, t)), up = smooth(1, 4, t); this.far = 4.4 * (38 / 4.4) ** up * (46 / 38) ** smooth(3.6, 7.6, t); eye(g, this.far, .2 + .46 * up + .12 * smooth(3.8, 7.4, t)); o.room = () => 99; turn(o, new V(-Math.sin(a), 0, Math.cos(a)), 1 - Math.exp(-dt * 7)); this.tall = 4.1 * (38 / 4.1) ** smooth(2.6, 7.6, t);
+  step(g, t, dt) { const V = this.V, o = g.orbit, a = Math.PI / 2 * smooth(.2, 2.4, t) + this.ROUND * .25 * Math.log(1 + Math.exp((t - 2) / .25)) /* round the corner with them, and on at that pace to the end */, up = smooth(1, 4, t); this.far = 4.4 * (38 / 4.4) ** up * (this.FAR / 38) ** smooth(3.4, 8.4, t); eye(g, this.far, .2 + .46 * up - .2 * smooth(3.4, 7.8, t)); o.room = () => 99; turn(o, new V(-Math.sin(a), 0, Math.cos(a)), 1 - Math.exp(-dt * 7)); this.tall = 4.1 * (this.WIDE / 4.1) ** smooth(2.6, 8.4, t);
     if (Math.abs(t % .5) < dt) this.log.push([+t.toFixed(1), g.world.debug.place.on, g.world.debug.place.s?.toFixed(2), 'closed', +g.world.debug.closure.toFixed(2), 'tall', +this.tall.toFixed(1), 'eye', +o.cam.position.y.toFixed(1)].join(' ')); },
   // the ring closes while the eye goes up, and that is not to be seen: until it has closed there is only the flight they are on in the picture
-  cam(g, t) { const c = g.orbit.cam, k = g.walker, at = k.pos.clone().addScaledVector(k.up, 1.2 - .1 * this.tall / 4.1), all = c.getWorldDirection(new this.V()).multiplyScalar(this.far).add(c.position); c.lookAt(at.lerp(all, smooth(3.6, 7, t))); c.updateMatrixWorld(); c.fov = 2 * Math.atan(this.tall / 2 / this.far) * 57.2958; c.updateProjectionMatrix(); } };
+  // Whoever climbs stays at the height of the stair, but for the step they are lifted by every time. The eye does not go up and down with that.
+  cam(g) { const c = g.orbit.cam, at = (g.orbit.about ?? g.walker.pos).clone().setY(1.2); c.lookAt(at); c.updateMatrixWorld(); c.fov = 2 * Math.atan(this.tall / 2 / c.position.distanceTo(at)) * 57.2958; c.updateProjectionMatrix(); } };
 
 // Through the gate and after them, always the same way, until they leap into a boat that comes by; then round to see their face, before them down the water and under the next bridge; and up from it, which runs down all the way round to its own source.
 // In the game a gate shows a picture that was kept of the next place, which melts into that place once they are in. Here the next place is there all along: a second game beside this one, where somebody stands and
@@ -176,7 +177,7 @@ window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible world
   [29.5, 33.7, 'To cross a meadow that has only one side.'], [34.5, 38.7, 'To leave a town, and find it inside itself.'], [40, 46, 'To discover that down is merely a matter of perspective.'],
   [57.3, 59.5, 'Give in to the vibes.'], [59.8, 62, 'Embrace the exponentials.'], [62.3, 64.5, 'Take in the scenery.'], [65.6, 68.4, 'And relax.']];
 /** Those that stand on white houses or white paper, and need something dark behind them. */
-window.ON_WHITE = [3, 5];
+window.ON_WHITE = [1, 3, 5];
 /** And how it ends. */
 window.ENDS_WITH = [69.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Made by Claude, an AI. Directed by Martijn Dashorst, a human.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
