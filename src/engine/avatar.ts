@@ -40,7 +40,7 @@ export class Avatar {
   /** The cloak of somebody who sits: behind them it lies on the seat, before them it goes over the knees and hangs down. */
   private drape(t: THREE.Vector3) { if (!this.sit) return t; const front = THREE.MathUtils.smoothstep(t.z, -.12, .14), low = 1 - THREE.MathUtils.smoothstep(t.y, .5, .78), lie = this.seat + .1 + .06 * t.y; t.z += this.sit * low * (front * .34 - (1 - front) * .02); t.y += this.sit * (1 - front) * Math.max(0, lie - t.y); return t; }
   private uPay = { value: 0 }; /** How much of the tape is out, 0 to 1. */ set pay(v: number) { this.uPay.value = v; }
-  private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
+  private body: THREE.Mesh; private head = new THREE.Group(); /** The top of the hat, in the world. */ readonly tip = V(); private hat = V(); /** The head with the hat on it. */ readonly hatted: THREE.Mesh; private legs: THREE.Mesh[] = []; private feet: THREE.Mesh[] = []; private lamp: THREE.Mesh;
   private cloak: THREE.Mesh; private cp: Float32Array; private cv: Float32Array; private rest: Float32Array;
   private tape: THREE.Mesh; private sp: THREE.Vector3[] = []; private so: THREE.Vector3[] = [];
   private foot = [0, 1].map((i) => ({ at: V(), from: V(), to: V(), t: 1, side: i ? 1 : -1 }));
@@ -66,7 +66,7 @@ export class Avatar {
     const top = V(0, .47, 0), rim = (z: number) => [V(-.325, .215, 0), V(-.16, .155, .1 * z), V(0, .135, .138 * z), V(.16, .155, .1 * z), V(.325, .215, 0)]; this.tip.copy(top).applyMatrix4(hat); this.hat = this.tip.clone();
     for (const z of [1, -1]) { const e = rim(z); for (let i = 0; i < 4; i++) { tri(top, e[i], e[i + 1], z, crown); const lift = (v: THREE.Vector3) => v.clone().multiply(V(1.03, 1, 1.16)).add(V(0, .098, .012 * z)), lo = (v: THREE.Vector3) => v.clone().multiply(V(1.02, 1, 1.05)); const [p, q, r, t] = [lo(e[i]), lo(e[i + 1]), lift(e[i]), lift(e[i + 1])]; tri(p, q, t, z, brim); tri(p, t, r, z, brim); } }
     h.with({ color: '#ffffff', rough: .9 }, () => h.mesh(P, N, I, { colors: C }));
-    const hm = new THREE.Mesh(h.build(), inkMaterial(ws, { side: THREE.DoubleSide, grain: .2, solid: true, translucency: .25 })); hm.frustumCulled = false; this.head.add(hm); this.root.add(this.head);
+    const hm = new THREE.Mesh(h.build(), inkMaterial(ws, { side: THREE.DoubleSide, grain: .2, solid: true, translucency: .25 })); hm.frustumCulled = false; this.head.add(hm); this.hatted = hm; this.root.add(this.head);
     for (let i = 0; i < 2; i++) {
       const l = new Geo(5); l.paint({ color: '#1f2233', rough: .9, collide: false }); l.lathe([[0, 0], [.036, .01], [.046, .5], [.05, .97], [0, 1]], 8); this.legs.push(mk(l), mk(l));
       const f = new Geo(6); f.paint({ color: '#6b3a22', rough: .6, collide: false }); f.box(.095, .075, .2, 0, 0, .045, .03, false); f.lathe([[.05, .05], [.052, .16], [.046, .17]], 8); this.feet.push(mk(f));

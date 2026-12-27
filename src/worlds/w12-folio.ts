@@ -12,7 +12,7 @@ import { COMMON } from '../engine/glsl';
 import { ORDER, plateOf, PLATES, type World } from '../engine/world';
 import { KEYS } from '../engine/game';
 import { lang, LANGS, nameOf, onSpeak, speak, words, type Lang } from '../lang';
-import { figureInk } from './paper/life';
+import { Drawn } from './paper/life';
 import { printUniforms } from './paper/print';
 
 /*
@@ -134,7 +134,7 @@ export function folioWorld(game: Game): World {
 
   // ---- being drawn -------------------------------------------------------------------------------------------------------------------
   uniforms.uPgN.value.set(0, 1, 0); uniforms.uPgY.value.copy(UP);
-  const flatInk = figureInk(ws), spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), flatInk), own = new Map<THREE.Mesh, THREE.Material>(); spare.visible = false; scene.add(spare);
+  const figure = new Drawn(ws, scene);
   /** How flat they are, how high they have jumped and how fast that goes, and the print they are on their way into. */
   let press = 1, hop = 0, rise = 0, into: { p: (typeof prints)[number]; t: number; from: THREE.Vector3 } | null = null; const eye0 = V(), look0 = new THREE.Quaternion(), M = new THREE.Matrix4();
   const printAt = (p: THREE.Vector3, m: number) => prints.find((q) => !q.shut && Math.abs(p.x - q.x) < W / 2 - m && Math.abs(-p.z - q.up) < H / 2 - m), begin = { p: V(LANE, 0, -BEGIN), fwd: INTO.clone(), up: UP.clone() };
@@ -162,7 +162,7 @@ export function folioWorld(game: Game): World {
     update(g, dt) {
       const k = g.walker, a = g.avatar, to = into || gate.goes ? 0 : 1; press += clamp(to - press, -dt * 3.2, dt * 3.2); if (Math.abs(to - press) < 1e-3) press = to; if (into) { into.t += dt; into.p.ink.value.z = smooth(into.t, .1, FALL * .85); if (into.t >= FALL) g.drop(into.p.i); }
       const sq = 1 - press * .985; a.root.matrixAutoUpdate = false; a.root.matrix.copy(M.makeScale(1, sq, 1)).setPosition(0, .07 * press, -hop); a.root.matrixWorldNeedsUpdate = true; uniforms.uSq.value = sq;
-      const ink = press > .5; if (ink !== own.size > 0) { if (ink) a.root.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { own.set(x, x.material as THREE.Material); x.material = flatInk; } }); else { own.forEach((v, x) => { x.material = v; }); own.clear(); } }
+      figure.wear(a, press > .5);
       g.orbit.follow = false; if (!gate.goes) { g.orbit.room = () => 99; g.orbit.dir.copy(INTO); g.orbit.pitch = LEAN; } world.look.lamp = .5 - .46 * press;   // on the page their lamp would be right against the paper, and so would the wall behind them
       for (const u of under) { const on = !into && !gate.goes && k.speed < .3 && Math.abs(k.pos.x - u.q.x - u.q.wide / 2) < u.q.wide / 2 + .15 && Math.abs(-k.pos.z - u.q.up - .1) < .45, mine = u.q.l === lang(); u.t = on && !mine ? u.t + dt : mine ? 0 : Math.max(0, u.t - dt * 3); if (u.t > STAND) speak(u.q.l); const s = mine || u.t > STAND ? 1 : u.t / STAND; u.o.visible = s > 0; u.o.scale.x = Math.max(.001, s * u.q.wide); }
       const near = printAt(k.pos, -.5); for (const p of prints) p.ink.value.y += ((p === near ? .12 : 0) - p.ink.value.y) * (1 - Math.exp(-dt * 6)); uniforms.uPx.value = Math.max(4.6, g.pipe.internalSize[1] / 900 * 5.6);

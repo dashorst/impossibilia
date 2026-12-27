@@ -117,7 +117,7 @@ export const ENDLESS_AIR = `if (gCut < .5) col += airGlow(uEye, -V, dist, dith);
 export class Echo {
   private parts: { src: THREE.Mesh; to: THREE.InstancedMesh }[] = []; private images: THREE.Matrix4[]; private flip: THREE.Matrix4 | null; private c = new THREE.Vector3(); private f = new THREE.Frustum(); private pm = new THREE.Matrix4(); private sp = new THREE.Sphere(); private m = new THREE.Matrix4();
   constructor(readonly root: THREE.Object3D, images: THREE.Matrix4[], scene: THREE.Object3D, private radius = 1.6, flip: THREE.Matrix4 | null = null) {
-    this.images = images; this.flip = flip; root.traverse((o) => { const src = o as THREE.Mesh; if (!src.isMesh || (src as THREE.InstancedMesh).isInstancedMesh) return; const to = new THREE.InstancedMesh(src.geometry, src.material, images.length); to.frustumCulled = false; if (flip) { to.matrixAutoUpdate = false; to.matrix.copy(flip); to.matrixWorld.copy(flip); } scene.add(to); this.parts.push({ src, to }); });
+    this.images = images; this.flip = flip; root.traverse((o) => { const src = o as THREE.Mesh; if (!src.isMesh || (src as THREE.InstancedMesh).isInstancedMesh) return; const to = new THREE.InstancedMesh(src.geometry, src.material, images.length); to.frustumCulled = false; to.userData.roams = root.userData.roams; if (flip) { to.matrixAutoUpdate = false; to.matrix.copy(flip); to.matrixWorld.copy(flip); } scene.add(to); this.parts.push({ src, to }); });
   }
   /** `at` is where the original stands. Only images in view and nearer than `far` are drawn. */
   update(cam: THREE.PerspectiveCamera, at: THREE.Vector3, far = 160, keep?: (m: THREE.Matrix4) => boolean) {

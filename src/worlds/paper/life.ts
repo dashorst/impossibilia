@@ -1,20 +1,36 @@
 import * as THREE from 'three';
 import { arc } from '../../engine/geo';
+import type { Avatar } from '../../engine/avatar';
 import type { Game } from '../../engine/game';
 import { inkMaterial, type InkMaterial, type InkOptions, type WorldShader } from '../../engine/material';
 import { CREAM, INK, Ink, pagePrint, RED, solidPrint, ST, type PrintUniforms } from './print';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 
-/** The walker as a drawing: black cloak, white hat, red tape, and a contour where the solid would have turned away. */
-export const figureInk = (ws: WorldShader): InkMaterial => inkMaterial(ws, {
-  side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true,
-  common: 'uniform vec3 uPgN, uPgY; uniform float uSq, uDark; VARY vec3 vO;', vertex: 'lead = 1.2e-4; { vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }',
-  surface: '{ vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
+/**
+ * The walker as a drawing: black cloak, white hat, red tape, and a contour where the solid would have turned away. The hat is one folded sheet without anything that turns away, so white on white
+ * it would be gone altogether in a print. With `line` this is what stands a little wider behind it, and is the line round it. Both are one program, so that no place takes longer to load.
+ */
+const figureInk = (ws: WorldShader, line = false): InkMaterial => inkMaterial(ws, {
+  side: THREE.DoubleSide, grain: 0, hatch: 0, solid: true, uniforms: { uLine: { value: +line } },
+  common: 'uniform vec3 uPgN, uPgY; uniform float uSq, uDark, uLine; VARY vec3 vO;', vertex: `lead = 1.2e-4; { vec3 q = mat3(M) * nrm; float h = dot(q, uPgN); vO = q + uPgN * h * (1. / max(uSq * uSq, 1e-4) - 1.) * 1.; }
+    if (uLine > .5) { lead = .6e-4; vec3 d = p - vec3(0., .25, 0.); vec2 a = normalize(d.xz + 1e-4) * smoothstep(0., .1, length(d.xz)); p += .026 * vec3(a.x, clamp(d.y * 20., -1., 1.), a.y); }`,
+  surface: '{ if (uLine > .5 && luma(vCol) < .35) discard; vec3 o = normalize(vO); s.N = dot(o, V) < 0. ? -o : o; }',
   finish: `{ vec3 o = normalize(vO); float face = abs(dot(o, uPgN)), l = luma(vCol), red = max(step(vCol.g * 3., vCol.r) * step(.2, vCol.r), step(vCol.b * 5., vCol.r) * step(.6, vCol.r)); vec3 paperC = vec3(1.0, .95, .84); float c = dot(vW, uPgY) * 26., f = fwidth(c), d = abs(fract(c) - .5) * 2.;
     float rim = 1. - smoothstep(.22, .42, face); float lines = 1. - smoothstep(.26 - f, .26 + f, d) ; vec3 inkC = vec3(.012, .014, .028); if (uDark > .5) { inkC = vec3(.70, .76, 1.); paperC = l > .35 ? vec3(1.35, 1.05, .62) : vec3(.04, .055, .14); }   // on a night sheet they are cut in white
-    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5 * step(uDark, .5)); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; }`,
+    if (red > .5) col = mix(vec3(.60, .055, .02), inkC, rim * .5 * step(uDark, .5)); else if (l > .35) { col = mix(paperC, inkC, rim); } else col = mix(inkC, paperC * .55, lines * .55 * smoothstep(.45, .95, face) * (1. - smoothstep(.2, .5, f))); s.ink = luma(col) > .3 ? 1. : 0.; if (uLine > .5) { col = vec3(.012, .014, .028); s.ink = 0.; } }`,
 });
+
+/** Makes a drawing of the walker, for as long as they are on a page. */
+export class Drawn {
+  private flat: InkMaterial; private line: InkMaterial; private own = new Map<THREE.Mesh, THREE.Material>(); private round: THREE.Mesh | null = null;
+  constructor(ws: WorldShader, scene: THREE.Scene) { this.flat = figureInk(ws); this.line = figureInk(ws, true); for (const m of [this.flat, this.line]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), m); o.visible = false; scene.add(o); } }   // nobody wears it yet, but it has to be ready
+  wear(a: Avatar, on: boolean) {
+    if (on === this.own.size > 0) return; if (!on) { this.own.forEach((m, x) => { x.material = m; }); this.own.clear(); this.round?.removeFromParent(); this.round = null; return; }
+    a.root.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { this.own.set(x, x.material as THREE.Material); x.material = this.flat; } });
+    this.round = new THREE.Mesh(a.hatted.geometry, this.line); this.round.frustumCulled = false; this.round.userData.noShadow = true; a.hatted.add(this.round);
+  }
+}
 
 /** A plan of the table, taken from the table. It is baked twice, so the plan on the plan is there too. */
 export class TableMap {

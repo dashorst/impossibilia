@@ -13,7 +13,7 @@ import { LOOK } from '../engine/pipeline';
 import type { Footing } from '../engine/walker';
 import type { Lamp, Leg as Step, World } from '../engine/world';
 import { ARCH, BACK, CARD, CARD_AIR, CARD_COMMON, cardUniforms, DeepCard } from './paper/card';
-import { figureInk, ScrollSnail, TableMap } from './paper/life';
+import { Drawn, ScrollSnail, TableMap } from './paper/life';
 import { behind, bendable, EdgePage, FlatPage, Leaf, Strip, type Gate, type Page, type Stop } from './paper/pages';
 import { BLUE, CREAM, DIM, foldPrint, INK, Ink, nightPrint, OCHRE, pagePrint, printUniforms, RED, solidPrint, ST } from './paper/print';
 import { book, burin, crumple, deskLamp, dividers, door, heavens, house, lampPost, masonry, pane, paperTree, pen, pencil, plate, shaving, tack, type HouseOpts, type Leg } from './paper/props';
@@ -266,8 +266,7 @@ export function paperWorld(game: Game): World {
   type Drawn = { strip: Strip; s: number; dir: number; walked: number; from: number; left: Page | null; round: number; key: number };
   type Frame = ReturnType<Strip['at']>;
   let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inked = 0, mapWalk = 0, mapped = false, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, woke = game.finished('paper') ? 1e4 : 0; const wokeAt = V();
-  const flatInk = figureInk(ws), spare = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), flatInk); spare.visible = false; scene.add(spare); // nobody wears it yet, but it has to be ready
-  const ownInk = new Map<THREE.Mesh, THREE.Material>(), ahead = V(0, 0, -1), footing: Footing = { mode: 'fixed', edge: 'hold' };
+  const figure = new Drawn(ws, scene), ahead = V(0, 0, -1), footing: Footing = { mode: 'fixed', edge: 'hold' };
   const basis = (f: { X: THREE.Vector3; Y: THREE.Vector3; N: THREE.Vector3; p: THREE.Vector3 }) => new THREE.Matrix4().makeBasis(f.X, f.Y, f.N).setPosition(f.p), carry = (a: Frame, b: Frame) => basis(b).multiply(basis(a).invert());
   const enter = (k: Game['walker'], strip: Strip, s: number, dir: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, walked: 0, from: f.p.y, left: null, round: -1, key: NaN }; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.8) slide.set(0, 0, 0); k.vy = 0; k.body = null; coolT = .5; };
   /** Back among the solid things, at p. */
@@ -403,7 +402,7 @@ export function paperWorld(game: Game): World {
       if (press > 0) { const c = 1 - sq, o = lastPage.p.clone().addScaledVector(N, .09 * press), e = m.elements, d = o.dot(N) - lastPage.p.dot(N); e[0] -= c * N.x * N.x; e[1] = -c * N.x * N.y; e[2] = -c * N.x * N.z; e[4] = e[1]; e[5] -= c * N.y * N.y; e[6] = -c * N.y * N.z; e[8] = e[2]; e[9] = e[6]; e[10] -= c * N.z * N.z; const q = c * lastPage.p.dot(N) + d; e[12] = N.x * q; e[13] = N.y * q; e[14] = N.z * q; }
       a.root.matrixWorldNeedsUpdate = true; U.uPgN.value.copy(N); U.uPgY.value.copy(lastPage.Y); U.uSq.value = sq;
       if (drawn) { const f = drawn.strip.at(drawn.s, drawn.dir || 1), p = f.page; if (p instanceof EdgePage) U.uDark.value = dark.has(p.from) === f.x < p.w / 2 ? 1 : 0; else U.uDark.value = dark.has(p) ? 1 : 0; }
-      const inkNow = press > .5; if (inkNow !== ownInk.size > 0) { if (inkNow) a.root.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { ownInk.set(x, x.material as THREE.Material); x.material = flatInk; } }); else { ownInk.forEach((v, x) => { x.material = v; }); ownInk.clear(); } }
+      figure.wear(a, press > .5);
       ahead.lerp(k.fwd, 1 - Math.exp(-dt * 2.4)); foldAll(gm, dt);
       // the street that has no thickness: right through it, or in and out again and then along its side
       if (card3.inside) gm.measure('thin', card3.part); else if (card3.been && Math.abs(k.pos.z - cz) < 24 && k.pos.x > cx - 22 && (card3.through ? Math.abs(k.pos.x - cx) > 1.2 : k.pos.x < cx + 1.2 && Math.abs(k.pos.z - cz) > CARD.w / 2)) gm.wonder('thin', V(cx, 4, cz)); world.mark = card3.seen;

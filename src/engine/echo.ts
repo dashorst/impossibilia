@@ -8,7 +8,7 @@ export class Echo {
     if (copies[0].determinant() < 0) this.flip = copies[0].clone().invert();
     src.traverse((x) => {
       const s = x as THREE.Mesh; if (!s.isMesh || (s as THREE.InstancedMesh).isInstancedMesh) return;
-      const twin = new THREE.InstancedMesh(s.geometry, s.material, copies.length); twin.frustumCulled = false; twin.userData.noShadow = !o.shadow; twin.matrixAutoUpdate = false; if (this.flip) twin.matrix.copy(copies[0]);
+      const twin = new THREE.InstancedMesh(s.geometry, s.material, copies.length); twin.frustumCulled = false; twin.userData.noShadow = !o.shadow; twin.userData.roams = src.userData.roams; twin.matrixAutoUpdate = false; if (this.flip) twin.matrix.copy(copies[0]);
       scene.add(twin); this.pairs.push({ src: s, twin });
     });
   }
