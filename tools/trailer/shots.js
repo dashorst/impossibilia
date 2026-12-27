@@ -93,17 +93,17 @@ SHOTS.town = { w: 6, secs: 5, pre: 1, log: [], KICK: .5, AIR: 2.75,
 SHOTS.city = { w: 4, secs: 8, pre: 2, log: [], TOWER: 10, SIDE: 1, SWING: 1,
   init(g) { film(g); const V = this.V = g.walker.pos.constructor, D = g.world.debug, T = D.towers[this.TOWER], M = D.F[T.r][T.k], col = (i) => new V().setFromMatrixColumn(M, i); this.ahead = col(0).multiplyScalar(this.SIDE); this.up = col(1); this.out = col(2).multiplyScalar(this.SWING); this.foot = new V(T.x - this.SIDE * 1.1, 0, 3.75).applyMatrix4(M); this.eye = null;
     g.put(new V(T.x - this.SIDE * 14.1, .1, 3.75).applyMatrix4(M), this.ahead.clone(), this.up.clone());
-    // one tile is left, and it is on their way up
-    { const q = g.world.tesserae[0]; q.p.copy(this.foot).addScaledVector(this.up, 7.4).addScaledVector(this.out, .55); q.up = this.ahead.clone().negate(); g.tileState[0].got = false; g.tileState[0].t = 0; }
+    // one tile is left. It lies on the street overhead, where they are going
+    { const q = g.world.tesserae[0]; q.p.copy(this.foot).addScaledVector(this.up, 10).addScaledVector(this.ahead, -4.4).addScaledVector(this.out, .75); q.up = this.up.clone().negate(); g.tileState[0].got = false; g.tileState[0].t = 0; }
     // straight on: against the tower, up it, and a few steps on the street overhead
-    g.script = () => { const on = g.walker.up.dot(this.up); return { wish: on > .7 ? this.ahead.clone().multiplyScalar(.93) : on > -.7 && this.t2 === undefined ? this.up.clone() : this.t - (this.t2 ?? this.t) < .75 ? this.ahead.clone().negate() : new V() }; };
+    g.script = () => { const on = g.walker.up.dot(this.up); return { wish: on > .7 ? this.ahead.clone().multiplyScalar(.93) : on > -.7 && this.t2 === undefined ? this.up.clone() : this.t - (this.t2 ?? this.t) < 1.2 ? this.ahead.clone().negate() : new V() }; };
     const was = g.world.camera?.bind(g.world); g.world.camera = (gm, dt) => { was?.(gm, dt); this.look(gm, dt); }; },
   look(g, dt) { const V = this.V, k = g.walker, L = 40, near = (q, p) => { for (const a of ['x', 'y', 'z']) q[a] += L * Math.round((p[a] - q[a]) / L); return q; }, chest = k.pos.clone().addScaledVector(k.up, 1.1), foot = near(this.foot.clone(), k.pos), high = k.pos.clone().sub(foot).dot(this.up), n = this.ahead.clone().negate(), { up, out } = this, t = this.t ?? -2, end = this.t2 === undefined ? 0 : t - this.t2;
     // how far it has come round with them: a quarter by the time they are half way up, for right behind somebody who begins to climb is under the street; and the other quarter once they step off
-    const wall = k.up.dot(up) > .7 ? 0 : Math.PI / 2 * smooth(-1, 5.6, high), over = this.t3 === undefined ? 0 : smooth(0, 1.7, t - this.t3), turn = wall + Math.PI / 2 * over, c = Math.cos(wall), s = Math.sin(wall), D = 3.9 + .8 * (this.t2 === undefined ? smooth(3, 6, high) : 1), off = n.clone().multiplyScalar(c * D + s * 1.3).addScaledVector(up, c * 1 - s * D).addScaledVector(out, .9 + 2 * smooth(1, 5, high)) /* a little beside them, or they would stand before the tile */, last = up.clone().multiplyScalar(-1.7).addScaledVector(out, 6.4 + 1.2 * smooth(1, 3, end)).addScaledVector(n, 1.8); off.lerp(last, over);
+    const wall = k.up.dot(up) > .7 ? 0 : Math.PI / 2 * smooth(-1, 5.6, high), over = this.t3 === undefined ? 0 : smooth(0, 1.7, t - this.t3), turn = wall + Math.PI / 2 * over, c = Math.cos(wall), s = Math.sin(wall), D = 3.9 + .8 * (this.t2 === undefined ? smooth(3, 6, high) : 1), off = n.clone().multiplyScalar(c * D + s * 1.3).addScaledVector(up, c * 1 - s * D).addScaledVector(out, .9 + 2 * smooth(1, 5, high)) /* a little beside them, or they would stand before what they are going to */, last = up.clone().multiplyScalar(-1.7).addScaledVector(out, 5 + 2.4 * smooth(1.3, 2.8, end)).addScaledVector(n, 1.8); off.lerp(last, over);
     const e = this.eye ??= { at: chest.clone(), v: new V(), off: off.clone(), turn }; near(e.at, chest); if (high > 8 && k.up.dot(up) < .7) this.t3 ??= t; { const w = 8; e.v.addScaledVector(chest.clone().sub(e.at), w * w * dt).multiplyScalar(1 / (1 + 2 * w * dt)); e.at.addScaledVector(e.v, dt); } const q = 1 - Math.exp(-dt * 5); e.off.lerp(off, q); e.turn += (turn - e.turn) * q;
     const o = g.orbit, cam = o.cam, crown = up.clone().multiplyScalar(Math.cos(e.turn)).addScaledVector(n, Math.sin(e.turn)); cam.position.copy(e.at).add(e.off); cam.up.copy(crown); cam.lookAt(e.at.clone().addScaledVector(crown, .25 + 1.1 * smooth(.8, 2.4, end))); cam.fov = 50 + 8 * smooth(.3, 2, end); cam.near = .08; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); o.target.copy(e.at); o.up.copy(crown); },
-  step(g, t, dt) { this.t = t; const on = g.walker.up.dot(this.up), now = on > .7 ? 0 : on > -.7 ? 1 : 2; if (now !== this.was) { this.was = now; this.log.push([['street', 'tower', 'overhead'][now], +t.toFixed(2)]); if (now === 2) this.t2 ??= t; } if (g.tileState[0].got && !this.has) { this.has = true; this.log.push(['tile', +t.toFixed(2)]); } eye(g, 5.4, .2); if (t > 7.2) g.print = 'ink'; } };
+  step(g, t, dt) { this.t = t; const on = g.walker.up.dot(this.up), now = on > .7 ? 0 : on > -.7 ? 1 : 2; if (now !== this.was) { this.was = now; this.log.push([['street', 'tower', 'overhead'][now], +t.toFixed(2)]); if (now === 2) this.t2 ??= t; } if (g.tileState[0].got && !this.has) { this.has = true; this.log.push(['tile', +t.toFixed(2), +g.walker.pos.clone().sub(this.foot).dot(this.ahead).toFixed(1)]); } eye(g, 5.4, .2); if (t > 7.35) g.print = 'ink'; } };
 
 // The City is one of ten prints on a page, and the walker a drawing between them. At the end into another one.
 SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [],
@@ -140,7 +140,7 @@ window.ENDS_WITH = [58.3, 'Impossibilia', 'Free, in your browser:  dashorst.gith
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
 window.FINDS = [5.6, 13.6, 17.5, 23.3, 28.3, 35.5];
 /** When a tile is picked up. */
-window.TILE = 34.38;
+window.TILE = 36.45;
 
 /*
  * The score: one tune in quavers from the first picture to the last. A phrase, its answer, its slower self below, its mirror above and chords over it, in A, by way of D and E back to A an
