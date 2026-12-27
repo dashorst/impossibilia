@@ -92,7 +92,7 @@ export class Game {
   private comeIn(a?: Stance) {
     const [x, y] = this.input.move; this.onward = this.input.sheet && !this.world.sheet && Math.hypot(x, y) > .1 ? Math.atan2(x, y) : null;
     this.arrival = null; if (!a) { const { p, fwd, up = Y } = this.world.spawn, at = { p: p.clone(), fwd: fwd.clone(), up: up.clone() }; this.steps = [at, at]; this.dropIn(); this.orbit.enter(this.orbit.dir.clone(), this.orbit.pitch, this.orbit.dist); return; }
-    const s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3; s?: number } = this.world.gate?.stance(this) ?? this.world.spawn, up = s.up ?? Y; let out = this.frameOf(s);
+    const s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3; s?: number } = this.world.gate?.arrives(this, a.p.z > 0) ?? this.world.spawn, up = s.up ?? Y; let out = this.frameOf(s);
     const p = s.p.clone().addScaledVector(out(a.p), s.s ?? 1); if (this.world.comes?.(this, p, out(a.fwd))) { out = this.frameOf(this.world.gate!.stance(this)); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist); return; } const h = this.world.collider?.cast(p.clone().addScaledVector(up, 1.2), up.clone().negate(), 3); if (h) p.copy(h.p);   // where the ground bends it is not quite where it was seen
     this.walker.place(p, out(a.fwd), up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist);
   }
@@ -253,7 +253,7 @@ export class Game {
   aim: Aim | '' = ''; /** What it leads to now, and the place of that. */ private leads: Aim | '' = ''; mark: THREE.Vector3 | null = null;
   /** How far the small tiles have come out that climb over every one that is left, for whoever asked for tiles. */ private beams = 0;
   /** Whether one can walk to the open gate from here. Where a place is left by a drop, only H goes back up to it. */
-  private get walks() { const w = this.ways, k = this.walker; return this.ahead && (w instanceof Ways && !w.ready || w.start(k.pos, k.up) && w.far(this.world.gate!.stance(this).p) !== null); }
+  private get walks() { const w = this.ways, k = this.walker; return this.ahead && (w instanceof Ways && !w.ready || w.start(k.pos, k.up) && w.far(this.world.gate!.goal(this)) !== null); }
   /** Whether somebody has told the lamp to look for something. */
   get asked() { return this.aim !== '' && this.aim !== 'rest'; }
   /** Whether somebody is looking for wonders and may be shown more than who just walks about: they have asked, or have found none for a while. */
@@ -272,7 +272,7 @@ export class Game {
     this.beams += ((this.aim === 'tiles' ? 1 : 0) - this.beams) * (1 - Math.exp(-dt * 2)); if (this.aim && !asked || !asked && (this.quiet < QUIET || (this.quiet - QUIET) % AGAIN > GLANCE)) return dark(); if ((this.look -= dt) > 0) return; this.look = w.ways ? .1 : .4;   // where the way turns corners, whoever runs is past one in half a second
     if (asked && !this.aims.includes(this.aim as Aim)) this.aim = '';   // found, all of it: from here it decides for itself again
     // whoever has finished here is shown the gate that leads on
-    if (this.aim ? this.aim === 'gate' : over && !stays) { const q = w.gate!.stance(this).p, near = q.distanceTo(p) < away; this.led = true; this.leads = 'gate'; this.leanTo(near ? null : q, this.ways.start(p, this.walker.up)); return; }
+    if (this.aim ? this.aim === 'gate' : over && !stays) { const q = w.gate!.goal(this), near = q.distanceTo(p) < away && w.gate!.faces(this.walker.up); this.led = true; this.leads = 'gate'; this.leanTo(near ? null : q, this.ways.start(p, this.walker.up)); return; }
     // who looks at the whole, or keeps something up, is not looking for a way to walk. Whoever has asked is, also when the tape happens to be out
     if (this.orbit.overview > .15 || this.orbit.touring || this.paid > .12 && !asked) { if (!asked) return dark(); this.avatar.lure = null; return; }
     // to the nearest wonder first, for that is what somebody has been looking for. Tiles only where none of those begins anywhere, or for whoever is after them
@@ -287,7 +287,7 @@ export class Game {
     this.leanTo(best, known);
   }
   /** The lamp leans towards q: along the way there where one is known, and else straight at it. */
-  private leanTo(q: THREE.Vector3 | null, known: boolean) { this.mark = q; this.across = !!q && known && !!this.ways.across?.(q); const to = q && known ? this.ways.next(q, 3) : q; const lure = this.avatar.lure = to ? to.clone().sub(this.walker.pos).normalize() : null; if (lure && this.leads !== 'gate') this.world.gate?.round(this.walker.pos, this.walker.up, lure); }
+  private leanTo(q: THREE.Vector3 | null, known: boolean) { this.mark = q; this.across = !!q && known && !!this.ways.across?.(q); const to = q && known ? this.ways.next(q, 3) : q; const lure = this.avatar.lure = to ? to.clone().sub(this.walker.pos).normalize() : null; if (lure && (this.leads !== 'gate' || !this.world.gate!.faces(this.walker.up))) this.world.gate?.round(this.walker.pos, this.walker.up, lure); }
 
   update(dt: number) {
     dt = Math.min(dt, .05); this.time += dt; this.save.seconds += dt; U.uTime.value = this.time;

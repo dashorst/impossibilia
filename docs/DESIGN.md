@@ -127,6 +127,12 @@ The way across four streets counts on through a tram that stands in it.
 All tiles of a place are there from the start, in no order. Three of the six towers in the City have one, and it goes round the tower to the
 side somebody is on.
 
+## A stair that closes
+
+The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. Seen from above the treads get longer and shorter until both ends lie on one line of sight. What is nearest to the
+eye keeps its place, its size and its height meanwhile, whoever stands or climbs wherever, and the far side takes all of it, where it lies along the line of sight. It was shared out over all sides once, and the walls gave way before whoever stepped back.
+`tools/steady.mjs` holds it to that.
+
 ## The gates
 
 Every plate has one, near where one begins and beside the way. It leads to the next place that is not finished, and after the tenth to *What It Comes To*. A sheet of paper that unrolled near the walker used to
@@ -139,6 +145,9 @@ A gate has two sides. That was the front, which leads on. The other side leads b
 not come from anywhere. So it is the door they came in by as well: they step out of the gate of the next place on its far side, and what they see when they turn round is where they were.
 Where a place repeats itself the gate is there in every copy, and the nearest one counts (`copies`): across the seams of the City and the Labyrinths, in the measure of every turn of the Town, and on the plane that slides under the
 walker of the Disc. In the Meadow and the Labyrinths it stands on ground that leans. Who is shown round goes past it.
+In the City it lies in a wall that one walks on (`lies`). A house near the beginning is gone, and its back wall is left: from the first street a wall with a round opening, and from the next street its pavement, with the same
+opening in the ground. One goes up it as up every wall there and steps over the rim, and the other place stands upright under them, from whatever side they come: what is seen in the opening turns along with whoever walks round it. On the
+other face it leads back. Who arrives comes out of it onto the pavement (`seen`), or down the wall into the street for who comes back (`back`), and that is what is seen of the City in the gates that lead there.
 To the eye the opening is a wall, or it would look at the walker's back through another place. H puts them in front of the side that leads on.
 
 Before the first place lies the folio (`w12-folio.ts`), and after the last one too: the page that Tab shows, on a table, with a print of every place let into it. The gates alone would lead there only once, for each remembers where somebody came from last. So the page under Tab has a way onto itself, beside the name of the place, with the walker drawn next to it, and the glass leads back to that place. Somebody is a drawing there from the

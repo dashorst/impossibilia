@@ -15,18 +15,23 @@ import { FOLIO, ORDER, PLATES } from './world';
  * opening the line of sight goes on into that until it meets something, so what is near moves before what is far, from either side of the frame. It leads to the next
  * place that is not finished. Something is in the way in it (covers.ts). It goes a little further with every thing that is found, and once WANTED are, it is gone.
  */
-export interface GateSpec { /** The middle of the opening, on the ground. */ at: THREE.Vector3; /** The way somebody goes in from the side it faces. */ into: THREE.Vector3; r: number; /** How high the middle of the opening is. */ mid: number; /** What is in the way in it. */ cover?: Cover; /** How bright another place is seen here. */ gain?: number; /** It is printed on paper, until one is in it. */ paper?: boolean; /** Nothing has to be found first. */ free?: boolean; /** Only the front is ever seen. */ one?: boolean; /** From where the place is seen in other gates, where that is not the middle of this one. */ seen?: { at: THREE.Vector3; into: THREE.Vector3; up: THREE.Vector3 };
+/** A place on the ground, the way ahead from there, and up. */
+export interface Spot { at: THREE.Vector3; into: THREE.Vector3; up: THREE.Vector3 }
+export interface GateSpec { /** The middle of the opening, on the ground. */ at: THREE.Vector3; /** The way somebody goes in from the side it faces. */ into: THREE.Vector3; r: number; /** How high the middle of the opening is. */ mid: number; /** What is in the way in it. */ cover?: Cover; /** How bright another place is seen here. */ gain?: number; /** It is printed on paper, until one is in it. */ paper?: boolean; /** Nothing has to be found first. */ free?: boolean; /** Only the front is ever seen. */ one?: boolean; /** From where the place is seen in other gates, where that is not the middle of this one. */ seen?: Spot; /** And from where by whoever comes back through it, if that is somewhere else. Its picture is called <place>-back. */ back?: Spot;
+  /** It goes through a wall of this thickness that one walks on, `into` at right angles to it: whoever steps over the rim, from whatever side, falls in, and stands upright on the other side. */ lies?: number; /** Where somebody is put down who wants to go on, for one that lies in a wall. */ door?: { p: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3 };
   /** Which way is up there. */ up?: THREE.Vector3; /** What it is built of, for a place that is seen more than once or moves under the walker. Elsewhere it is part of the place. */ frame?: [THREE.BufferGeometry, THREE.Material];
   /** Where it is seen now, as what carries it there from where it was built, and the one that is nearest to the walker first. No more than `many`, and none where it is too far off. */ copies?: (g: Game) => THREE.Matrix4[]; many?: number }
 /** So many things found open it. */
 export const WANTED = 4;
+/** Places that look different for who comes back to them, with a picture of their own for that. */
+const TWICE = new Set(['city']);
 /** The point that was kept lies so high over the ground. Light and distance are written as in tools/gates.mjs. */
 const MEAN = .3, HIGH = 1.35, TOP = 6, NEAR = .3, FAR = 400;
 /** How far behind them the eye goes through after somebody, how far they walk on the other side before it is that place, and how fast. */
 const CLOSE = 2.3, ON = 2.55, PACE = 2.3, /** Whoever has stepped back further than this is fetched to so near first, at such a pace: from far out the eye looks at the whole place and not at them, and would never go through. */ AFAR = 8, FETCH = 5, /** So far before it somebody is put down who wants to go on. */ AWAIT = 3.2;
 const AWAY = new THREE.Matrix4().makeTranslation(0, -1e4, 0), ID = new THREE.Matrix4(), PLUG = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
 /** From further off than this nobody makes out what is in it, and its pictures are not fetched. */
-const SEES = 60, /** How wide a frame is, more or less. */ RIM = .5, /** Half as wide as what the frame stands on, and half as wide as somebody. */ POST = .16, BODY = .32, /** Who stands on the other side of the ground, or on a wall beside it, is not at the gate, however near. */ UPRIGHT = .5;
+const SEES = 60, /** From so near to one in a wall somebody walks round it. */ ROUND = 7, /** How wide a frame is, more or less. */ RIM = .5, /** Half as wide as what the frame stands on, and half as wide as somebody. */ POST = .16, BODY = .32, /** Who stands on the other side of the ground, or on a wall beside it, is not at the gate, however near. */ UPRIGHT = .5;
 /** Seconds in which what was seen through the gate becomes the place itself. */
 const MELT = 1.1;
 
@@ -87,7 +92,7 @@ class Side {
   readonly u = { tLight: { value: null as THREE.Texture | null }, tDeep: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Matrix3() }, uAt: { value: new THREE.Vector3() }, uGate: { value: new THREE.Vector4() }, uPix: { value: new THREE.Vector2(.001, 1) }, /** How far it is open, whether the picture is there, and how strongly the edge of what is in the way shines. */ uOpen: { value: new THREE.Vector4(1) }, /** How much of it is still a print. */ uPrint: { value: 0 } };
   readonly disc: THREE.InstancedMesh; readonly veil: THREE.Mesh; /** Which place is behind it, or nowhere. */ to = -1; private asked = -1; private again = -1; /** The picture is there. */ here = false;
   constructor(private spec: GateSpec, readonly way: 1 | -1, side: THREE.Vector3, up: THREE.Vector3, scene: THREE.Object3D) {
-    const { at, into, r, mid } = spec, u = this.u, cover = way > 0 ? spec.cover ?? MOON : NONE; u.uIn.value.set(side.x, side.y, side.z, up.x, up.y, up.z, into.x, into.y, into.z); u.uAt.value.copy(at); u.uGate.value.set(r, mid, 0, 0);
+    const { into, r, mid } = spec, at = spec.at.clone().addScaledVector(into, -way * (spec.lies ?? 0) / 2), u = this.u, cover = way > 0 ? spec.cover ?? MOON : NONE; u.uIn.value.set(side.x, side.y, side.z, up.x, up.y, up.z, into.x, into.y, into.z); u.uAt.value.copy(at); u.uGate.value.set(r, mid, 0, 0);
     u.uPrint.value = spec.paper ? 1 : 0; const print = spec.paper ? `uniform float uPrint;${THEATRE} vec3 there(vec3 p, vec3 d, float from){ if (uPrint >= 1.) return cards(p, d, from); vec3 c = seen(p, d, from); return uPrint > 0. ? mix(c, cards(p, d, from), uPrint) : c; }` : 'vec3 there(vec3 p, vec3 d, float from){ return seen(p, d, from); }';
     const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: way > 0 ? THREE.FrontSide : THREE.BackSide, uniforms: { ...U, ...u }, vertexShader: 'uniform vec3 uEye; out vec3 vAt; flat out vec3 vE; void main(){ vAt = position; vE = (inverse(instanceMatrix) * vec4(uEye, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }',
       fragmentShader: `${COMMON}${SEEN}${print}${cover.glsl} in vec3 vAt; flat in vec3 vE; layout(location=0) out vec4 o; void main(){ vec3 e = vE - vAt, p = uIn * (vAt - uAt), d = uIn * normalize(-e); float from = length(e); vec2 q = vec2(p.x, p.y - uGate.y) / uGate.x;
@@ -111,7 +116,7 @@ class Side {
     const u = this.u; u.uPix.value.x = 2 * Math.tan(g.orbit.cam.fov * Math.PI / 360) / g.pipe.internalSize[1];
     if (small && !seen && this.asked >= 0) { this.drop(); this.asked = -1; }
     if (seen && this.to >= 0 && this.asked !== this.to && g.time > this.again) { const i = this.asked = this.to; this.here = false; u.uOpen.value.y = 0;
-      maps(g.pipe.gl, keyOf(i), small).then(({ tl, td, bright }) => { if (this.asked !== i) { tl.dispose(); td.dispose(); return; } this.drop(); u.tLight.value = tl; u.tDeep.value = td; u.uPix.value.y = bright * (this.spec.gain ?? 1); this.here = true; }, () => { if (this.asked === i) { this.asked = -1; this.again = g.time + 4; } }); }
+      maps(g.pipe.gl, keyOf(i) + (this.way < 0 && TWICE.has(keyOf(i)) ? '-back' : ''), small).then(({ tl, td, bright }) => { if (this.asked !== i) { tl.dispose(); td.dispose(); return; } this.drop(); u.tLight.value = tl; u.tDeep.value = td; u.uPix.value.y = bright * (this.spec.gain ?? 1); this.here = true; }, () => { if (this.asked === i) { this.asked = -1; this.again = g.time + 4; } }); }
     if (this.here) u.uOpen.value.y = Math.min(1, u.uOpen.value.y + dt * 1.2);
   }
   private drop() { const u = this.u; u.tLight.value?.dispose(); u.tDeep.value?.dispose(); u.tLight.value = u.tDeep.value = null; u.uOpen.value.y = 0; this.here = false; }
@@ -125,7 +130,7 @@ export class Gate {
   constructor(readonly spec: GateSpec, scene: THREE.Object3D, ...walls: Collider[]) {
     const { at, into, r, mid, up = Y, frame } = spec, side = into.clone().cross(up); this.shut = new THREE.Matrix4().makeBasis(side.clone().negate(), up, into.clone().negate()).setPosition(at);
     this.front = new Side(spec, 1, side, up, scene); this.back = new Side(spec, -1, side, up, scene); if (frame) { this.frame = new THREE.InstancedMesh(...frame, spec.many ?? 1); this.frame.frustumCulled = false; this.frame.userData.gate = true; this.frame.setMatrixAt(0, ID); scene.add(this.frame); }
-    const hull = new Geo(1); hull.hull(r * 1.9, mid + r, .12, 0, 0, 0); this.plugs = walls.map((c) => c.add(hull.collision(), this.shut)); if (spec.copies) { const post = new Geo(1); for (const q of [-1, 1]) post.hull(POST * 2, mid + r, .36, q * (r + POST), 0, 0); this.posts = walls.map((c) => c.add(post.collision(), this.shut)); } this.stands(ID);
+    const hull = new Geo(1); if (spec.lies) hull.at(0, mid, 0, () => hull.extrude(Array.from({ length: 24 }, (_, i): [number, number] => [Math.cos(i * Math.PI / 12) * (r + .02), Math.sin(i * Math.PI / 12) * (r + .02)]), spec.lies!, { collide: true })); else hull.hull(r * 1.9, mid + r, .12, 0, 0, 0); this.plugs = walls.map((c) => c.add(hull.collision(), this.shut)); if (spec.copies && !spec.lies) { const post = new Geo(1); for (const q of [-1, 1]) post.hull(POST * 2, mid + r, .36, q * (r + POST), 0, 0); this.posts = walls.map((c) => c.add(post.collision(), this.shut)); } this.stands(ID);
   }
   /** Where the nearest one is from now on. */
   private stands(C: THREE.Matrix4) { const { at, into, up = Y } = this.spec; this.C.copy(C); this.at.copy(at).applyMatrix4(C); this.into.copy(into).transformDirection(C); this.up.copy(up).transformDirection(C); this.side.crossVectors(this.into, this.up); this.s = C.getMaxScaleOnAxis(); }
@@ -139,25 +144,41 @@ export class Gate {
   /** It is so far off that there is nothing left of it to see. */ private gone = false;
   /** Looks where they all are. */
   private find(g: Game, draw = false) {
-    const all = this.spec.copies?.(g); if (!all) return; this.gone = !all.length; if (all[0]) this.stands(all[0]); if (!draw) return; for (const q of this.posts) q.jump(PLUG.multiplyMatrices(this.C, this.shut));
+    const all = this.spec.copies?.(g); if (!all) return; if (this.spec.lies) for (const M of all) M.multiply(this.rolled); this.gone = !all.length; if (all[0]) this.stands(all[0]); if (!draw) return; for (const q of this.posts) q.jump(PLUG.multiplyMatrices(this.C, this.shut));
     for (const m of [this.front.disc, this.back.disc, this.frame]) if (m) { m.count = Math.min(all.length, m.instanceMatrix.count); for (let i = 0; i < m.count; i++) m.setMatrixAt(i, all[i]); m.instanceMatrix.needsUpdate = true; }
+  }
+  /** How far what is seen in one that lies in a wall has turned with whoever walks round it, about its middle, so that the ground in it is always under their feet. */ private roll = 0; private rolled = new THREE.Matrix4();
+  private turn(g: Game, dt: number) {
+    const { lies, at, into, up = Y, mid, r } = this.spec, k = g.walker; if (!lies || this.via) return; const c = at.clone().addScaledVector(up, mid), C = this.C.clone().multiply(this.rolled.clone().invert()), d = k.pos.clone().applyMatrix4(C.invert()).sub(c), along = d.dot(into), flat = d.addScaledVector(into, -along), far = flat.length(), on = (this.part >= 1 || k.up.dot(this.into) > 0) && far > .2 && far < ROUND && Math.abs(along) < lies / 2 + 1.5 && Math.abs(k.up.dot(this.into)) > .7;
+    const want = on ? Math.atan2(-up.clone().cross(flat).dot(into), -up.dot(flat)) : 0, by = Math.atan2(Math.sin(want - this.roll), Math.cos(want - this.roll)); this.roll += by * (1 - Math.exp(-dt * (on ? 4 + 20 * THREE.MathUtils.smoothstep(r + 2 - far, 0, 1.5) : 3)));
+    const m = new THREE.Matrix4().makeTranslation(c); this.rolled.copy(m).multiply(new THREE.Matrix4().makeRotationAxis(into, this.roll)).multiply(m.invert());
   }
   /** Which place the way on leads to. */ get to() { return this.front.to; }
   /** Whether somebody is on their way through. */
   get goes() { return !!this.via; }
   /** Where something is: beside the middle, over the ground, and how far beyond the gate for who comes in from the front. */
   private where(p: THREE.Vector3) { if (this.gone) return [1e4, 0, 1e4] as const; const d = p.clone().sub(this.at).divideScalar(this.s); return [d.dot(this.side), d.dot(this.up), d.dot(this.into)] as const; }
+  /** How far something is beyond the face that `q` is seen in, for who goes in there. */
+  private beyond(z: number, way: 1 | -1) { return z * way + (this.spec.lies ?? 0) / 2; }
   /** How far it is from p along d to the gate, frame and all. For the eye that is a wall. */
-  private wall = (p: THREE.Vector3, d: THREE.Vector3) => { if (this.gone) return 99; const [x, y, z] = this.where(p), t = -z / d.dot(this.into); return t > 0 && Math.hypot(x + d.dot(this.side) * t, y + d.dot(this.up) * t - this.spec.mid) < this.spec.r + RIM ? t * this.s : 99; };
+  private wall = (p: THREE.Vector3, d: THREE.Vector3) => { if (this.gone) return 99; const [x, y, z] = this.where(p), half = (this.spec.lies ?? 0) / 2, t = -(Math.abs(z) > half ? z - Math.sign(z) * half : 0) / d.dot(this.into); return t > 0 && Math.hypot(x + d.dot(this.side) * t, y + d.dot(this.up) * t - this.spec.mid) < this.spec.r + RIM ? t * this.s : 99; };
   /** The middle of the nearest one, on the ground, and how it stands. */
   stance(g: Game) { this.find(g); return { p: this.at.clone(), fwd: this.into.clone(), up: this.up.clone(), s: this.s }; }
+  /** Where somebody comes in who has gone through a gate elsewhere, from its front or back, as it is seen there. */
+  arrives(g: Game, front: boolean) { const q = this.spec.lies ? front ? this.spec.seen : this.spec.back : null; if (!q) return this.stance(g); this.find(g); const C = this.C.clone().multiply(this.rolled.clone().invert()); return { p: q.at.clone().applyMatrix4(C), fwd: q.into.clone().transformDirection(C), up: q.up.clone().transformDirection(C), s: this.s }; }
+  /** Whether somebody is on the side of it that one goes on from. One in a wall has another way through on its other face, and that leads back. */
+  faces(up: THREE.Vector3) { return !this.spec.lies || up.dot(this.into) < -UPRIGHT; }
+  /** What leads somebody to it: the ground under it, or the middle of the face that one goes in by. */
+  goal(g: Game) { const { p, up, fwd } = this.stance(g), { lies, mid } = this.spec; return lies ? p.addScaledVector(up, mid * this.s).addScaledVector(fwd, -lies / 2 * this.s) : p; }
   /** Where somebody stands who is about to go on through it. */
-  before(g: Game) { this.find(g); return { p: this.at.clone().addScaledVector(this.into, -AWAIT * this.s), fwd: this.into.clone(), up: this.up.clone() }; }
+  before(g: Game) { this.find(g); const { door } = this.spec; if (door) { const C = this.C.clone().multiply(this.rolled.clone().invert()); return { p: door.p.clone().applyMatrix4(C), fwd: door.fwd.clone().transformDirection(C), up: door.up.clone().transformDirection(C) }; } return { p: this.at.clone().addScaledVector(this.into, -AWAIT * this.s), fwd: this.into.clone(), up: this.up.clone() }; }
   /** Takes over the walker once they are through. Says whether it did. */
   takes(g: Game, dt: number) {
     this.find(g); const k = g.walker, { r } = this.spec, { into } = this, [x, y, z] = this.where(k.pos), was = this.was; this.was = z;
-    if (!this.via) { const s = z > was ? this.front : this.back; if (!s.open || g.watch.on || this.detour || g.leaving || Math.abs(y) > 1 || Math.abs(x) > r * .92 || Math.abs(z) > 1 || Math.abs(was) > 1 || was * z > 0 || was === z || !this.fits(k.scale) || k.up.dot(this.up) < UPRIGHT) return false; this.on = 0; this.via = s; }
-    this.on = Math.min(ON, this.on + PACE * dt); const go = into.clone().multiplyScalar(this.via.way), pace = PACE * this.s; k.vel.copy(go).multiplyScalar(pace); k.fwd.lerp(go, 1 - Math.exp(-dt * 8)).normalize(); k.pos.copy(this.at).addScaledVector(this.side, x * Math.exp(-dt * 2.5) * this.s).addScaledVector(this.up, y * Math.exp(-dt * 2.5) * this.s).addScaledVector(go, this.on * this.s); k.up.copy(this.up); k.grounded = true; k.vy = 0; k.speed = pace; k.travelled += pace * dt; k.went.copy(k.vel); return true;
+    const half = (this.spec.lies ?? 0) / 2;
+    if (!this.via && half) { const f = k.up.dot(into), s = f < -.5 ? this.front : f > .5 ? this.back : z < 0 ? this.front : this.back; if (!s.open || g.watch.on || this.detour || g.leaving || !this.fits(k.scale) || Math.hypot(x, y - this.spec.mid) > r || Math.abs(z) > half + .45) return false; this.on = Math.max(0, this.beyond(z, s.way)); this.via = s; }
+    else if (!this.via) { const s = z > was ? this.front : this.back; if (!s.open || g.watch.on || this.detour || g.leaving || Math.abs(y) > 1 || Math.abs(x) > r * .92 || Math.abs(z) > 1 || Math.abs(was) > 1 || was * z > 0 || was === z || !this.fits(k.scale) || k.up.dot(this.up) < UPRIGHT) return false; this.on = 0; this.via = s; }
+    this.on = Math.min(ON, this.on + PACE * dt); const go = into.clone().multiplyScalar(this.via.way), pace = PACE * this.s; k.vel.copy(go).multiplyScalar(pace); k.fwd.lerp(go, 1 - Math.exp(-dt * 8)).normalize(); k.pos.copy(this.at).addScaledVector(this.side, x * Math.exp(-dt * 2.5) * this.s).addScaledVector(this.up, y * Math.exp(-dt * 2.5) * this.s).addScaledVector(go, (this.on - half) * this.s); k.up.copy(this.up); k.grounded = true; k.vy = 0; k.speed = pace; k.travelled += pace * dt; k.went.copy(k.vel); return true;
   }
   /** Lets somebody through who does not walk at it, for they stand on what it lies on. Says whether it did. */
   sinks() { if (this.via || !this.front.open) return false; this.via = this.front; this.on = 0; return true; }
@@ -166,13 +187,16 @@ export class Gate {
   past(g: Game, wish: THREE.Vector3) { if (this.detour || g.watch.on) this.round(g.walker.pos, g.walker.up, wish); }
   /** Turns a way that would lead through it, for somebody at p, round the outside. */
   round(p: THREE.Vector3, up: THREE.Vector3, wish: THREE.Vector3) {
+    if (this.spec.lies) { // along the rim, on the side that is nearer
+      const l = wish.length(), [x, y0, z] = this.where(p), y = y0 - this.spec.mid, d = Math.hypot(x, y), a = wish.dot(this.side) / l, b = wish.dot(this.up) / l, { r } = this.spec, off = x * b - y * a; if (l < .05 || Math.abs(up.dot(this.into)) < UPRIGHT || Math.abs(z) > this.spec.lies / 2 + 1.5 || d > r + 3 || d < .1 || a * x + b * y > -.05 * d || Math.abs(off) > r + .55) return;
+      const way = off < 0 ? -1 : 1, out = THREE.MathUtils.clamp(r + .9 - d, -.5, 1); wish.copy(this.side).multiplyScalar(-y / d * way + x / d * out).addScaledVector(this.up, x / d * way + y / d * out).setLength(l); return; }
     const l = wish.length(); if (l < .05 || up.dot(this.up) < UPRIGHT) return; const [x, y, z] = this.where(p), on = -Math.sign(z) * wish.dot(this.into) / l, by = wish.dot(this.side) / l, wide = this.spec.r + POST * 2 + BODY * 2; if (Math.abs(y) > 2 || Math.abs(z) > 3 || on < .05) return;
     const at = x + by * Math.abs(z) / on; if (Math.abs(at) > wide || Math.abs(x) > wide && x * by > 0) return; const way = Math.sign(Math.abs(x) > .3 ? x : at) || 1, near = Math.abs(x) >= wide - .05; wish.copy(this.side).multiplyScalar(near ? 0 : way * l).addScaledVector(this.into, -Math.sign(z) * l * (near ? 1 : Math.abs(z) < BODY + .5 ? 0 : .5)).setLength(l);
   }
   /** Somebody of that size can walk through it. */
   private fits(scale: number) { return Math.abs(Math.log(scale / this.s)) < .4; }
   update(g: Game, dt: number) {
-    this.find(g, true); const n = g.save.found[g.world.key]?.length ?? 0, to = this.spec.free || g.finished(g.world.key) ? 1 : Math.min(1, n / WANTED), first = this.part < 0, was = this.part, { front, back } = this, k = g.walker, o = g.orbit, { r } = this.spec, { into, s } = this, [x, y, z] = this.where(k.pos), eyeZ = this.where(o.cam.position)[2], small = g.input.touch;
+    this.find(g); this.turn(g, dt); this.find(g, true); const n = g.save.found[g.world.key]?.length ?? 0, to = this.spec.free || g.finished(g.world.key) ? 1 : Math.min(1, n / WANTED), first = this.part < 0, was = this.part, { front, back } = this, k = g.walker, o = g.orbit, { r } = this.spec, { into, s } = this, [x, y, z] = this.where(k.pos), eyeZ = this.where(o.cam.position)[2], small = g.input.touch;
     if (first) this.part = to; else this.part += Math.sign(to - this.part) * Math.min(Math.abs(to - this.part), dt * .11); if (!first && was < 1 && this.part >= 1) this.opened = true;
     if (front.open && this.told !== front.to && (this.opened || front.to === PLATES)) { this.told = front.to; this.opened = false; g.emit('chime', { note: 4, far: true }); g.emit('gate', { index: front.to }); }   // that it leads to the end is said to everybody
     const open = front.u.uOpen.value, edge = this.spec.cover?.edge ?? 1; open.x = this.part; open.z += ((this.part >= 1 ? 0 : this.part !== to ? 1.4 * edge : .55 * edge) - open.z) * (1 - Math.exp(-dt * 2));
@@ -181,19 +205,19 @@ export class Gate {
     // only from the side where it is shut is anything in the way
     const shut = g.watch.on || this.detour || !this.fits(k.scale) || !(z < 0 ? front : back).open; for (const q of this.plugs) q.jump(shut ? this.spec.copies ? PLUG.multiplyMatrices(this.C, this.shut) : this.shut : AWAY); o.pane = this.via ? null : this.wall;
     // the eye comes nearer as they come up to it, and goes through behind them
-    const via = this.via, wish = k.vel, meant = !shut && Math.abs(y) < 1 && Math.abs(x) < r && Math.abs(z) < 3.4 && wish.dot(into) * -Math.sign(z || 1) > .55 * Math.max(.6 * s, wish.length()); if (via) o.fetch(AFAR, FETCH);
+    const via = this.via, wish = k.vel, meant = !shut && !this.spec.lies && Math.abs(y) < 1 && Math.abs(x) < r && Math.abs(z) < 3.4 && wish.dot(into) * -Math.sign(z || 1) > .55 * Math.max(.6 * s, wish.length()); if (via) o.fetch(AFAR, FETCH);
     if (via || meant || this.far < Infinity) {
       const at = via ? this.on : -Math.abs(z), want = via || meant ? THREE.MathUtils.lerp(o.want, CLOSE, THREE.MathUtils.smoothstep(at, -3.2, 1.6)) : 99; this.far = Math.min(this.far, o.dist); this.far += THREE.MathUtils.clamp(want - this.far, (via ? -11 : -6) * dt, 6 * dt); if (this.far >= o.dist - .02 && !via) { this.far = Infinity; o.room = null; } else o.room = (d) => via ? this.far : Math.min(this.far, this.wall(o.target, d) / s - .3); }
     front.disc.visible = back.disc.visible = true; if (!via) return;
     const go = into.clone().multiplyScalar(via.way), a = Math.atan2(o.dir.clone().cross(go).dot(this.up), o.dir.dot(go)); o.dir.applyAxisAngle(this.up, THREE.MathUtils.clamp(a * 5, -2.6, 2.6) * dt); o.pitch += (.2 - o.pitch) * (1 - Math.exp(-dt * 4));
-    const cam = o.cam, beyond = this.where(cam.position)[2] * via.way > -.34 /* from so near by the opening fills the page, and a little nearer it is too near to be drawn */; via.veil.visible = beyond; front.disc.visible = back.disc.visible = !beyond; if (beyond) { const { uBack, uNear } = (via.veil.material as THREE.ShaderMaterial).uniforms; uBack.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); uNear.value.copy(this.C).invert(); }
+    const cam = o.cam, beyond = this.beyond(this.where(cam.position)[2], via.way) > -.34 /* from so near by the opening fills the page, and a little nearer it is too near to be drawn */; via.veil.visible = beyond; front.disc.visible = back.disc.visible = !beyond; if (beyond) { const { uBack, uNear } = (via.veil.material as THREE.ShaderMaterial).uniforms; uBack.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); uNear.value.copy(this.C).invert(); }
     if (this.spec.paper) via.u.uPrint.value = 1 - THREE.MathUtils.smoothstep(this.on, .15, 1.7);
     this.over(g, beyond);
-    if (this.on >= ON && beyond && !this.done) { this.done = true; const turn = (v: THREE.Vector3) => new THREE.Vector3(v.dot(this.side), v.dot(this.up), v.dot(into)); g.through(via.to, { p: turn(k.pos.clone().sub(this.at).divideScalar(s)), fwd: turn(k.fwd), dir: turn(o.dir), pitch: o.pitch, dist: o.dist * Math.min(1, this.far / o.dist) }); }
+    if (this.on >= ON && beyond && !this.done) { this.done = true; const turn = (v: THREE.Vector3) => new THREE.Vector3(v.dot(this.side), v.dot(this.up), v.dot(into)); g.through(via.to, { p: turn(k.pos.clone().sub(this.at).divideScalar(s)).add(new THREE.Vector3(0, 0, via.way * (this.spec.lies ?? 0) / 2)), fwd: turn(k.fwd), dir: turn(o.dir), pitch: o.pitch, dist: o.dist * Math.min(1, this.far / o.dist) }); }
   }
   /** They are behind the opening, where nothing is, and would be hidden by it: they are drawn as if they were right before it. */
   private over(g: Game, beyond: boolean) {
-    const cam = g.orbit.cam, z = g.walker.pos.clone().addScaledVector(this.up, .9).sub(cam.position).dot(cam.getWorldDirection(new THREE.Vector3())), eye = Math.abs(this.where(cam.position)[2]), by = beyond ? .24 : Math.min(.24, Math.max(0, cam.near * (1 / Math.max(.3, eye - .25) - 1 / (z + 1.2))));
+    const cam = g.orbit.cam, z = g.walker.pos.clone().addScaledVector(this.up, .9).sub(cam.position).dot(cam.getWorldDirection(new THREE.Vector3())), eye = Math.abs(this.via ? this.beyond(this.where(cam.position)[2], this.via.way) : this.where(cam.position)[2]), by = beyond ? .24 : Math.min(.24, Math.max(0, cam.near * (1 / Math.max(.3, eye - .25) - 1 / (z + 1.2))));
     for (const q of Object.values(g.avatar) as unknown[]) for (const m of [q].flat(2)) (m as THREE.Object3D)?.isObject3D && (m as THREE.Object3D).traverse((c) => { for (const t of [(c as THREE.Mesh).material].flat() as THREE.Material[]) if (t) { t.polygonOffset = by > 0; t.polygonOffsetUnits = -by * 2 ** 24; } });
   }
 }
