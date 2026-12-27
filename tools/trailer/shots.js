@@ -144,7 +144,7 @@ SHOTS.city = { w: 4, secs: 8, pre: 2, log: [], TOWER: 10, SIDE: 1, SWING: 1,
   step(g, t, dt) { this.t = t; const on = g.walker.up.dot(this.up), now = on > .7 ? 0 : on > -.7 ? 1 : 2; if (now !== this.was) { this.was = now; this.log.push([['street', 'tower', 'overhead'][now], +t.toFixed(2)]); if (now === 2) this.t2 ??= t; } if (g.tileState[0].got && !this.has) { this.has = true; this.log.push(['tile', +t.toFixed(2), +g.walker.pos.clone().sub(this.foot).dot(this.ahead).toFixed(1)]); } eye(g, 5.4, .2); if (t > 7.35) g.print = 'ink'; } };
 
 // The City is one of ten prints on a page, and the walker a drawing between them. At the end into another one.
-SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [],
+SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [], NEAR: 4.6,
   init(g) { const V = g.walker.pos.constructor, keys = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower']; g.save.plates = keys.map((k) => [k, '#888888']); for (const k of keys) g.save.found[k] = Array(6).fill('x'); const open = g.open.bind(g); g.open = (i) => i !== 10 && open(i); g.load(11); film(g); this.V = V;
     g.world.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.uAt && u.uInk) { const { x, y } = u.uAt.value, at = (a, b) => Math.abs(x - a) < .1 && Math.abs(y + b) < .1; if (at(9.6, 3.3)) o.visible = false; if (at(6, 8.7)) this.city = u.uInk.value; if (at(-6, 14)) this.canal = u.uInk.value; } if (u?.tPage) this.page = u.tPage.value; if (o.geometry?.parameters?.height === .045) o.position.y = -9; });
     // from under the City, up between two prints and along the row to the Canal
@@ -152,10 +152,12 @@ SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [],
   /** What there is to do is written on the page itself. */
   paint(t) { const c = this.page.image, x = c.getContext('2d'), P = 96, F = '"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif', at = (u, up) => [(u + 16) * P, (18 - up) * P]; x.fillStyle = '#f1e6cf'; const [a, b] = at(-1.2, 4.75); x.fillRect(a, b, 16.4 * P, 4.1 * P);
     x.textAlign = 'left'; const line = (s, u, up, size, k, font = '') => { x.globalAlpha = k; x.fillStyle = '#2a2320'; x.font = `${font} ${size * P}px ${F}`; x.fillText(s, ...at(u, up)); x.globalAlpha = 1; };
-    line('Ten worlds. Sixty-one impossibilities.', -.9, 2.95, .84, smooth(3.1, 3.7, t)); line('Sixty are yours to discover.', -.9, 1.75, .84, smooth(4, 4.6, t), 'italic'); this.page.needsUpdate = true; },
-  step(g, t, dt) { this.tell(t); eye(g, 24, .2); if (t > 3 && t < 4.8) this.paint(t); },
-  cam(g, t) { const V = this.V, c = g.orbit.cam, k = smooth(.5, 3.9, t), into = smooth(5.1, 8.1, t), end = smooth(3.8, 7, t); this.city.x = smooth(.7, 2, t); this.city.z = 1 - smooth(.4, 2.2, t); this.canal.z = smooth(7, 8, t);
-    const a = new V(6, 2.99, -8.7), b = new V(0, 22.4 - 1.6 * end, -4 + .9 * end), at = new V(0, 0, -8.8 + 1.8 * end), z = new V(-6, 2.99, -14), l = new V(6, 0, -8.7).lerp(at, k), p = c.position; p.lerpVectors(a, b, k); p.y = a.y * (b.y / a.y) ** k; if (into > 0) { const y = p.y * (z.y / p.y) ** into; p.lerp(z, into ** .8); p.y = y; l.lerp(new V(-6, 0, -14), into ** .6); }
+    line('Ten worlds. Sixty-one impossibilities.', -.9, 2.95, .84, smooth(2.8, 3.3, t)); line('Sixty are yours to discover.', -.9, 1.75, .84, smooth(3.4, 3.9, t), 'italic'); this.page.needsUpdate = true; },
+  step(g, t, dt) { this.tell(t); eye(g, 24, .2); if (t > 2.7 && t < 4.2) this.paint(t); },
+  cam(g, t) { const V = this.V, c = g.orbit.cam, k = smooth(.5, 3.8, t), to = smooth(4.6, 6.45, t), into = smooth(5.8, 8.1, t), end = smooth(3.8, 7, t); this.city.x = smooth(.7, 2, t); this.city.z = 1 - smooth(.4, 2.2, t); this.canal.z = smooth(7, 8, t);
+    // from the City back to all of the page; after them, until they are nearly as large as when one plays; and on into the Canal once they have gone over the edge
+    const w = this.at = t < 6.3 || !this.at ? new V(g.walker.pos.x, 0, g.walker.pos.z - .75) : this.at, a = new V(6, 2.99, -8.7), b = new V(0, 22.4 - 1.6 * end, -4 + .9 * end), l = new V(6, 0, -8.7).lerp(new V(0, 0, -8.8 + 1.8 * end), k), p = c.position, by = (y0, y1, x) => y0 * (y1 / y0) ** x;
+    p.lerpVectors(a, b, k); const back = (p.z - l.z) / p.y; l.lerp(w, to).lerp(new V(-6, 0, -14), into); p.x = l.x + (p.x - (6 - 6 * k)) * (1 - to); p.y = by(by(by(a.y, b.y, k), this.NEAR, to), 2.99, into); p.z = l.z + p.y * (back + (.3 - back) * to) * (1 - into);
     c.up.set(0, 0, -1); c.lookAt(l); c.fov = 46; c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld(); } };
 
 // Somebody sits down under the lanterns, and there is nothing left to do but look.
