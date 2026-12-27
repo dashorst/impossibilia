@@ -102,6 +102,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/town.mjs` | Does somebody with only keys and mouse find each wonder of the town in more than one way, and does holding W keep them going? |
 | `tools/tower.mjs [names]` | Does each wonder of world 10 come to somebody who does it another way: running, backwards, with detours, by way of the pillar? |
 | `tools/canal.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the canal in more than one way? |
+| `tools/planks.mjs` | Over every bridge of the Canal, there and back, in the middle and along either rail: is anybody moved further in a frame than they walk? |
 | `tools/inside.mjs <dir> [worlds]` | Does anybody ever see the inside of something solid? Every back face in view is painted red beside the real picture. |
 | `tools/cut.mjs <dir> <worlds>` | What does it look like where things fade to show the walker? |
 | `tools/live.mjs <world>` | Does the real-time build hold its frame rate, with sound? |
