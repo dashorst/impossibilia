@@ -413,7 +413,7 @@ export function paperWorld(game: Game): World {
         if (gm.sees(me, .8, 1) && (gm.orbit.touring && gm.orbit.pitch > .9 || gm.orbit.cam.position.distanceTo(me) < 13)) gm.wonder('table'); } map.update(gm, k, dt);
       snails.forEach((s) => s.update(gm, dt)); flock.update(gm, dt);
       boats.forEach((b, i) => { const A = i * 1.257 + gm.time * .018 * (i % 2 ? 1 : -.7), q = 7 + i * 1.7; b.position.set(POOL.x + Math.cos(A) * q, .02 + Math.sin(gm.time * .9 + i) * .05, POOL.z + Math.sin(A) * q * .85); b.rotation.set(Math.sin(gm.time * .7 + i) * .05, -A + i, Math.sin(gm.time * .5 + i * 2) * .06); });
-      (world as any).debug = { drawn, press, turn: recto.turn, card: card3, riding, folds };
+      (world as any).debug = { snails, drawn, press, turn: recto.turn, card: card3, riding, folds };
     },
     camera(gm, dt) {
       const o = gm.orbit; card3.seat(gm, dt);

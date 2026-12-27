@@ -470,7 +470,7 @@ export function stairWorld(game: Game): World {
       const far = ball.position.distanceTo(gm.walker.pos); if (near && gm.sees(ball.position)) { company = Math.min(5, company + dt); gm.measure('ball', company / 5); if (company >= 5) gm.wonder('ball', ball.position); }
       joy.value += ((near ? .35 + company * .28 : 0) - joy.value) * (1 - Math.exp(-dt * 2)); if (Math.floor(c) !== ballStep) { ballStep = Math.floor(c); if (far < 16 && onStep) endlessNote(gm, ballStep, (near ? .3 : .16) * Math.exp(-far / 9)); }
       for (let i = 0; i < 4; i++) { tesserae[i].p.copy(ringP(nearestDrawn(i + .5), 0)); }
-      (world as any).debug = { pond, light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
+      (world as any).debug = { wicks, pond, light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
     camera(gm, dt) { const c = gm.orbit;
       if (gm.walker.pos.y < -3 && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house

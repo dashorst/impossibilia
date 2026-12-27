@@ -346,7 +346,7 @@ export function canalWorld(game: Game): World {
       // the pool: stand at its edge and look into it for a while
       { const d = gm.walker.pos.distanceTo(POOL), q = POOL.clone().setY(poolY).project(gm.orbit.cam), hits = cam.y > .6 && gm.orbit.overview < .4 && q.z < 1 && Math.abs(q.x) < .8 && Math.abs(q.y) < .95; gazing = d < ISLE + .2 && hits ? gazing + dt * (gm.walker.speed < .5 ? 1 : .3) : Math.max(0, gazing - dt * .5); if (gazing > .3 && d < ISLE) gm.measure('season', gazing / 2.4); if (gazing > 2.4) gm.wonder('season', POOL); }
       foamFade = Math.max(0, foamFade - dt * 2.2); if (foamFade > 0) { gm.pipe.fade = Math.max(gm.pipe.fade, foamFade); gm.pipe.fadeColor.set('#e9fff4'); } else gm.pipe.fadeColor.set('#efe6d2');
-      (world as any).debug = { pond, bells, tower, evening, moon, wader, cuplings, frogs, stairA, place, anchor, ring, gap: ring.gap(cam), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL, GATE, STONE: Sluice.STONE, flow, sluice, lap, ride, lanterns, local };
+      (world as any).debug = { wicks, pond, bells, tower, evening, moon, wader, cuplings, frogs, stairA, place, anchor, ring, gap: ring.gap(cam), closure: ring.closure, L, boats, links, isle, WELL, POOL, HILL, GATE, STONE: Sluice.STONE, flow, sluice, lap, ride, lanterns, local };
     },
     sound(gm) {
       const p = gm.walker.pos, close = (d: number, a: number, b: number) => 1 - THREE.MathUtils.smoothstep(d, a, b), weir = Math.min(...ring.weirs.map((w) => ring.at(w, 0, 0, p0).distanceTo(p))), hill = Math.hypot(p.x, p.z), shore = Math.min(...[...isle, ...outer].map((c) => Math.hypot(c.x - p.x, c.z - p.z)));

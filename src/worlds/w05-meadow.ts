@@ -430,7 +430,7 @@ export function meadowWorld(game: Game): World {
         const w = Math.atan2(sin(d.w - d.yaw), cos(d.w - d.yaw)); d.yaw += w * Math.min(1, dt * 2.4); const nu = d.u + cos(d.yaw) * d.go * dt / R, nv = d.v + sin(d.yaw) * d.go * dt; if (Math.abs(nv) < W - 1.6 && clear(nu, nv, -.4)) { d.u = nu; d.v = nv; } else { d.w = d.yaw + 2; d.t = 1.5; }
         const hop = d.go ? Math.abs(sin(t * (5 + d.go * 4) + i)) * .07 * Math.min(1, d.go * 1.6) : 0; herdM.setMatrixAt(i, stand(d.u, d.v, { yaw: d.yaw, h: hop, s: d.s })); }); herdM.instanceMatrix.needsUpdate = true;
       wicks.forEach((w, i) => w.update(gm, foot, nests[i], 6, dt)); flock.update(gm, dt);
-      (world as any).debug = { here, cover, lap, trodden, hug, e, day, touch, pulse: uPulse.value.y, lookIn, woke, well };
+      (world as any).debug = { wicks, nests, here, cover, lap, trodden, hug, e, day, touch, pulse: uPulse.value.y, lookIn, woke, well };
     },
   };
   Object.assign(world, { at: { well, wellAt, wellSun: SUN, twin: TWIN, point, normalAt, lane, brook, stand, frame, locate, W, R, pi } });
