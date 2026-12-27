@@ -26,7 +26,7 @@ SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [],
 SHOTS.canal = { w: 1, secs: 7, pre: 2, log: [],
   init(g) { film(g); const T = g.world.gate; g.save.found.stair = g.world.wonders.slice(0, 4).map((w) => w.id); T.part = 1; const t = T.stance(g); g.put(t.p.clone().addScaledVector(t.fwd, -8.6), t.fwd, t.up); const h = g.world.collider.cast(g.walker.pos.clone().addScaledVector(t.up, 1.2), t.up.clone().negate(), 4); if (h) g.walker.pos.copy(h.p); g.script = () => ({ wish: t.fwd.clone() }); g.orbit.want = g.orbit.dist = 4.6; },
   step(g, t, dt) { const o = g.orbit; if (g.index !== 1) return; if (this.at === undefined) { film(g); this.at = t; const R = g.world.route, f = g.walker.fwd.clone(); g.script = walkOn(g, [...R.slice(2, 5), () => ({ wish: f.clone() })]); this.d0 = o.dist; this.log.push(['in', +t.toFixed(2), o.dir.toArray().map((v) => +v.toFixed(2))]); }
-    const k = smooth(.5, 4.6, t - this.at); eye(g, this.d0 * (56 / this.d0) ** k, o.pitch + (.2 + .5 * k - o.pitch) * (1 - Math.exp(-dt * 3))); o.dir.applyAxisAngle(o.up, dt * .12 * k); } };
+    const k = smooth(.5, 4.6, t - this.at); eye(g, this.d0 * (44 / this.d0) ** k, o.pitch + (.2 + .36 * k - o.pitch) * (1 - Math.exp(-dt * 3))); o.dir.applyAxisAngle(o.up, dt * .34 * k); } };
 
 // Into the page, and on along it with no thickness left.
 SHOTS.paper = { w: 8, secs: 5, pre: 2, log: [],
@@ -66,32 +66,31 @@ SHOTS.folio = { w: 12, secs: 10.6, pre: 2, log: [],
   /** What the page says at the end is written on the page itself. */
   paint(t) { const c = this.page.image, x = c.getContext('2d'), P = 96, F = '"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif', at = (u, up) => [(u + 16) * P, (18 - up) * P]; if (!this.clean) { this.clean = true; } x.fillStyle = '#f1e6cf'; const [a, b] = at(-1.2, 4.75); x.fillRect(a, b, 16.4 * P, 4.1 * P);
     x.textAlign = 'left'; const line = (s, u, up, size, k, font = '') => { x.globalAlpha = k; x.fillStyle = '#2a2320'; x.font = `${font} ${size * P}px ${F}`; x.fillText(s, ...at(u, up)); x.globalAlpha = 1; };
-    line('Ten places that cannot exist.', -.2, 3.25, 1.08, smooth(4.4, 5.1, t), 'italic'); line('Free, in your browser:  dashorst.github.io/impossibilia', -.2, 2.1, .62, smooth(5.2, 5.8, t)); line('Made by Claude, an AI. Steered and played by a human.', -.2, 1.25, .46, smooth(5.9, 6.5, t), 'italic'); this.page.needsUpdate = true; },
+    line('Ten places that cannot exist.', -.9, 3.25, 1.08, smooth(4.4, 5.1, t), 'italic'); line('Free, in your browser:  dashorst.github.io/impossibilia', -.9, 2.12, .64, smooth(5.2, 5.8, t)); line('Made by Claude, an AI. Steered and played by a human.', -.9, 1.2, .58, smooth(5.9, 6.5, t), 'italic'); this.page.needsUpdate = true; },
   step(g, t, dt) { this.tell(t); eye(g, 24, .2); if (t > 4.2 && t < 6.7) this.paint(t); },
   cam(g, t) { this.city.x = smooth(.7, 2, t); const V = this.V, c = g.orbit.cam, k = smooth(.5, 4.8, t), a = new V(6, 2.99, -8.7), end = smooth(4.4, 9, t), b = new V(0, 23.4 - 2.8 * end, -4.4 + 1.5 * end), at = new V(0, 0, -9.2 + 2.6 * end); c.position.lerpVectors(a, b, k); c.position.y = a.y * (b.y / a.y) ** k; const l = new V(6, 0, -8.7).lerp(at, k); c.up.set(0, 0, -1); c.lookAt(l); c.fov = 46; c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.city.z = 1 - smooth(.4, 2.4, t); } };
 
 /*
- * The score: one piece under all of it, in the way the places have theirs. A phrase, its slower self below, its mirror above. With every place there is more of it and it goes faster, until
- * they step off the board. Then there is only air. It comes back with the board, and goes home.
+ * The score: one tune in quavers from the first picture to the last. A phrase, its answer, its slower self below, its mirror above and chords over it, in A, by way of D and E back to A an
+ * octave higher. In the fall the bass is gone and everything else goes up; with the board it is there again.
  */
 window.SCORE = (a, c) => a.on('score', () => {
-  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], OFF = 31.27, DOWN = 36;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, OFF = 31.27, DOWN = 36, END = 46;
   const glass = (m, t, len, vol, pan = 0) => a.tone(hz(m), t, len, vol, { fm: [3.01, .5], pan, wet: .8, dry: .35 }), pluck = (m, t, len, vol, pan = 0) => { a.tone(hz(m), t, len, vol, { type: 'triangle', pan, wet: .5, dry: .5 }); a.tone(hz(m) * 2.001, t, len * .4, vol * .3, { pan, wet: .4 }); }, reed = (m, t, len, vol, pan = 0, attack = .5) => { a.tone(hz(m), t, len, vol, { type: 'triangle', attack, pan, wet: .8, dry: .3 }); a.tone(hz(m) * 1.003, t, len, vol * .7, { attack: attack * 1.2, pan: -pan, wet: .8, dry: .3 }); };
-  // from, to, how long a beat is, the root, and how much of it sings
-  for (const [from, to, L, root, sing] of [[1.5, 8, 1, 50, 1], [8, 15, 1, 50, 2], [15, 20, .5, 52, 3], [20, 25, .5, 54, 4], [25, 31, .5, 57, 5]]) {
-    const n = Math.round((to - from) / L), up = root + 12; reed(root - 12, from, Math.max(4, to - from), .05 + sing * .006, 0, sing > 1 ? .08 : 1.2);
-    for (let b = 0; b < n; b++) { const t = from + b * L, i = b % 8, d = M[i], loud = 1 + .12 * sing; (sing >= 3 ? pluck : glass)(at(up, d), t, L * (sing >= 3 ? 3 : 3.5), .05 * loud, -.3);
-      if (sing >= 2 && b % 2 === 0) glass(at(root, M[(b / 2 | 0) % 8]), t, L * 5, .05, .3);
-      if (sing >= 3 && b % 2 === 1) pluck(at(up, 7 - M[(b >> 1) % 8]), t, L * 3, .03, .5);
-      if (sing >= 4) glass(at(up, M[(b + 5) % 8] + 5), t, L * 2, .017, -.6);
-      if (sing >= 4 && b % 2 === 0) reed(at(root - 12, b / 2 % 5), t, L * 3, .035, 0, .02);
-      if (sing >= 5 && b % 4 === 0) for (const q of [0, 2, 4]) glass(at(up, d + q), t, L * 6, .026 * (1 + b / n * .6), (q - 2) * .3); } }
-  // only the air, which gets louder and higher for as long as they fall
-  { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = a.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(260, OFF); f.frequency.exponentialRampToValueAtTime(1500, DOWN); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(.0005, OFF); g.gain.exponentialRampToValueAtTime(.16, DOWN - .1); g.gain.linearRampToValueAtTime(0, DOWN + .05); s.connect(f).connect(g).connect(c.destination); s.start(OFF); s.stop(DOWN + .1); }
-  // and home
-  for (let i = 0; i < 12; i++) glass(at(62, i), DOWN + i * .085, 5, .03, (i % 2 ? 1 : -1) * .4); reed(38, DOWN, 7, .11, 0, .02); reed(50, DOWN, 6, .06, .3, .02);
-  for (let b = 0; b < 7; b++) { const t = 38 + b; glass(at(62, M[b]), t, 4, .05, -.3); if (b % 2 === 0) glass(at(50, M[b / 2]), t, 5, .045, .3); } reed(38, 38, 7, .06, 0, .6);
-  for (const [i, m] of [38, 50, 57, 62, 66, 69, 74].entries()) glass(m, 45 + i * .06, 6, .04, (i - 3) * .15);
-  // it holds its breath at once when they step off
-  const g = a.out.gain; g.cancelScheduledValues(0); g.setValueAtTime(.8, 0); g.setValueAtTime(.8, OFF); g.linearRampToValueAtTime(0, OFF + .22); g.setValueAtTime(0, DOWN - .3); g.linearRampToValueAtTime(.8, DOWN - .01);
+  // from, to, the root, and what sings: the tune, its slower self, its mirror, the high one, the bass, the chords
+  const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 15, 45, 'tune slow mirror bass high'], [15, 20, 50, 'tune slow mirror bass high'], [20, 25, 52, 'tune slow mirror bass high chords'], [25, 31, 57, 'tune slow mirror bass high chords'], [31, 36, 57, 'tune slow mirror high chords lift'], [36, END, 57, 'tune slow mirror bass high chords']];
+  let b = 0; for (const [from, to, root, all] of parts) { const has = (w) => all.includes(w), up = root + 12, first = b, n = Math.round((to - from) / L), low = root > 52 ? root - 12 : root; if (has('bass')) reed(low - (low > 45 ? 12 : 0), from, to - from + .5, .06, 0, .06);
+    for (let i = 0; i < n; i++, b++) { const t = from + i * L, bar = b >> 3, T = bar % 4 === 2 ? N : M, d = T[b % 8], k = Math.max(0, (t - 20) / 16);
+      pluck(at(up, d), t, L * 3, .08 * (root < 50 ? 1.1 : 1), -.3);
+      if (has('slow') && b % 2 === 0) glass(at(root < 50 ? up : root, M[(b >> 1) % 8]), t, L * 5, .055, .3);
+      if (has('mirror') && b % 2 === 1) pluck(at(up, 7 - M[(b >> 1) % 8]), t, L * 3, .032, .5);
+      if (has('high')) glass(at(up, M[(b + 5) % 8] + 5), t, L * 2, root < 50 ? .014 : .019, -.6);
+      if (has('bass') && b % 2 === 0) reed(at(low - (low > 45 ? 12 : 0), (b >> 1) % 5), t, L * 3, .042, 0, .02);
+      if (has('chords') && b % 4 === 0) for (const q of [0, 2, 4]) glass(at(up, d + q), t, L * 6, .026 * (1 + Math.min(.6, k * .6)), (q - 2) * .3);
+      if (has('lift')) { glass(at(up + 12, d), t + L / 2, L * 3, .03, .4); if (b % 4 === 2) for (const q of [0, 2, 4]) glass(at(up + 12, d + q), t, L * 6, .014, (2 - q) * .3); } } }
+  // the air goes by for as long as they fall
+  { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = a.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(260, OFF); f.frequency.exponentialRampToValueAtTime(1500, DOWN); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(.0005, OFF); g.gain.exponentialRampToValueAtTime(.08, DOWN - .1); g.gain.linearRampToValueAtTime(0, DOWN + .05); s.connect(f).connect(g).connect(c.destination); s.start(OFF); s.stop(DOWN + .1); }
+  for (let i = 0; i < 10; i++) glass(at(69, i), DOWN + i * .0625, 5, .022, (i % 2 ? 1 : -1) * .4); reed(33, DOWN, 6, .1, 0, .02);   // and there is the ground
+  for (const [i, m] of [33, 45, 57, 64, 69, 73, 76, 81].entries()) glass(m, END + i * .05, 6, .045, (i - 3.5) * .15); reed(33, END, 5, .09, 0, .02);
+  const g = a.out.gain; g.cancelScheduledValues(0); g.setValueAtTime(.8, 0);
 });
