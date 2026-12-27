@@ -83,13 +83,13 @@ SHOTS.canal = { w: 1, secs: 13, pre: 2, log: [], SWAP: 3.7, MEET: 25, AT: 4.62, 
     const { place, ring, boats } = D(); if (place.on !== 'boat' && place.on !== 'hop' && !this.aboard) { this.boat.s = this.MEET - 2.6 * (this.AT - t); this.boat.sp = 2.6; } else this.aboard = true; if (place.on === 'boat') { this.in_ ??= t; const a = ring.heading(this.boat.s) + .25, f = new g.walker.pos.constructor(Math.cos(a), 0, Math.sin(a)); g.walker.fwd.lerp(f, 1 - Math.exp(-dt * 3)).setY(0).normalize(); } /* they look where they go */ if (!this.alone) this.b.world.debug.boats.forEach((b, i) => { b.s = boats[i].s; });
     if (place.on !== this.on_) { this.on_ = place.on; this.log.push([+t.toFixed(2), place.on, +(place.s ?? 0).toFixed(1), +(place.v ?? 0).toFixed(1), 'boat', +this.boat.s.toFixed(1)].join(' ')); } if (Math.abs(t % .5) < dt) this.log.push([+t.toFixed(1), +(ring.corner[1] - this.boat.s).toFixed(1), +g.avatar.root.scale.y.toFixed(2)].join(' ')); eye(g, this.D, .3); } };
 
-// Down the middle of a street that lies flat on the table: every house gets up for whoever comes along.
-SHOTS.paper = { w: 8, secs: 5, pre: 2, log: [], NEAR: 10.5,
-  init(g) { film(g); const V = this.V = g.walker.pos.constructor, x = this.dir = new V(-1, 0, 0), s = g.world.debug?.snails?.[0] ?? (g.update(1 / 60), g.world.debug.snails[0]); g.put(new V(81.5, 0, 34), x.clone(), new V(0, 1, 0)); g.script = () => ({ wish: this.t > -.5 ? new V(-1, 0, (34 - g.walker.pos.z) * .2) : new V(), run: true });
+// Down the middle of a street that lies flat on the table: every house gets up for whoever comes along. Then over them and up, until the whole table is there, with the street that stands where they are.
+SHOTS.paper = { w: 8, secs: 8, pre: 2, log: [], NEAR: 10.5,
+  init(g) { film(g); const V = this.V = g.walker.pos.constructor, x = this.dir = new V(-1, 0, 0); g.world.cam.focus = new V(16, 0, 21); const s = g.world.debug?.snails?.[0] ?? (g.update(1 / 60), g.world.debug.snails[0]); g.put(new V(81.5, 0, 34), x.clone(), new V(0, 1, 0)); g.script = () => ({ wish: this.t > -.5 ? new V(-1, 0, (34 - g.walker.pos.z) * .2) : new V(), run: true });
     /* somebody slow is on their way as well */ s.pos.set(66, 0, 36.6); s.home.copy(s.pos); s.a = 0; s.pts.forEach((p, i) => p.set(66, 0, 36.6 - .28 * i)); },
-  step(g, t, dt) { this.t = t; const o = g.orbit; eye(g, 9.5 - 1.5 * smooth(.5, 4.5, t), .5 - .2 * smooth(.3, 4.2, t)); turn(o, this.dir, 1 - Math.exp(-dt * 6)); if (Math.abs(t % .5) < dt) this.log.push([+t.toFixed(1), g.walker.pos.x.toFixed(1)].join(' ')); },
-  // in the game they are up from further away, where it is not seen from behind the first ones
-  cam(g, t) { const x = g.walker.pos.x; for (const f of g.world.debug.folds) f.at.forEach((q, i) => { if (t < .1 || q.x < x - this.NEAR) f.up.array[i] = f.raw[i] = 0; }); } };
+  step(g, t, dt) { this.t = t; const o = g.orbit, V = this.V, up = smooth(2.7, 7.9, t), far = (9.5 - 1.5 * smooth(.5, 3.5, t)) * (150 / 8) ** up, over = smooth(2.7, 4.8, t), a = .72 * smooth(4, 7.9, t); eye(g, far, .5 - .2 * smooth(.3, 3, t) + .95 * over - .5 * smooth(4.6, 7.9, t)); o.room = () => 99; turn(o, new V(-Math.cos(a), 0, -Math.sin(a)), 1 - Math.exp(-dt * 6)); if (Math.abs(t % .5) < dt) this.log.push([+t.toFixed(1), g.walker.pos.x.toFixed(1)].join(' ')); },
+  // in the game they are up from further away, where it is not seen from behind the first ones, and lie down again behind who passes unless the place is finished
+  cam(g, t) { const x = g.walker.pos.x; for (const f of g.world.debug.folds) f.at.forEach((q, i) => { if (t < .1 || q.x < x - this.NEAR) f.up.array[i] = f.raw[i] = 0; else if (q.z > 9 && q.z < 59) { const top = f.top ??= []; f.raw[i] = top[i] = Math.max(top[i] ?? 0, f.raw[i]); f.up.array[i] = smooth(0, 1, f.raw[i]); } }); } };
 
 // Round the strip from its noon to its midnight.
 SHOTS.meadow = { w: 5, secs: 5, pre: 2, log: [],
@@ -144,19 +144,19 @@ SHOTS.city = { w: 4, secs: 8, pre: 2, log: [], TOWER: 10, SIDE: 1, SWING: 1,
   step(g, t, dt) { this.t = t; const on = g.walker.up.dot(this.up), now = on > .7 ? 0 : on > -.7 ? 1 : 2; if (now !== this.was) { this.was = now; this.log.push([['street', 'tower', 'overhead'][now], +t.toFixed(2)]); if (now === 2) this.t2 ??= t; } if (g.tileState[0].got && !this.has) { this.has = true; this.log.push(['tile', +t.toFixed(2), +g.walker.pos.clone().sub(this.foot).dot(this.ahead).toFixed(1)]); } eye(g, 5.4, .2); if (t > 7.35) g.print = 'ink'; } };
 
 // The City is one of ten prints on a page, and the walker a drawing between them. At the end into another one.
-SHOTS.folio = { w: 12, secs: 8.2, pre: 2, log: [], NEAR: 4.6,
+SHOTS.folio = { w: 12, secs: 10.2, pre: 2, log: [], NEAR: 4.6,
   init(g) { const V = g.walker.pos.constructor, keys = ['stair', 'canal', 'house', 'city', 'meadow', 'town', 'disc', 'paper', 'gyroid', 'tower']; g.save.plates = keys.map((k) => [k, '#888888']); for (const k of keys) g.save.found[k] = Array(6).fill('x'); const open = g.open.bind(g); g.open = (i) => i !== 10 && open(i); g.load(11); film(g); this.V = V;
     g.world.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.uAt && u.uInk) { const { x, y } = u.uAt.value, at = (a, b) => Math.abs(x - a) < .1 && Math.abs(y + b) < .1; if (at(9.6, 3.3)) o.visible = false; if (at(6, 8.7)) this.city = u.uInk.value; if (at(-6, 14)) this.canal = u.uInk.value; } if (u?.tPage) this.page = u.tPage.value; if (o.geometry?.parameters?.height === .045) o.position.y = -9; });
     // from under the City, up between two prints and along the row to the Canal
-    let t0 = -9, at = 0; const way = [[3, 5.75], [3, 10.75], [-6, 10.75], [-6, 13.6]]; g.drop = () => {}; g.put(new V(6.6, 0, -5.75), new V(-1, 0, 0), new V(0, 0, -1)); g.script = () => { if (t0 < 1.1) return { wish: new V() }; const k = g.walker.pos, w = way[Math.min(at, way.length - 1)], d = new V(w[0] - k.x, -(w[1] + k.z), 0) /* ahead is into the page there */; if (d.length() < .15 && at < way.length - 1) at++; return { wish: d.normalize() }; }; this.tell = (t) => { t0 = t; }; this.paint(0); },
+    this.walks = g.walker.walkSpeed; let t0 = -9, at = 0; const way = [[3, 5.75], [3, 10.75], [-6, 10.75], [-6, 13.6]]; g.drop = () => {}; g.put(new V(6.6, 0, -5.75), new V(-1, 0, 0), new V(0, 0, -1)); g.script = () => { if (t0 < 1.1) return { wish: new V() }; const k = g.walker.pos, w = way[Math.min(at, way.length - 1)], d = new V(w[0] - k.x, -(w[1] + k.z), 0) /* ahead is into the page there */; if (d.length() < .15 && at < way.length - 1) at++; g.walker.walkSpeed = this.walks * (at === 2 ? .54 : 1); /* at their ease along the row, for there is something to read */ return { wish: d.normalize() }; }; this.tell = (t) => { t0 = t; }; this.paint(0); },
   /** What there is to do is written on the page itself. */
   paint(t) { const c = this.page.image, x = c.getContext('2d'), P = 96, F = '"Hoefler Text","Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif', at = (u, up) => [(u + 16) * P, (18 - up) * P]; x.fillStyle = '#f1e6cf'; const [a, b] = at(-1.2, 4.75); x.fillRect(a, b, 16.4 * P, 4.1 * P);
     x.textAlign = 'left'; const line = (s, u, up, size, k, font = '') => { x.globalAlpha = k; x.fillStyle = '#2a2320'; x.font = `${font} ${size * P}px ${F}`; x.fillText(s, ...at(u, up)); x.globalAlpha = 1; };
     line('Ten worlds. Sixty-one impossibilities.', -.9, 2.95, .84, smooth(2.8, 3.3, t)); line('Sixty are yours to discover.', -.9, 1.75, .84, smooth(3.4, 3.9, t), 'italic'); this.page.needsUpdate = true; },
   step(g, t, dt) { this.tell(t); eye(g, 24, .2); if (t > 2.7 && t < 4.2) this.paint(t); },
-  cam(g, t) { const V = this.V, c = g.orbit.cam, k = smooth(.5, 3.8, t), to = smooth(4.6, 6.45, t), into = smooth(5.8, 8.1, t), end = smooth(3.8, 7, t); this.city.x = smooth(.7, 2, t); this.city.z = 1 - smooth(.4, 2.2, t); this.canal.z = smooth(7, 8, t);
+  cam(g, t) { const V = this.V, c = g.orbit.cam, k = smooth(.5, 3.8, t), to = smooth(6.6, 8.45, t), into = smooth(7.8, 10.1, t), end = smooth(3.8, 9, t); this.city.x = smooth(.7, 2, t); this.city.z = 1 - smooth(.4, 2.2, t); this.canal.z = smooth(9, 10, t);
     // from the City back to all of the page; after them, until they are nearly as large as when one plays; and on into the Canal once they have gone over the edge
-    const w = this.at = t < 6.3 || !this.at ? new V(g.walker.pos.x, 0, g.walker.pos.z - .75) : this.at, a = new V(6, 2.99, -8.7), b = new V(0, 22.4 - 1.6 * end, -4 + .9 * end), l = new V(6, 0, -8.7).lerp(new V(0, 0, -8.8 + 1.8 * end), k), p = c.position, by = (y0, y1, x) => y0 * (y1 / y0) ** x;
+    const w = this.at = t < 8.3 || !this.at ? new V(g.walker.pos.x, 0, g.walker.pos.z - .75) : this.at, a = new V(6, 2.99, -8.7), b = new V(0, 22.4 - 1.6 * end, -4 + .9 * end), l = new V(6, 0, -8.7).lerp(new V(0, 0, -8.8 + 1.8 * end), k), p = c.position, by = (y0, y1, x) => y0 * (y1 / y0) ** x;
     p.lerpVectors(a, b, k); const back = (p.z - l.z) / p.y; l.lerp(w, to).lerp(new V(-6, 0, -14), into); p.x = l.x + (p.x - (6 - 6 * k)) * (1 - to); p.y = by(by(by(a.y, b.y, k), this.NEAR, to), 2.99, into); p.z = l.z + p.y * (back + (.3 - back) * to) * (1 - into);
     c.up.set(0, 0, -1); c.lookAt(l); c.fov = 46; c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld(); } };
 
@@ -165,34 +165,36 @@ SHOTS.bench = { w: 2, secs: 18.4, pre: 3, log: [],
   init(g) { film(g); g.script = null; const V = this.V = g.walker.pos.constructor, R = g.rest, s = this.s = R.places[4], side = this.side = s.front ?? 1; this.z = new V().setFromMatrixColumn(s.m, 2).normalize().multiplyScalar(side); this.x = new V().setFromMatrixColumn(s.m, 0).normalize(); g.put(new V(-2.4, 0, side * (s.d / 2 + 1.1)).applyMatrix4(s.m), this.x.clone(), new V(0, 1, 0)); this.sat = false;
     // somebody comes along with a lamp, bows, and stays to look at the moon as well
     const L = (x, z) => new V(x, 0, side * z).applyMatrix4(s.m), D = g.world.debug ?? (g.update(1 / 60), g.world.debug), path = [L(5.2, 6), L(3.2, 3.4), L(.7, 2.5)], moon = L(20, -12); let i = 0; const p = path[0].clone(); stilt(D.wicks[0], (gm, dt) => { const t = this.t ?? -3; if (t > .2 && i < path.length - 1) { const d = path[i + 1].clone().sub(p); if (d.length() < .1) i++; else p.addScaledVector(d.normalize(), Math.min(.8, .4 + t) * dt); return { p, look: path[Math.min(i + 1, path.length - 1)].clone().addScaledVector(d, 2), speed: .75 }; } this.there ??= t; const was = t - this.there; return { p, look: i ? was < 5 ? gm.walker.pos : moon : path[1], bow: i && was > .5 && was < 3.6 ? .85 : 0 }; });
-    /* and somebody much larger walks through the lake, far away and past the moon: on a circle round where the eye comes to rest */ const w = D.wader, turn = (i) => (-37 - i * 15) / 57.3; w.path = new w.path.constructor(Array.from({ length: 24 }, (_, i) => new V(-64 + 62 * Math.sin(turn(i)), 0, 1 - 62 * Math.cos(turn(i)))), true, 'centripetal'); w.len = w.path.getLength(); w.u = 0; w.fwd.copy(w.path.getTangentAt(0)); w.first = true; Object.defineProperty(w, 'ridden', { get: () => true, set() {} }); /* so that it walks on, whoever sits there */ },
+    /* and somebody much larger walks through the lake, far away and past the moon: on a circle round where the eye comes to rest */ const w = D.wader, turn = (i) => (-52 - i * 15) / 57.3; w.path = new w.path.constructor(Array.from({ length: 24 }, (_, i) => new V(-64 + 62 * Math.sin(turn(i)), 0, 1 - 62 * Math.cos(turn(i)))), true, 'centripetal'); w.len = w.path.getLength(); w.u = 0; w.fwd.copy(w.path.getTangentAt(0)); w.first = true; Object.defineProperty(w, 'ridden', { get: () => true, set() {} }); /* so that it walks on, whoever sits there */ },
   step(g, t, dt) { this.t = t; const V = this.V, k = g.walker, s = this.s, R = g.rest, at = new V(0, 0, this.side * (s.d / 2 + .5)).applyMatrix4(s.m), to = at.clone().sub(k.pos).setY(0);
     if (!this.sat) { if (t < -.6) g.script = () => ({ wish: new V() }); else if (to.length() > .2) g.script = () => ({ wish: to.clone().normalize().multiplyScalar(.75) }); else { this.sat = true; g.script = null; R.on = s; R.side = this.side; R.t = 0; R.rising = R.free = false; R.from.copy(k.pos); R.to.set(0, 0, this.side * (s.d / 2 - .2)).applyMatrix4(s.m); this.log.push(['sat', +t.toFixed(2)]); } }
     const o = g.orbit, e = smooth(-3, 14, t); eye(g, 5.6 + 3.4 * e, .12 - .125 * e); turn(o, this.z.clone().applyAxisAngle(new V(0, 1, 0), -.7 + 2.4 * e), 1 - Math.exp(-dt * 8));   // until the moon is there as well
     } };
 
 /** What stands over it, after what the game says about itself: from, to, and the line. Times are those of the whole film. */
-window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible worlds?'], [3.8, 7.6, 'To climb a staircase that never ends.'], [13.6, 20.6, 'To follow a canal downhill, back to where it began.'], [21.4, 25.7, 'To see a street unfold with every step.'],
-  [26.5, 30.7, 'To cross a meadow that has only one side.'], [31.5, 35.7, 'To leave a town, and find it inside itself.'], [37, 43, 'To discover that down is merely a matter of perspective.'],
-  [52.3, 54.5, 'Give in to the vibes.'], [54.8, 57, 'Embrace the exponentials.'], [57.3, 59.5, 'Enjoy the scenery.'], [60.6, 63.4, 'And relax.']];
+window.TITLES = [[.5, 3.3, 'What would you give to walk through impossible worlds?'], [3.8, 7.6, 'To climb a staircase that never ends.'], [13.6, 20.6, 'To follow a canal downhill, back to where it began.'], [21.4, 27, 'To see a street unfold with every step.'],
+  [29.5, 33.7, 'To cross a meadow that has only one side.'], [34.5, 38.7, 'To leave a town, and find it inside itself.'], [40, 46, 'To discover that down is merely a matter of perspective.'],
+  [57.3, 59.5, 'Give in to the vibes.'], [59.8, 62, 'Embrace the exponentials.'], [62.3, 64.5, 'Take in the scenery.'], [65.6, 68.4, 'And relax.']];
+/** Those that stand on white houses or white paper, and need something dark behind them. */
+window.ON_WHITE = [3, 5];
 /** And how it ends. */
-window.ENDS_WITH = [64.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Directed by Martijn Dashorst. Made by Claude, an AI.'];
+window.ENDS_WITH = [69.3, 'Impossibilia', 'Free, in your browser:  dashorst.github.io/impossibilia', 'Made by Claude, an AI. Directed by Martijn Dashorst, a human.'];
 /** Six impossibilities, one in every place, as there are six in every place of the game. This is when each of them happens. */
-window.FINDS = [5.6, 20, 23.5, 29.3, 34.5, 41.5];
+window.FINDS = [5.6, 20, 27, 32.3, 37.5, 44.5];
 /** When a tile is picked up. */
-window.TILE = 42.45;
+window.TILE = 45.45;
 
 /*
  * The score: one tune in quavers from the first picture to the last. A phrase, its answer, its slower self below, its mirror above and chords over it, in A, by way of D and E back to A an
  * octave higher. Up the tower the bass is gone and everything else goes up; with the ground it is there again. On the bench the same tune takes its time.
  */
 window.SCORE = (a, c) => a.on('score', () => {
-  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, UP = 38.5, DOWN = 41.5, REST = 51.5, END = 64.5;
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12), scale = [0, 2, 4, 7, 9], at = (root, d) => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), M = [0, 2, 4, 3, 5, 4, 2, 1], N = [2, 4, 5, 7, 5, 4, 3, 2], L = .5, UP = 41.5, DOWN = 44.5, REST = 56.5, END = 69.5;
   const glass = (m, t, len, vol, pan = 0) => a.tone(hz(m), t, len, vol, { fm: [3.01, .5], pan, wet: .8, dry: .35 }), pluck = (m, t, len, vol, pan = 0) => { a.tone(hz(m), t, len, vol, { type: 'triangle', pan, wet: .5, dry: .5 }); a.tone(hz(m) * 2.001, t, len * .4, vol * .3, { pan, wet: .4 }); }, reed = (m, t, len, vol, pan = 0, attack = .5) => { a.tone(hz(m), t, len, vol, { type: 'triangle', attack, pan, wet: .8, dry: .3 }); a.tone(hz(m) * 1.003, t, len, vol * .7, { attack: attack * 1.2, pan: -pan, wet: .8, dry: .3 }); };
   // from, to, the root, and what sings: the tune, its slower self, its mirror, the high one, the bass, the chords
-  const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 21, 45, 'tune slow mirror bass high'], [21, 26, 50, 'tune slow mirror bass high'], [26, 31, 52, 'tune slow mirror bass high chords'], [31, UP, 57, 'tune slow mirror bass high chords'], [UP, DOWN, 57, 'tune slow mirror high chords lift'], [DOWN, REST, 57, 'tune slow mirror bass high chords'], [REST, END, 57, 'calm slow']];
+  const parts = [[0, 4, 45, 'tune'], [4, 8, 45, 'tune slow bass'], [8, 21, 45, 'tune slow mirror bass high'], [21, 29, 50, 'tune slow mirror bass high'], [29, 34, 52, 'tune slow mirror bass high chords'], [34, UP, 57, 'tune slow mirror bass high chords'], [UP, DOWN, 57, 'tune slow mirror high chords lift'], [DOWN, REST, 57, 'tune slow mirror bass high chords'], [REST, END, 57, 'calm slow']];
   let b = 0; for (const [from, to, root, all] of parts) { const has = (w) => all.includes(w), up = root + 12, first = b, n = Math.round((to - from) / L), low = root > 52 ? root - 12 : root; if (has('bass')) reed(low - (low > 45 ? 12 : 0), from, to - from + .5, .06, 0, .06);
-    for (let i = 0; i < n; i++, b++) { const t = from + i * L, bar = b >> 3, T = bar % 4 === 2 ? N : M, d = T[b % 8], k = Math.max(0, (t - 26) / 16);
+    for (let i = 0; i < n; i++, b++) { const t = from + i * L, bar = b >> 3, T = bar % 4 === 2 ? N : M, d = T[b % 8], k = Math.max(0, (t - 29) / 16);
       if (has('calm')) { if (b % 2 === 0) glass(at(up, T[(b >> 1) % 8]), t, L * 8, .06, -.3); if (b % 8 === 0) { reed(at(low - 12, [0, 3, 1, 4][bar % 4]), t, 4.4, .05, 0, .5); for (const q of [0, 2, 4]) glass(at(up, T[(b >> 1) % 8] + q), t + .02, L * 10, .02, (q - 2) * .3); } }
       else pluck(at(up, d), t, L * 3, .08 * (root < 50 ? 1.1 : 1), -.3);
       if (has('slow') && b % 2 === 0) glass(at(root < 50 ? up : root, M[(b >> 1) % 8]), t, L * 5, .055, .3);
