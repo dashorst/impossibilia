@@ -268,7 +268,7 @@ export function paperWorld(game: Game): World {
   let drawn: Drawn | null = null, press = 0, coolT = 0, turning = 0, riding = false, sinceDoor = -1, inked = 0, mapWalk = 0, mapped = false, slide = V(), lastPage: { p: THREE.Vector3; N: THREE.Vector3; Y: THREE.Vector3 } = { p: V(), N: V(0, 0, 1), Y: Y.clone() }, woke = game.finished('paper') ? 1e4 : 0; const wokeAt = V();
   const figure = new Drawn(ws, scene), ahead = V(0, 0, -1), footing: Footing = { mode: 'fixed', edge: 'hold' };
   const basis = (f: { X: THREE.Vector3; Y: THREE.Vector3; N: THREE.Vector3; p: THREE.Vector3 }) => new THREE.Matrix4().makeBasis(f.X, f.Y, f.N).setPosition(f.p), carry = (a: Frame, b: Frame) => basis(b).multiply(basis(a).invert());
-  const enter = (k: Game['walker'], strip: Strip, s: number, dir: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, walked: 0, from: f.p.y, left: null, round: -1, key: NaN }; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.8) slide.set(0, 0, 0); k.vy = 0; k.body = null; coolT = .5; };
+  const enter = (k: Game['walker'], strip: Strip, s: number, dir: number) => { const f = strip.at(s, dir); drawn = { strip, s, dir, walked: 0, from: f.p.y, left: null, round: -1, key: NaN }; lastPage = f /* or for one frame they would be pressed onto the sheet they were on before */; slide.copy(k.pos).sub(f.p); if (slide.length() > 2.8) slide.set(0, 0, 0); k.vy = 0; k.body = null; coolT = .5; };
   /** Back among the solid things, at p. */
   const leave = (gm: Game, p: THREE.Vector3, face: THREE.Vector3, up = 0, grounded = true) => {
     const k = gm.walker, d = drawn!; if (d.strip === climb && Math.abs(p.y - d.from) > 6) gm.wonder('climb', p); if (sinceDoor >= 0) { gm.wonder('door'); sinceDoor = -1; }
