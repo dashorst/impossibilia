@@ -30,7 +30,7 @@ SHOTS.stair = { w: 1, secs: 8, pre: 3, sings: true, log: [], ROUND: .56, WIDE: 3
     if (Math.abs(t % .5) < dt) this.log.push([+t.toFixed(1), g.world.debug.place.on, g.world.debug.place.s?.toFixed(2), 'closed', +g.world.debug.closure.toFixed(2), 'tall', +this.tall.toFixed(1), 'eye', +o.cam.position.y.toFixed(1)].join(' ')); },
   // the ring closes while the eye goes up, and that is not to be seen: until it has closed there is only the flight they are on in the picture
   // Whoever climbs stays at the height of the stair, but for the step they are lifted by every time. The eye does not go up and down with that.
-  cam(g) { const c = g.orbit.cam, at = (g.orbit.about ?? g.walker.pos).clone().setY(1.2); c.lookAt(at); c.updateMatrixWorld(); c.fov = 2 * Math.atan(this.tall / 2 / c.position.distanceTo(at)) * 57.2958; c.updateProjectionMatrix(); } };
+  cam(g) { const c = g.orbit.cam, at = g.walker.pos.clone().setY(1.2); c.lookAt(at); c.updateMatrixWorld(); c.fov = 2 * Math.atan(this.tall / 2 / c.position.distanceTo(at)) * 57.2958; c.updateProjectionMatrix(); } };
 
 // Through the gate and after them, always the same way, until they leap into a boat that comes by; then round to see their face, before them down the water and under the next bridge; and up from it, which runs down all the way round to its own source.
 // In the game a gate shows a picture that was kept of the next place, which melts into that place once they are in. Here the next place is there all along: a second game beside this one, where somebody stands and

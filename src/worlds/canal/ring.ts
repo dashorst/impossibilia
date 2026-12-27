@@ -4,9 +4,9 @@ import { Geo } from '../../engine/geo';
 /*
  * The loop of canals. The coordinate s runs downstream in metres, v runs across (positive towards the middle of the garden).
  * Six straight reaches joined by six bends; two weirs on every reach, each a DROP lower than the last. The walker's own place on the
- * loop is always at height 0, so the whole ring slides past them. The drop of one full turn is hidden in a seam opposite the viewer:
- * the reaches are lengthened and shortened every frame until both loose ends lie on one line of sight, the nearer one smaller by the
- * ratio perspective asks for.
+ * loop is always at height 0, so the whole ring rises and sinks past them, and nothing of it ever moves sideways. Where the end of a turn
+ * is seen to meet its beginning, from above or from an island, the water climbs again between the weirs what it has fallen over them, three
+ * and a half centimetres in a metre. Nobody sees that, for every weir still falls. Low over the water the two ends lie a turn apart, opposite the eye.
  */
 export const DROP = .42, WATER = -.32, HALF_WATER = 1.6, HALF = 4.05, BEND = 7;
 const REACH = [20, 13, 16, 20, 13, 16], TURN = [60, 75, 45, 60, 75, 45], CELLS = [8, 5, 6, 8, 5, 6], WEIRS = [[2, 5], [1, 3], [1, 4], [2, 5], [1, 3], [1, 4]], BENDS = [3, 4, 2, 3, 4, 2];
@@ -16,8 +16,8 @@ export interface Spot { s: number; v: number; d: number }
 
 export class Ring {
   readonly cells: Cell[] = []; readonly L: number; readonly H: number; readonly corner: number[] = []; readonly mid: number[] = []; readonly weirs: number[] = [];
-  anchor = 0; lo = 0; closure = 0; logK = 0; /** The cell that begins where the loop is cut open, opposite the eye. */ seam = 0; private lam = new THREE.Vector2();
-  private ox: Float64Array; private oz: Float64Array; private oy: Float64Array;
+  anchor = 0; lo = 0; /** 0 while the ring falls all the way, 1 when it ends at the height it began. */ closure = 0; /** The cell that begins where the loop is cut open, opposite the eye. */ seam = 0;
+  /** How much it climbs in a metre along the water. */ private climb = 0;
   readonly uA: THREE.Vector4[]; readonly uB: THREE.Vector4[];
   constructor() {
     let x = 0, z = 0, th = 0, s = 0, lv = 0; const C = this.cells;
@@ -27,7 +27,7 @@ export class Ring {
       const a = TURN[e] * D2R * BEND; this.corner.push(s + a / 2); for (let i = 0; i < BENDS[e]; i++) push(e, true, a / BENDS[e], 1 / BEND, false);
     });
     this.L = s; this.H = -lv; const n = C.length; let cx = 0, cz = 0; for (const c of C) { cx += c.x / n; cz += c.z / n; } for (const c of C) { c.x -= cx; c.z -= cz; }
-    this.ox = new Float64Array(n + 1); this.oz = new Float64Array(n + 1); this.oy = new Float64Array(n + 1); this.uA = C.map(() => new THREE.Vector4()); this.uB = C.map(() => new THREE.Vector4());
+    this.uA = C.map((c) => new THREE.Vector4(c.x, 0, c.z, c.th)); this.uB = C.map((c) => new THREE.Vector4(c.c, 0, 0, 0));
   }
   index(s: number) { s = mod(s, this.L); let a = 0, b = this.cells.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.cells[m].s0 <= s + 1e-9) a = m; else b = m - 1; } return a; }
   /** Height of the towpath inside a cell, measured from its upstream edge. */
@@ -36,7 +36,7 @@ export class Ring {
   level(s: number) { const m = Math.floor(s / this.L), c = this.cells[this.index(s)]; return -m * this.H + c.lv + this.ramp(c, s - m * this.L - c.s0); }
   heading(s: number) { const c = this.cells[this.index(s)]; return c.th + c.c * (mod(s, this.L) - c.s0); }
   curv(s: number) { return this.cells[this.index(s)].c; }
-  /** Where s lies when nothing is stretched. */
+  /** Where s lies, seen from above. */
   rest(s: number, v = 0, out = new THREE.Vector3()) { const c = this.cells[this.index(s)], x = mod(s, this.L) - c.s0, p = arcStep(c.th, c.c, x), t = c.th + c.c * x; return out.set(c.x + p[0] - Math.sin(t) * v, 0, c.z + p[1] + Math.cos(t) * v); }
   nearest(p: THREE.Vector3): Spot {
     let best: Spot = { s: 0, v: 0, d: 1e9 };
@@ -47,39 +47,22 @@ export class Ring {
     }
     return best;
   }
-  stretch(s: number) { const c = this.cells[this.index(s)]; return this.st(c); }
-  private st(c: Cell) { return c.bend ? 1 : Math.min(1.7, Math.max(.45, 1 + Math.cos(c.th) * this.lam.x + Math.sin(c.th) * this.lam.y)); }
-  size(s: number) { return Math.exp(this.logK * (s - this.anchor)); }
-
-  private march() {
-    const n = this.cells.length; let x = 0, z = 0; const a = this.anchor, e = this.lo; let ax = 0, az = 0;
-    for (let i = 0; i < n; i++) {
-      const k = (this.seam + i) % n, c = this.cells[k], f = this.st(c); this.ox[i] = x; this.oz[i] = z;
-      const s0 = e + mod(c.s0 - this.cells[this.seam].s0, this.L); if (a >= s0 - 1e-9 && a < s0 + c.len + 1e-9) { const p = arcStep(c.th, c.c, (a - s0) * f); ax = x + p[0]; az = z + p[1]; }
-      const p = arcStep(c.th, c.c, c.len * f); x += p[0]; z += p[1];
-    }
-    this.ox[n] = x; this.oz[n] = z; const r = this.rest(a), dx = r.x - ax, dz = r.z - az; for (let i = 0; i <= n; i++) { this.ox[i] += dx; this.oz[i] += dz; }
-  }
-  solve(anchor: number, eye: THREE.Vector3) {
+  /** Lays the ring for an eye, and for somebody at `anchor` or, by `away` from 0 to 1, further and further off it. */
+  solve(anchor: number, eye: THREE.Vector3, away = 0) {
     const n = this.cells.length; this.anchor = anchor;
     // the seam sits on a cell edge opposite the eye, never near the walker; it moves only when another edge is clearly better
     const len = Math.hypot(eye.x, eye.z) || 1, ex = eye.x / len, ez = eye.z / len, score = (i: number) => { const c = this.cells[i], d = mod(c.s0 - anchor, this.L) / this.L; return -(c.x * ex + c.z * ez) - Math.max(0, .27 - Math.min(d, 1 - d)) * 400 - (c.weir ? 3 : 0); };
     let b = this.seam, bs = score(b) + 1.6; for (let i = 0; i < n; i++) { const q = score(i); if (q > bs) { bs = q; b = i; } } this.seam = b;
     const s0 = this.cells[b].s0; this.lo = s0 + Math.floor((anchor - s0) / this.L) * this.L; if (anchor - this.lo < 1e-6) this.lo -= this.L;
-    const la = this.level(anchor), yHi = this.level(this.lo) - la, yLo = yHi - this.H, el = eye.y - yHi; this.closure = THREE.MathUtils.smoothstep(el, 4.5, 13); this.lam.set(0, 0);
-    let A = 0, B = 0, C = 0; for (const c of this.cells) if (!c.bend) { const x = Math.cos(c.th), z = Math.sin(c.th); A += c.len * x * x; B += c.len * x * z; C += c.len * z * z; } const det = A * C - B * B, k = Math.max(.35, (eye.y - yHi) / Math.max(.1, eye.y - yLo)), g = (1 - k) * this.closure;
-    this.logK = el > 0 ? -Math.log(1 - g) / this.L : 0; this.march();
-    if (g > 0) for (let it = 0; it < 5; it++) { const rx = g * (this.ox[n] - eye.x), rz = g * (this.oz[n] - eye.z); this.lam.set((C * rx - B * rz) / det, (A * rz - B * rx) / det); this.march(); }
-    for (let i = 0; i < n; i++) { const kk = (b + i) % n, c = this.cells[kk], s = this.lo + mod(c.s0 - s0, this.L); this.oy[i] = this.level(s + 1e-6) - la; this.uA[kk].set(this.ox[i], this.oy[i], this.oz[i], c.th); this.uB[kk].set(c.c, this.st(c), this.size(s), this.logK); }
+    const la = this.level(anchor), over = THREE.MathUtils.smoothstep(eye.y - this.level(this.lo) + la, 3, 10); this.closure = 1 - (1 - over) * (1 - away); this.climb = this.closure * this.H / this.L;
+    for (const [i, c] of this.cells.entries()) { const s = this.lo + mod(c.s0 - s0, this.L); this.uA[i].y = this.level(s + 1e-6) - la + (s - anchor) * this.climb; this.uB[i].y = this.climb; }
   }
   /** Where the point (s, v, height above the path) is drawn. */
   at(s: number, v = 0, y = 0, out = new THREE.Vector3()) {
-    const u = this.lo + mod(s - this.lo, this.L), i = this.index(u), c = this.cells[i], A = this.uA[i], x = mod(u, this.L) - c.s0, p = arcStep(c.th, c.c, x * this.uB[i].y), t = c.th + c.c * x, k = this.size(u);
-    return out.set(A.x + p[0] - Math.sin(t) * v * k, A.y + this.ramp(c, x) + y * k, A.z + p[1] + Math.cos(t) * v * k);
+    const i = this.index(s), c = this.cells[i], x = mod(s, this.L) - c.s0; return this.rest(s, v, out).setY(this.uA[i].y + this.ramp(c, x) + x * this.climb + y);
   }
-  drawnSize(s: number) { return this.size(this.lo + mod(s - this.lo, this.L)); }
   /** Angle on screen between the two loose ends. Zero means the picture is closed. */
-  gap(eye: THREE.Vector3) { const n = this.cells.length, h = this.oy[0], a = new THREE.Vector3(this.ox[0], h, this.oz[0]).sub(eye), b = new THREE.Vector3(this.ox[n], h - this.H, this.oz[n]).sub(eye); return a.angleTo(b); }
+  gap(eye: THREE.Vector3) { const A = this.uA[this.seam], a = new THREE.Vector3(A.x, A.y, A.z), b = a.clone(); b.y -= this.H * (1 - this.closure); return a.sub(eye).angleTo(b.sub(eye)); }
 }
 const arcStep = (th: number, c: number, x: number): [number, number] => Math.abs(c) < 1e-9 ? [Math.cos(th) * x, Math.sin(th) * x] : [(Math.sin(th + c * x) - Math.sin(th)) / c, (Math.cos(th) - Math.cos(th + c * x)) / c];
 
@@ -87,8 +70,8 @@ const arcStep = (th: number, c: number, x: number): [number, number] => Math.abs
 export const ringGlsl = (n: number) => `
 #ifdef attribute
 uniform vec4 uCA[${n}], uCB[${n}]; attribute vec4 aRing;
-void onRing(inout vec3 p, inout vec3 nr){ int c = int(aRing.x + .5); vec4 A = uCA[c], B = uCB[c]; float x = aRing.y, k = B.z * exp(B.w * x); float t = A.w + B.x * x; x *= B.y; vec2 o = abs(B.x) < 1e-5 ? vec2(cos(A.w), sin(A.w)) * x : vec2(sin(A.w + B.x * x) - sin(A.w), cos(A.w) - cos(A.w + B.x * x)) / B.x;
-  vec3 T = vec3(cos(t), 0., sin(t)), I = vec3(-sin(t), 0., cos(t)); p = vec3(A.x + o.x, A.y + aRing.z + p.y * k, A.z + o.y) + (T * aRing.w + I * p.z) * k; nr = T * nr.x + vec3(0., nr.y, 0.) + I * nr.z; }
+void onRing(inout vec3 p, inout vec3 nr){ int c = int(aRing.x + .5); vec4 A = uCA[c], B = uCB[c]; float x = aRing.y, t = A.w + B.x * x; vec2 o = abs(B.x) < 1e-5 ? vec2(cos(A.w), sin(A.w)) * x : vec2(sin(A.w + B.x * x) - sin(A.w), cos(A.w) - cos(A.w + B.x * x)) / B.x;
+  vec3 T = vec3(cos(t), 0., sin(t)), I = vec3(-sin(t), 0., cos(t)); p = vec3(A.x + o.x, A.y + aRing.z + B.y * x + p.y, A.z + o.y) + T * aRing.w + I * p.z; nr = T * nr.x + vec3(0., nr.y, 0.) + I * nr.z; }
 #endif
 `;
 

@@ -132,9 +132,9 @@ side somebody is on.
 
 ## A stair that closes
 
-The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. Seen from above the treads get longer and shorter until both ends lie on one line of sight. The lower the eye is, the
-more length that takes, and from the usual height it would be all of a flight. So the further off the eye is, the less the flights climb: every tread leans back a little and loses again part of what its riser has won, and the steps look as high as they are.
-What is left goes into the far side, a few metres at most, where it lies along the line of sight. What is nearest to the eye keeps its place and its size, whoever stands or climbs wherever.
+The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. From below they go into a seam on the far side. From above, from an island or from afar, where the seam could be
+seen, the flights climb less and less until they are level and the ring closes by itself: every tread leans back a little and loses again what its riser has won, and the steps look as steep as they were. In the Canal the water climbs three and a half
+centimetres in a metre between the weirs, and every weir still falls. Both were closed by making the sides longer and shorter for the eye once. Whoever only looked up or down then saw a whole stair or a whole canal get narrower, so nothing moves sideways any more.
 `tools/steady.mjs` and `tools/afar.mjs` hold it to that.
 
 ## The gates

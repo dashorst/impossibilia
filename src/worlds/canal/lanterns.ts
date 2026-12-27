@@ -28,7 +28,7 @@ export class Lanterns {
   get part() { return this.t < 0 ? 0 : Math.min(1, this.t / 5); }
   private place(time: number, low: (s: number) => number) {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), p = V(), E = new THREE.Euler(), a = this.lit.array as Float32Array;
-    this.of.forEach((q, i) => { const up = THREE.MathUtils.smoothstep(this.t - q.wait, 0, 1.8), bob = Math.sin(time * 1.4 + q.ph) * .025; let k = q.k * Math.max(1e-3, Math.min(1, up * 1.6)); if (q.p) p.copy(q.p).setY(this.lake + .03 + bob * 1.6 - (1 - up) * .6); else { this.ring.at(q.s, (q.v + Math.sin(time * .3 + q.ph) * .2) * (1 - Math.abs(q.aside)) + q.aside * 1.22, WATER + .03 + bob + low(q.s) - (1 - up) * .5, p); k *= this.ring.drawnSize(q.s); } a[i] = up; this.mesh.setMatrixAt(i, M.compose(p, Q.setFromEuler(E.set(bob * 2, q.ph + time * .12, Math.cos(time * 1.1 + q.ph) * .05)), V(k, k, k))); });
+    this.of.forEach((q, i) => { const up = THREE.MathUtils.smoothstep(this.t - q.wait, 0, 1.8), bob = Math.sin(time * 1.4 + q.ph) * .025; let k = q.k * Math.max(1e-3, Math.min(1, up * 1.6)); if (q.p) p.copy(q.p).setY(this.lake + .03 + bob * 1.6 - (1 - up) * .6); else { this.ring.at(q.s, (q.v + Math.sin(time * .3 + q.ph) * .2) * (1 - Math.abs(q.aside)) + q.aside * 1.22, WATER + .03 + bob + low(q.s) - (1 - up) * .5, p); } a[i] = up; this.mesh.setMatrixAt(i, M.compose(p, Q.setFromEuler(E.set(bob * 2, q.ph + time * .12, Math.cos(time * 1.1 + q.ph) * .05)), V(k, k, k))); });
     this.mesh.instanceMatrix.needsUpdate = this.lit.needsUpdate = true;
   }
   /** `low` tells how far the canal stands below its level at s, over a weir and where it has run dry. They give way to the boats. */

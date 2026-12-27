@@ -245,7 +245,8 @@ export function canalWorld(game: Game): World {
   ];
 
   const layLinks = () => { let a = 0, b = 0; links.forEach((_, i) => { for (let k = 0; k < PL; k++) { const t = (k + .5) / PL; linkP(i, t, 0, p0); linkP(i, Math.min(1, t + .5 / PL), 0, p1); linkP(i, Math.max(0, t - .5 / PL), 0, X); Z.copy(p1).sub(X); const len = Z.length(); Z.divideScalar(len); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); planks.setMatrixAt(a++, M.makeBasis(X, U, Z).setPosition(p0)); const z = Z.clone().multiplyScalar(len); for (const w of [-.76, .76]) rails.setMatrixAt(b++, M.makeBasis(X, U, z).setPosition(p0.x + X.x * w, p0.y, p0.z + X.z * w)); } }); planks.instanceMatrix.needsUpdate = rails.instanceMatrix.needsUpdate = true; };
-  const frameOf = (s: number, v: number, y: number, pitch: number, roll: number, m: THREE.Matrix4) => { const t = ring.heading(s) , k = ring.drawnSize(s); ring.at(s, v, y, p0); return m.compose(p0, Q.setFromEuler(new THREE.Euler(roll, -t, pitch, 'YZX')), V3(k, k, k)); };
+  const one = V3(1, 1, 1), /** From an island and from afar the ring lies as it does from above, whichever way one looks. */ lay = (gm: Game) => { const ss = THREE.MathUtils.smoothstep; ring.solve(anchor, gm.orbit.cam.position, 1 - (1 - ss(ring.nearest(gm.walker.pos).d, HALF, 16)) * (1 - ss(gm.orbit.dist, 11, 19))); };
+  const frameOf = (s: number, v: number, y: number, pitch: number, roll: number, m: THREE.Matrix4) => { const t = ring.heading(s); ring.at(s, v, y, p0); return m.compose(p0, Q.setFromEuler(new THREE.Euler(roll, -t, pitch, 'YZX')), one); };
 
   const world: World = {
     key: 'canal', name: 'The Perpetual Canal', shader: ws, scene, collider, get eye() { return place.on === 'well' ? nothing : eye; }, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, gate,
@@ -283,7 +284,7 @@ export function canalWorld(game: Game): World {
         // leaning on a railing beside a bridge leads along it into the opening
         if (Math.abs(side) > BRIDGE - .2 && Math.abs(side) < 2.4 && Math.abs(wish.dot(I)) > .55) { const e = ring.corner.indexOf(near); if (inn > 0 && Math.abs(place.v) < PATH[0] + .12 || inn < 0 && Math.abs(place.v) > PATH[1] - .12 && links.some((l) => l.e === e && l.out === v0 < 0)) along = -Math.sign(side) * top * .8; }
         if (inn < -.1 && Math.abs(place.v) > PATH[1] - .04 && Math.abs(wish.dot(T)) < .45 && Math.abs(along) < .4 * top) { if (Math.abs(wish.dot(T)) > .15) bound = Math.sign(wish.dot(T)); along = bound * .4 * top; }   // against the outer railing one goes on along it
-        let s = place.s + along * dt / ring.stretch(place.s) / (1 - place.v * c), v = place.v + across * dt; const e = ring.corner.findIndex((q) => Math.abs(gapTo(s, q)) < BRIDGE);
+        let s = place.s + along * dt / (1 - place.v * c), v = place.v + across * dt; const e = ring.corner.findIndex((q) => Math.abs(gapTo(s, q)) < BRIDGE);
         if (e >= 0 && Math.abs(gapTo(s, ring.corner[e])) < BRIDGE - .12 || Math.abs(place.v) < PATH[0]) { if (Math.abs(v) < PATH[0] - .05) { const g0 = gapTo(s, near), lim = BRIDGE - .16; s += clamp(g0, -lim, lim) - g0; } v = clamp(v, -PATH[1], PATH[1]); }
         else v = sg * clamp(Math.abs(v), PATH[0], PATH[1]);
         const li = e >= 0 ? links.findIndex((l) => l.e === e && l.out === v < 0) : -1; if (li >= 0 && Math.abs(v) > PATH[1] - .04 && wish.dot(links[li].dir) > .3) { left = anchor = ring.corner[e] + Math.round((s - ring.corner[e]) / L) * L; place = { on: 'link', i: li, t: (Math.abs(v) - HALF) / links[li].end.distanceTo(ring.at(ring.corner[e], v < 0 ? -HALF : HALF)), w: clamp(k.pos.clone().sub(ring.at(ring.corner[e], v)).dot(V3(-links[li].dir.z, 0, links[li].dir.x)), -.5, .5) }; }
@@ -298,12 +299,12 @@ export function canalWorld(game: Game): World {
       } else if (place.on === 'link') {
         const l = links[place.i], side = V3(-l.dir.z, 0, l.dir.x), len = l.end.distanceTo(ring.at(ring.corner[l.e], l.out ? -HALF : HALF)), go = k.vel.dot(l.dir), wide = Math.max(.58, Math.abs(place.w) - 2 * dt); place.t += go * dt / len; place.w = clamp(place.w + k.vel.dot(side) * dt, -wide, wide);   // whoever steps on beside the middle is let in between the rails, and not put there
         if (go > 0 && place.t > 1 + .3 / len) { const w = place.w; place = { on: 'ground' }; k.pos.copy(l.end).addScaledVector(l.dir, .3).addScaledVector(side, w).setY(leap.y); k.grounded = leap.y === 0; rescue.reset(k); leap.y = leap.v = 0; return; }
-        if (go < 0 && place.t < (PATH[1] - HALF) / len) { const w = place.w, th = ring.heading(ring.corner[l.e]), v = l.out ? -PATH[1] : PATH[1]; enterRing(anchor + w * (side.x * Math.cos(th) + side.z * Math.sin(th)) / ring.stretch(ring.corner[l.e]) / (1 - v * ring.curv(ring.corner[l.e])), v); }
+        if (go < 0 && place.t < (PATH[1] - HALF) / len) { const w = place.w, th = ring.heading(ring.corner[l.e]), v = l.out ? -PATH[1] : PATH[1]; enterRing(anchor + w * (side.x * Math.cos(th) + side.z * Math.sin(th)) / (1 - v * ring.curv(ring.corner[l.e])), v); }
       }
       // the ring slides under the walker; feet and cloth ride along with it
       const b = place.on === 'boat' || place.on === 'hop' ? boats[place.b] : null, before = b ? b.frame.clone() : new THREE.Matrix4().setPosition(ring.at(anchor)), prev = anchor; stepBoats(gm, dt);
       if (place.on === 'ring') anchor = place.s; else if (place.on === 'boat') { anchor += b!.s - lastS; lap.lo = Math.min(lap.lo, anchor); lap.hi = Math.max(lap.hi, anchor); } else if (place.on === 'hop') { const f = place.from.s, to = f + gapTo(b!.s, f); place.t = Math.min(1, place.t + dt / (place.from.y > .3 ? .6 : .45)); anchor = place.board ? f + (to - f) * place.t : to + 0; }
-      ring.solve(anchor, cam); if (b) frameOf(b.s, b.v, b.y, b.pitch, b.roll, b.frame); const now = b ? b.frame : new THREE.Matrix4().setPosition(ring.at(prev)); if (place.on !== 'hop') { const carry = now.clone().multiply(before.invert()), e = carry.elements; if (Math.hypot(e[12], e[13], e[14]) < 60 && ring.at(prev).distanceTo(k.pos) < 12) gm.avatar.transform(carry); }
+      lay(gm); if (b) frameOf(b.s, b.v, b.y, b.pitch, b.roll, b.frame); const now = b ? b.frame : new THREE.Matrix4().setPosition(ring.at(prev)); if (place.on !== 'hop') { const carry = now.clone().multiply(before.invert()), e = carry.elements; if (Math.hypot(e[12], e[13], e[14]) < 60 && ring.at(prev).distanceTo(k.pos) < 12) gm.avatar.transform(carry); }
       if (place.on === 'ring') { ring.at(place.s, place.v, Math.abs(place.v) < PATH[0] + .55 && ring.corner.some((q) => Math.abs(gapTo((place as any).s, q)) < BRIDGE + .02) ? archY(place.v) : 0, k.pos); k.pos.y += leap.y; if (leap.y > 0) k.grounded = false; }
       else if (place.on === 'link') { linkP(place.i, place.t, place.w, k.pos); k.pos.y += leap.y; if (leap.y > 0) k.grounded = false; }
       else if (place.on === 'boat') {
@@ -321,7 +322,7 @@ export function canalWorld(game: Game): World {
 
     update(gm: Game, dt) {
       const cam = gm.orbit.cam.position; since = Math.min(since, gm.time); if (place.on === 'ground' || place.on === 'well') { stepBoats(gm, dt); const w = ring.nearest(gm.walker.pos).s, d = gapTo(w, anchor); anchor += d * Math.min(1, dt * 3); }
-      ring.solve(anchor, cam); layLinks(); if (laid.lies) { laid.move(lain()); laid.update(dt); }
+      lay(gm); layLinks(); if (laid.lies) { laid.move(lain()); laid.update(dt); }
       // the gate, and the water behind it
       sluice.update(gm, dt, stoneOn, boats.every((b) => Math.abs(gapTo(b.s, GATE)) > 1.75), (s, v, y) => frameOf(s, v, y, 0, 0, new THREE.Matrix4())); flow.shut = sluice.shut;
       // once it is shut the eye steps back over the gate, to see the dry stretch go round, and is beside the walker again when that comes down on the gate from above
