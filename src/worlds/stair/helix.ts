@@ -69,8 +69,8 @@ export class Helix {
   /** Somebody else turns the view. */
   still() { this.turned = this.angle(); }
   view(o: Orbit, dt: number) {
-    const s = this.s, a = this.angle(); o.dir.applyAxisAngle(Y, this.turned - a); this.turned = a;
-    if (this.ending && this.wish.dot(this.out()) < .8) { const d = Math.atan2(this.wish.clone().cross(this.out()).y, this.wish.dot(this.out())); o.dir.applyAxisAngle(Y, clamp(d * 6, -5, 5) * dt); return; }   // out of the door with whichever key they hold
+    const s = this.s, a = this.angle(); o.lead(this.turned - a); this.turned = a;
+    if (this.ending && this.wish.dot(this.out()) < .8) { const d = Math.atan2(this.wish.clone().cross(this.out()).y, this.wish.dot(this.out())); o.lead(clamp(d * 6, -5, 5) * dt); return; }   // out of the door with whichever key they hold
     const free = THREE.MathUtils.smoothstep(o.idle, .35, 1.2); if (!free || o.dist > 14 || this.wish.dot(o.dir) < -.3) return;   // who walks towards the eye keeps the view they have
     if (this.wish.lengthSq() > .1) this.facing = this.heading; const end = this.facing > 0 ? 1 : 0, leaving = !!this.gates[end].out && (end ? this.phi > s.end - s.flat[1] - .2 : this.phi < s.flat[0] + .2), want = leaving ? this.out() : this.along().multiplyScalar(this.facing * Math.cos(LEAD)).addScaledVector(this.out(), Math.sin(LEAD));
     const d = Math.atan2(o.dir.clone().cross(want).y, o.dir.dot(want)); o.dir.applyAxisAngle(Y, clamp(d * 2.4, -2, 2) * dt * free); o.pitch += ((this.facing > 0 ? .4 : .16) - o.pitch) * (1 - Math.exp(-dt * 1.6 * free));

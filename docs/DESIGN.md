@@ -101,6 +101,9 @@ over the roofs, where the way that was walked lies in light: a round that does n
 At the telescope in the Town the walker steps to the eyepiece by themselves before the eye looks through it, for what is seen there is somebody
 at a telescope.
 
+Stepping back, the walker moves out from the middle of the picture once and stays there: the view goes over to the middle of the place no faster than it goes away. Seen from afar the eye never moves of its own accord while somebody walks,
+not when a place shifts under them, not on a winding stair and not when they cross into the next block. `tools/afar.mjs` checks all of it.
+
 Along a row of houses the eye keeps its distance. What only stands a hand's breadth proud of the next front does not push it in, what comes near
 brings it in no faster than five metres a second, and guards that nobody can see hold the walker but not the eye. Whoever only holds W in the
 Town goes round with the street or the quay, and away from the fronts.
@@ -129,9 +132,10 @@ side somebody is on.
 
 ## A stair that closes
 
-The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. Seen from above the treads get longer and shorter until both ends lie on one line of sight. What is nearest to the
-eye keeps its place, its size and its height meanwhile, whoever stands or climbs wherever, and the far side takes all of it, where it lies along the line of sight. It was shared out over all sides once, and the walls gave way before whoever stepped back.
-`tools/steady.mjs` holds it to that.
+The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. Seen from above the treads get longer and shorter until both ends lie on one line of sight. The lower the eye is, the
+more length that takes, and from the usual height it would be all of a flight. So the further off the eye is, the less the flights climb: every tread leans back a little and loses again part of what its riser has won, and the steps look as high as they are.
+What is left goes into the far side, a few metres at most, where it lies along the line of sight. What is nearest to the eye keeps its place and its size, whoever stands or climbs wherever.
+`tools/steady.mjs` and `tools/afar.mjs` hold it to that.
 
 ## The gates
 

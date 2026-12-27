@@ -71,6 +71,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/shaders.mjs [worlds]` | Does every world open and draw without an error? Run it before every build that goes out. |
 | `tools/brim.mjs`, `tools/seen.mjs` | Is a side of the House, or the walker in the Paper World, ever left out while it can be seen? |
 | `tools/cracks.mjs [worlds]` | Does a short step ever end in a crack between two pieces of floor? |
+| `tools/afar.mjs [worlds]` | Seen from afar: does the walker keep near the middle of the picture while one steps back, does the eye go no faster than they walk, and does every flight of the Stair keep its length? |
 | `tools/zoom.mjs [worlds]` | Does the eye keep its distance behind somebody who walks? |
 | `tools/street.mjs [part of a name]` | Do the houses of the Town go by evenly for somebody who runs with only W held, or does the eye keep being pushed in? |
 | `tools/touch.mjs [folder for pictures]` | Can somebody play it with two thumbs, on a phone held upright and on its side, and does everything fit? |

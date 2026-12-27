@@ -348,7 +348,7 @@ export class Game {
   /** Puts a picture away for the folio. It is encoded beside the game, not in the frame. */
   private file(key: string, c: HTMLCanvasElement, type: string) { const r = new FileReader(); r.onload = () => this.prints.set(key, r.result as string); c.toBlob((b) => { if (b) r.readAsDataURL(b); }, type, .72); }
   /** `own` is false for a picture without the world's own way of drawing. */
-  draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.overview).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
+  draw(own = true) { if (this.proof) { this.proof = false; this.pull(); } const w = this.world, o = this.orbit; const c = this.walker.pos.clone().lerp(w.cam.focus, o.centre()).addScaledVector(o.dir, Math.min(9, o.dist * .5) * this.walker.scale); this.pipe.render(w.scene, o.cam, c, own && w.draw ? (gl, cam) => w.draw!(gl, cam, this) : undefined); }
 }
 /** Who comes in through a gate: where they stand, which way they face, and from where they are seen, all measured from the gate they come out of, or from the beginning of a place that has none. x is to the right, y up and z ahead. */
 interface Stance { p: THREE.Vector3; fwd: THREE.Vector3; dir: THREE.Vector3; pitch: number; dist: number }

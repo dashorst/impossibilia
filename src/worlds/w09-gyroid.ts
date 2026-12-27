@@ -315,7 +315,7 @@ export function gyroidWorld(game: Game): World {
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#ffe3d8', midAmb: '#e8b9b4', lowAmb: '#b8a0c0', ambPower: .09, skyPower: 1, cloud: [0, 0, 0, 0], fogColor: '#e9a79a', fog: [.017, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: .92, contrast: 1.05, saturation: 1.08, shadowTint: '#e6d2f4', highTint: '#fff6ea', bloom: .5, hatch: .4, outline: .34, vignette: .36, aoTint: '#4a1f3a', aoRadius: 2.2, ink: '#3a1a2c', paper: '#f7ebe2' },
     spawn: { p: spawnAt.p, fwd: spawnF, up: spawnAt.n }, gate: portal,
     tile: [[-1, 0], [-.62, -.3], [-.2, -.24], [0, -.62], [.3, -.95], [.42, -.5], [.8, -.42], [1, 0], [.62, .3], [.2, .24], [0, .62], [-.3, .95], [-.42, .5], [-.8, .42]], tileColor: '#f08a7a', tileGlow: '#3dff7a',
-    wrap: (g) => torus.wrap(g),
+    wrap: (g) => { const M = torus.wrap(g); if (M) world.cam.focus.applyMatrix4(M); /* what the eye looks at from afar comes along at once */ return M; },
     sound(g) { // two airs, and what is near
       const p = g.walker.pos, d = .5 - extra.uSide.value * .5, ov = g.orbit.overview, fall = (q: V3, r: number) => 1 / (1 + (near(p, q) / r) ** 2); let wet = 0; for (const b of falls.basins) if (b.side === side) wet = Math.max(wet, (b.lit ? 1 : .5) * fall(b.at, 4)); const gate = fall(GATE, 3);
       return { choir: 1 - .85 * d + .3 * gate, wind: (1 - d) * (.6 + .4 * ov) + .8 * gate, drips: .15 + .85 * d, deep: .2 + .42 * d + .3 * ov, crickets: d * (1 - ov) * (1 - .7 * wet), water: wet * (1 - ov) };
@@ -340,7 +340,7 @@ export function gyroidWorld(game: Game): World {
       if (done && !ended) { ended = true; garden.burst(w.pos, gardens, false); } if (ended) { life.gold = .5; for (let q = 0; q < 5; q++) rose[q] = Math.min(1, rose[q] + dt / 4); }
 
       // ---- wonders
-      const glass = w.grounded ? LENSES.find((q) => near(w.pos, q) < 1.7) : undefined; if (glass) { still = Math.min(4, still + dt * (w.speed < .6 ? 1 : .25)); const o = g.orbit; if (still > .3 && !g.got('twin') && o.idle > .5) { const e = 1 - Math.exp(-dt * 2.6); o.pitch += (DOWN - o.pitch) * e; o.want += (Math.min(o.want, NEAR) - o.want) * e; } }
+      const glass = w.grounded ? LENSES.find((q) => near(w.pos, q) < 1.7) : undefined; if (glass) { still = Math.min(4, still + dt * (w.speed < .6 ? 1 : .25)); const o = g.orbit; if (still > .3 && !g.got('twin') && o.idle > .5 && o.overview < .1) { const e = 1 - Math.exp(-dt * 2.6); o.pitch += (DOWN - o.pitch) * e; o.want += (Math.min(o.want, NEAR) - o.want) * e; } }
       // a window that was looked through gets its colours, but not before whoever stands on it has seen enough of the other one
       LENSES.forEach((c, q) => { const was = rose[q], on = c === glass; if (on) { if (!gazed[q]) g.emit('chime', { note: q, far: false }); gazed[q] += dt; } if (was < 1 && (gazed[q] > 9 || gazed[q] > 1 && !on)) { rose[q] = Math.min(1, was + dt / 1.5); if (rose[q] === 1) g.emit('chime', { note: q + 3, far: true }); } });
       if (glass) { g.measure('twin', still / 2.4, false); if (still > 2.4 && Math.abs(g.orbit.pitch - DOWN) < .3 && g.orbit.reach < 9) g.wonder('twin', glass);  if (still > .8 && glass === HUB && life.chorus(w.pos)) { bells.forEach((b) => { b.hot = 1; }); [0, 1, 2, 3, 4, 5, 6, 7].forEach((q) => g.emit('chime', { note: q, far: q % 2 > 0 })); } }
@@ -359,7 +359,7 @@ export function gyroidWorld(game: Game): World {
     },
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {
-      const o = g.orbit, c = o.cam; if (o.overview > .1) { const min = .35 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6) o.dir.applyAxisAngle(o.up, dt * .12 * o.overview); }
+      const o = g.orbit, c = o.cam; if (o.overview > .1) { const min = .35 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6 && g.walker.speed < .1) o.dir.applyAxisAngle(o.up, dt * .12 * o.overview); }
       const k2 = section(g, eu, { from: 11, size: L * .94, depth: L * 1.5 }); shell.side = grown.side = k2 > 0 ? THREE.DoubleSide : THREE.FrontSide;
       { const x = Math.round(c.position.x / L), y = Math.round(c.position.y / L), z = Math.round(c.position.z / L); if (centre.x !== x || centre.y !== y || centre.z !== z) { for (const [im, n] of [[many, 3], [near27, 2], [ring1, 1]] as const) { let i = 0; for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (let d = -n; d <= n; d++) im[i++].makeTranslation((a + x) * L, (b + y) * L, (d + z) * L); } centre.set(x, y, z); for (const m of around) { ring1.forEach((q, i) => m.setMatrixAt(i, q)); m.instanceMatrix.needsUpdate = true; } } }
       const ov = o.overview, w = eu.uClip.value.w, box = w > 0 ? CB.set(o.target, w) : null; const dim = .5 - extra.uSide.value * .5; eu.uAir.value.x = (.015 + .015 * dim) * (1 - .92 * ov); eu.uCell.value.w = .34 * (1 - ov * .12); U.uFog.value.x = (.011 + .006 * dim) * (1 - .92 * ov);

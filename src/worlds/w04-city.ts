@@ -199,7 +199,7 @@ export function cityWorld(game: Game): World {
   // ---- places to find --------------------------------------------------------------------------------
   const pt = (r: number, k: number, x: number, y: number, z: number, u: 'floor' | 'front' | 'back' = 'floor') => ({ p: V(x, y, z).applyMatrix4(F[r][k]), up: (u === 'floor' ? V(0, 1, 0) : u === 'front' ? V(0, 0, 1) : V(0, 0, -1)).transformDirection(F[r][k]) });
   const tesserae = [pt(0, 0, 2, 0, 2.6), pt(0, 1, -6, 0, 1), pt(0, 2, -3.75, 6.4, 2.65, 'back'), pt(0, 3, 4, 0, 1), pt(1, 0, -8, 0, 1.3), pt(1, 1, 5, 0, 2), pt(1, 2, -3.75, 6.4, 2.65, 'back'), pt(1, 3, -3, 0, 1), pt(2, 0, 3.75, 6.4, 2.65, 'back'), pt(2, 1, -7, 0, 1), pt(2, 2, -12, 0, 1.3), pt(2, 3, 2, 0, 1)];
-  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, hollow: true, aside: true, near: 21, start: 6.6, from: 62, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, fov: 52, sill: .25 };
+  const lamps: Lamp[] = [...trams.map((t) => t.lamp), ...stilts.map((s) => s.w.lamp)], torus = new Torus(L), cam = { ...CAM, hollow: true, aside: true, near: 21, start: 6.6, from: 62, max: 70, pitch: .24, minPitch: -.6, focus: V(), focusFrom: 24, focusTo: 60, whole: 60, fov: 52, sill: .25 };
   let echo: Echo | null = null, tiles: THREE.InstancedMesh[] = [], echoOf: unknown = null;
 
   // ---- a walk through all of it ----------------------------------------------------------------------
@@ -305,7 +305,7 @@ export function cityWorld(game: Game): World {
     look: { ...LOOK, sunDir: [.3, .8, .5], sunColor: '#000000', sunPower: 0, skyAmb: '#6a74c8', midAmb: '#7a5a9a', lowAmb: '#8a4a7a', ambPower: .16, skyPower: .8, cloud: [0, 0, 0, 0], fogColor: '#1f2058', fog: [.0165, 0, 0, 0], mist: [0, 0, .1, .01], shafts: 0, exposure: 1.05, contrast: 1.08, saturation: 1.12, shadowTint: '#bcc4ff', highTint: '#fff3e6', bloom: .42, hatch: .55, outline: .5, vignette: .4, aoTint: '#140a24', aoRadius: 1.5, ink: '#1a1226', paper: '#efe2d6' },
     spawn: begin, gate,
     tile: [[-1, -.35], [-.35, -.35], [-.35, -1], [.35, -1], [.35, -.35], [1, -.35], [1, .35], [.35, .35], [.35, 1], [-.35, 1], [-.35, .35], [-1, .35]], tileColor: '#ff7a5c', tileGlow: '#3dff7a',
-    wrap: (g) => torus.wrap(g), sound: ears.sound, step: ears.step,
+    wrap: (g) => { const M = torus.wrap(g); if (M) world.cam.focus.applyMatrix4(M); /* what the eye looks at from afar comes along at once */ return M; }, sound: ears.sound, step: ears.step,
     lead: ladder,
     placed(g) { torus.turns.set(0, 0, 0); start.copy(g.walker.pos); up0.copy(g.walker.up); air = false; lost = other = 0; rod = -1; turned = 0; ride = 0; riding = null; seen = 0; },
     update(g, dt) {
@@ -350,7 +350,7 @@ export function cityWorld(game: Game): World {
     draw(gl, c, g) { U.uCut.value.y *= g.orbit.dist < 20 ? 1 : 0; gl.render(scene, c); },
     camera(g, dt) {
       const o = g.orbit; { held -= dt; if (held > 0) call = 1; const k = 1 - Math.exp(-dt * (call > lean ? 1.6 : 1.1)); lean += (call - lean) * k; call = 0; uCall.value = lean * (.8 + .2 * Math.sin(g.time * 5)); if (lean > .001) { const c = o.cam, p = c.position, t = TV3.copy(g.walker.pos).add(way1).addScaledVector(g.walker.up, .6); c.quaternion.slerp(TQ.setFromRotationMatrix(M1.lookAt(p, t, c.up)), .6 * lean); c.fov *= 1 - .4 * lean; c.updateProjectionMatrix(); c.updateMatrixWorld(); } }   // the eye leans towards whoever walks a block ahead, and both umbrellas light up
-      if (o.overview > .1) { const min = .5 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6) o.dir.applyAxisAngle(o.up, dt * .1 * o.overview); }
+      if (o.overview > .1) { const min = .5 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 3)); if (o.idle > .6 && g.walker.speed < .1) o.dir.applyAxisAngle(o.up, dt * .1 * o.overview); }
       if (o.dist < 14) { // over the shoulder on the side with more room, so that whoever is a block ahead is not hidden behind the surveyor; along a front it moves away from it
         const c = o.cam, x = SX.setFromMatrixColumn(c.matrixWorld, 0); const room = (s: number) => col.cast(c.position, SY.copy(x).multiplyScalar(s), 3.2)?.dist ?? 3.2, right = room(1), left = room(-1); if (Math.max(right, left) - (shoulder > 0 ? right : left) > .8) shoulder = -shoulder; const most = .2 * o.reach, want = THREE.MathUtils.clamp(shoulder * most * (1 - o.overview) * THREE.MathUtils.clamp(((shoulder > 0 ? right : left) - .4) / 1.6, 0, 1) - Math.max(0, 1.5 - right) + Math.max(0, 1.5 - left), -most, most); nudge += (want - nudge) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(nudge) > 1e-3) { c.position.addScaledVector(x, nudge); c.updateMatrixWorld(); }
       } else nudge = 0;

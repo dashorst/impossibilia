@@ -162,7 +162,7 @@ export function townWorld(game: Game): World {
   // ---- the walker ----------------------------------------------------------------------------
   let glass = 0, still = 0, seen = 0, looked = false, posed = false; const barrel = new THREE.Mesh(new THREE.RingGeometry(.4, 4, 64, 1), inkMaterial(ws, { solid: true, side: THREE.DoubleSide, castShadow: false, grain: 0, hatch: 0, finish: 'col = vec3(.002, .002, .004) + vec3(.62, .36, .08) * smoothstep(.413, .409, length(vP.xy)) * (.12 + pow(abs(dot(normalize(vP.xy), vec2(.55, .83))), 6.));' })); barrel.geometry.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(barrel.geometry.attributes.position.count * 4).fill(-1), 4)); barrel.frustumCulled = false; barrel.visible = false; scene.add(barrel);
   let here = { x: VIEW, z: 0, y: 6.7 }; // where the walker is, in the metres of the street
-  let th = 0, acc = 0, hiT = 0, loT = 0, knocked = false, slipped = false, glow = -1, healing = false, wet = 0, wasSmall = false, going = 0, steered = 9; const rescue = new Rescue(), lap = new Lap(scene, ws), ROUNDS = 2 * Math.PI * .94, FAR = 62;
+  let th = 0, acc = 0, hiT = 0, loT = 0, knocked = false, slipped = false, glow = -1, healing = false, wet = 0, wasSmall = false, going = 0, steered = 9; const rescue = new Rescue(), lap = new Lap(scene, ws), ROUNDS = 2 * Math.PI * .94, FAR = 62; /** The view has gone through the symmetry on the way out, and has yet to come back through it. */ let past = false;
   const wonders = [{ id: 'in', line: 'Once round. The town changed its size, and you did not.' }, { id: 'ball', line: 'It went down small, and came from above four times as big.' }, { id: 'zoom', line: 'Step back far enough and you are back.' }, { id: 'giant', line: 'Somebody very large has found the same telescope.' }, { id: 'fountain', line: 'The water comes from a smaller fountain.' }, { id: 'gate', line: 'The long way round is the size you needed.' }];
   const spot = (x: number, z: number, y = street(x)) => ({ p: at(x, z, y), s: sigma(x) }), tesserae = [spot(12, 0), spot(70, 0), spot(90, 7.4), spot(152, 3.4), spot(196, 0), spot(GLASS.x, GLASS.z - .2, gy), spot(344, 0), spot(100, -12, QUAY), spot(208, -12, QUAY), spot(COVE.x, COVE.z, .28), spot(180, 13, QUAY), spot(330, 12.9, QUAY)];
   const M = new THREE.Matrix4(), RZ = new THREE.Matrix4(), sun0 = V3(...LOOKS.sunDir).normalize(), sunAt = () => { U.uSunDir.value.copy(sun0).applyAxisAngle(V3(0, 1, 0), acc); U.uW.value.set(Math.cos(acc), Math.sin(acc), 0, 0); };
@@ -211,7 +211,7 @@ export function townWorld(game: Game): World {
   })();
   const world: World = {
     key: 'town', name: 'The Town Inside Itself', shader: ws, scene, collider, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, leads: (g) => ({ ball: ball.flying || ball.size ? null : ball.place, giant: spotBy(g.walker.pos, 262, 5.2), fountain: spotBy(g.walker.pos, FOUNTAIN.x, FOUNTAIN.z) }), copies: [-2, -1, 0, 1].map(G), look: LOOKS,
-    cam: { ...CAM, hollow: true, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, minPitch: -.45, sill: .3 },
+    cam: { ...CAM, hollow: true, start: 9, pitch: .13, max: 4000, focus: V3(), focusFrom: 15, focusTo: 56, whole: 248, minPitch: -.45, sill: .3 },
     spawn: begin, gate,
     tile: [[1, 0], [.45, .22], [.62, .78], [.12, .5], [-.5, .87], [-.42, .28], [-1, 0], [-.45, -.22], [-.62, -.78], [-.12, -.5], [.5, -.87], [.42, -.28]], tileColor: '#2f7fd0',
     move(gm: Game, wish, run, jump, dt) {
@@ -236,11 +236,13 @@ export function townWorld(game: Game): World {
       return { surf: .34 + .3 * quay, harbour: .25 + .4 * quay * (1 - .6 * by(COVE.x, COVE.z, 8, 18)), wind: .4 + .6 * high, birds: .45 + .55 * (1 - quay), bells: Math.max(.15, by(161, 4, 5, 22)), water: by(FOUNTAIN.x, FOUNTAIN.z, 3, 15) };
     },
     step(gm) { return onPier(gm.walker.pos) ? 'wood' : here.z > OUT - .1 && inCove(here.x) ? 'sand' : 'stone'; },
-    placed(gm) { settle(gm); rescue.reset(gm.walker); },
+    placed(gm) { past = false; settle(gm); rescue.reset(gm.walker); },
     camera(gm, dt) {
       const o = gm.orbit; lap.update(dt); if (o.overview > .2) { const min = .6 * o.overview; if (o.pitch < min) o.pitch += (min - o.pitch) * (1 - Math.exp(-dt * 4)); }
-      // stepping back for ever: one period out, the picture is the one we came from. The walker stays; only the view goes through the symmetry, so the way in is short again from however far.
-      if (o.dist > FAR * RATIO) { const m = G(-1); o.transform(m); gm.moveRing(m); o.dist /= RATIO; o.want /= RATIO; acc -= TURN; gm.wonder('zoom', V3()); } if (o.dist > FAR && !o.touring) gm.measure('zoom', Math.log(o.dist / FAR) / Math.log(RATIO)); if (ball.shake > .02) o.cam.position.addScaledVector(o.up, Math.sin(gm.time * 55) * ball.shake * .045 * gm.walker.scale);
+      // stepping back for ever: one period out, the picture is the one we came from. The walker stays; only the view goes through the symmetry. From however far, the way in is no longer than that one period: it goes back through the symmetry once, and ends as it began.
+      if (o.dist > FAR * RATIO) { const m = G(-1); o.transform(m); gm.moveRing(m); o.dist /= RATIO; o.want /= RATIO; acc -= TURN; past = true; gm.wonder('zoom', V3()); }
+      else if (past && o.dist < FAR && o.want < o.dist) { const m = G(1); o.transform(m); gm.moveRing(m); o.dist *= RATIO; acc += TURN; past = false; } world.cam.whole = past ? FAR : FAR * RATIO;
+      if (o.dist > FAR && !o.touring) gm.measure('zoom', Math.log(o.dist / FAR) / Math.log(RATIO)); if (ball.shake > .02) o.cam.position.addScaledVector(o.up, Math.sin(gm.time * 55) * ball.shake * .045 * gm.walker.scale);
       // once the walker looks in, the eye goes to the eyepiece, with the whole hillside in the round; then the glass draws near what stands on it
       const k = gm.walker; glass = clamp(glass + (posed || still > 3.5 ? dt / 3 : -dt / .5), 0, 1); if (glass > 0) gm.measure('giant', glass * .5 + clamp(seen / 1.1, 0, 1) * .5); const smooth = THREE.MathUtils.smoothstep, e = smooth(glass, 0, .3), slim = Math.min(1, o.cam.aspect), fov = THREE.MathUtils.lerp(o.cam.fov, 34 / Math.max(.46, slim), e) * (5.2 / 34) ** smooth(glass, .45, 1); barrel.visible = e > 0; o.cam.fov = fov;
       if (e > 0) { const { eye: E, along } = scope(gm), T0 = k.pos.clone().addScaledVector(k.up, 1 * k.scale).addScaledVector(along, .4 * k.scale).applyMatrix4(G(1)), q = new THREE.Quaternion().setFromRotationMatrix(M.lookAt(E, T0, k.up)); E.addScaledVector(T0.clone().sub(E).normalize(), 1.7 * k.scale); o.cam.position.lerp(E, e); o.cam.quaternion.slerp(q, e); o.cam.updateMatrixWorld(); const z = 1.5 * o.front * k.scale; barrel.position.copy(o.cam.position).addScaledVector(V3(0, 0, -1).applyQuaternion(o.cam.quaternion), z); barrel.quaternion.copy(o.cam.quaternion); barrel.scale.setScalar(z * Math.tan(fov * Math.PI / 360) * slim / .4 * (.92 + (1 - e) * 1.6)); }
