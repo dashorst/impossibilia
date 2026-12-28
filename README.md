@@ -26,7 +26,7 @@ The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an
 | G | what the lamp looks for: tiles, wonders, the gate to the next place, or nothing |
 | P | show a finished place as a print; with all twelve tiles, a second time in white on black |
 | M | silence |
-| walk into a bench | sit down; any step gets you up again |
+| walk into a bench or a chair | sit down; any step gets you up again |
 | ? or K | a drawn keyboard with what every key does; the keys light up when they are pressed |
 
 On a phone or a tablet the left thumb walks from wherever it is put down (further is running), the right one looks round, a tap jumps, two fingers step back, and two buttons at the top are the lamp and the folio.
@@ -82,7 +82,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/tips.mjs` | Does somebody in the City, where the ground tips over at every edge, get up a tower and across all four streets, with W held and with a thumb? |
 | `tools/astray.mjs [v]` | Does somebody in the City who only pushes straight ahead keep going across the streets, or do corners, walls or the eye turn them into the street? |
 | `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
-| `tools/bench.mjs [worlds]` | Does whoever walks into a bench sit down, and get up again whichever way they go? |
+| `tools/bench.mjs [worlds]` | Does whoever walks into a bench or a chair sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
