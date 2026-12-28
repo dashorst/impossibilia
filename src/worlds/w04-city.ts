@@ -283,9 +283,9 @@ export function cityWorld(game: Game): World {
   const far = V(), start = V(), dir0 = V(), up0 = V(), off = V(); let air = false, lost = 0, other = 0, rod = -1, ang = 0, turned = 0, ax0 = 0, seen = 0, seenFrom = 0, ride = 0, riding: Body | null = null, hop = 0, atLamp = false, atPool = false, lampT = 0, poolT = 0, call = 0, held = 0, lean = 0; const uCall = { value: 0 }, way1 = V();
 
   const begin = { p: V(-12.6, 0, 3.3).applyMatrix4(F[0][0]), fwd: V(.13, 0, -.99) };
-  // one walks up the wall and over the rim, from whatever side. On the other face, which is a street as well, the same hole leads back
+  // one walks up the wall and over the rim, from whatever side. On the other face, which is a street as well, the same hole leads to the folio
   const gate = (() => { const { x, thick, mid, r } = PARTY, M = F[0][0], p = (y: number, z: number) => V(x, y, z).applyMatrix4(M), d = (y: number, z: number) => V(0, y, z).transformDirection(M), front = -CORE + thick, rim = mid - r - .3, at = p(mid - r - .01, front - thick / 2);
-    return new Gate({ at, into: d(0, -1), up: d(1, 0), r, mid: r + .01, cover: SHUTTER, lies: thick, door: { p: p(0, -.7), fwd: d(0, -1), up: d(1, 0) }, seen: { at: p(rim, -CORE), into: d(-1, 0), up: d(0, -1) }, back: { at: p(rim, front), into: d(1, 0), up: d(0, 1) }, copies: everywhere(at, L), many: 27 }, scene, col); })();
+    return new Gate({ at, into: d(0, -1), up: d(1, 0), r, mid: r + .01, cover: SHUTTER, lies: thick, door: { p: p(0, -.7), fwd: d(0, -1), up: d(1, 0) }, seen: { at: p(rim, -CORE), into: d(-1, 0), up: d(0, -1) }, copies: everywhere(at, L), many: 27 }, scene, col); })();
   /** Where the draught takes whoever fell off something: near where they stood last, with the most ground round it and nothing over it. The way they were going does not tell, for one may come off the side of a board as well as its end. */
   let sure = false; const landing = (w: Game['walker']) => {
     const x = V(Math.abs(leapUp.x) < .6 ? 1 : 0, 0, Math.abs(leapUp.x) < .6 ? 0 : 1).projectOnPlane(leapUp).normalize(), down = leapUp.clone().negate(), here = w.pos.clone().sub(far), on = (p: THREE.Vector3) => { const h = col.cast(p.clone().add(here).addScaledVector(leapUp, .5), down, 1); return !!h && h.n.dot(leapUp) > .7; }, back = leap.clone(); let best = -1e9;

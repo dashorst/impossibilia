@@ -12,19 +12,17 @@ import { FOLIO, ORDER, PLATES } from './world';
  * A round gate in one place through which another one is seen, and walked into.
  *
  * What is behind it is not there: tools/gates.mjs has kept the light all round the spot where that place begins, and how far off everything is. For every point of the
- * opening the line of sight goes on into that until it meets something, so what is near moves before what is far, from either side of the frame. It leads to the next
- * place that is not finished. Something is in the way in it (covers.ts). It goes a little further with every thing that is found, and once WANTED are, it is gone.
+ * opening the line of sight goes on into that until it meets something, so what is near moves before what is far, from either side of the frame. Its front leads to the next
+ * place that is not finished, and its back, with nothing in the way, always to the folio. Something is in the way in the front (covers.ts). It goes a little further with every thing that is found, and once WANTED are, it is gone.
  */
 /** A place on the ground, the way ahead from there, and up. */
 export interface Spot { at: THREE.Vector3; into: THREE.Vector3; up: THREE.Vector3 }
-export interface GateSpec { /** The middle of the opening, on the ground. */ at: THREE.Vector3; /** The way somebody goes in from the side it faces. */ into: THREE.Vector3; r: number; /** How high the middle of the opening is. */ mid: number; /** What is in the way in it. */ cover?: Cover; /** How bright another place is seen here. */ gain?: number; /** It is printed on paper, until one is in it. */ paper?: boolean; /** Nothing has to be found first. */ free?: boolean; /** Only the front is ever seen. */ one?: boolean; /** From where the place is seen in other gates, where that is not the middle of this one. */ seen?: Spot; /** And from where by whoever comes back through it, if that is somewhere else. Its picture is called <place>-back. */ back?: Spot;
+export interface GateSpec { /** The middle of the opening, on the ground. */ at: THREE.Vector3; /** The way somebody goes in from the side it faces. */ into: THREE.Vector3; r: number; /** How high the middle of the opening is. */ mid: number; /** What is in the way in it. */ cover?: Cover; /** How bright another place is seen here. */ gain?: number; /** It is printed on paper, until one is in it. */ paper?: boolean; /** Nothing has to be found first. */ free?: boolean; /** Only the front is ever seen. */ one?: boolean; /** From where the place is seen in other gates, where that is not the middle of this one. */ seen?: Spot;
   /** It goes through a wall of this thickness that one walks on, `into` at right angles to it: whoever steps over the rim, from whatever side, falls in, and stands upright on the other side. */ lies?: number; /** Where somebody is put down who wants to go on, for one that lies in a wall. */ door?: { p: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3 };
   /** Which way is up there. */ up?: THREE.Vector3; /** What it is built of, for a place that is seen more than once or moves under the walker. Elsewhere it is part of the place. */ frame?: [THREE.BufferGeometry, THREE.Material];
   /** Where it is seen now, as what carries it there from where it was built, and the one that is nearest to the walker first. No more than `many`, and none where it is too far off. */ copies?: (g: Game) => THREE.Matrix4[]; many?: number }
 /** So many things found open it. */
 export const WANTED = 4;
-/** Places that look different for who comes back to them, with a picture of their own for that. */
-const TWICE = new Set(['city']);
 /** The point that was kept lies so high over the ground. Light and distance are written as in tools/gates.mjs. */
 const MEAN = .3, HIGH = 1.35, TOP = 6, NEAR = .3, FAR = 400;
 /** How far behind them the eye goes through after somebody, how far they walk on the other side before it is that place, and how fast. */
@@ -116,14 +114,14 @@ class Side {
     const u = this.u; u.uPix.value.x = 2 * Math.tan(g.orbit.cam.fov * Math.PI / 360) / g.pipe.internalSize[1];
     if (small && !seen && this.asked >= 0) { this.drop(); this.asked = -1; }
     if (seen && this.to >= 0 && this.asked !== this.to && g.time > this.again) { const i = this.asked = this.to; this.here = false; u.uOpen.value.y = 0;
-      maps(g.pipe.gl, keyOf(i) + (this.way < 0 && TWICE.has(keyOf(i)) ? '-back' : ''), small).then(({ tl, td, bright }) => { if (this.asked !== i) { tl.dispose(); td.dispose(); return; } this.drop(); u.tLight.value = tl; u.tDeep.value = td; u.uPix.value.y = bright * (this.spec.gain ?? 1); this.here = true; }, () => { if (this.asked === i) { this.asked = -1; this.again = g.time + 4; } }); }
+      maps(g.pipe.gl, keyOf(i), small).then(({ tl, td, bright }) => { if (this.asked !== i) { tl.dispose(); td.dispose(); return; } this.drop(); u.tLight.value = tl; u.tDeep.value = td; u.uPix.value.y = bright * (this.spec.gain ?? 1); this.here = true; }, () => { if (this.asked === i) { this.asked = -1; this.again = g.time + 4; } }); }
     if (this.here) u.uOpen.value.y = Math.min(1, u.uOpen.value.y + dt * 1.2);
   }
   private drop() { const u = this.u; u.tLight.value?.dispose(); u.tDeep.value?.dispose(); u.tLight.value = u.tDeep.value = null; u.uOpen.value.y = 0; this.here = false; }
 }
 
 export class Gate {
-  /** What leads on, and what leads back to where they came from. */ readonly front: Side; readonly back: Side; private plugs: Body[]; private shut: THREE.Matrix4; private was = 9;
+  /** What leads on, and what leads to the folio, from every place. */ readonly front: Side; readonly back: Side; private plugs: Body[]; private shut: THREE.Matrix4; private was = 9;
   /** The nearest one, as it stands now, and how big it is. */ private at = new THREE.Vector3(); private up = new THREE.Vector3(); private into = new THREE.Vector3(); private side = new THREE.Vector3(); private s = 1; private C = new THREE.Matrix4(); private frame: THREE.InstancedMesh | null = null; /** How near the eye has come for the gate, or Infinity while it is left alone. */ private far = Infinity;
   /** Which side they went in from, how far they are, and whether they are there. */ private via: Side | null = null; private on = 0; private done = false;
   /** 0 while the way on is shut, 1 once nothing is in the way. */ part = -1; private opened = false; private told = -1;
@@ -164,9 +162,9 @@ export class Gate {
   private wall = (p: THREE.Vector3, d: THREE.Vector3) => { if (this.gone) return 99; const [x, y, z] = this.where(p), half = (this.spec.lies ?? 0) / 2, t = -(Math.abs(z) > half ? z - Math.sign(z) * half : 0) / d.dot(this.into); return t > 0 && Math.hypot(x + d.dot(this.side) * t, y + d.dot(this.up) * t - this.spec.mid) < this.spec.r + RIM ? t * this.s : 99; };
   /** The middle of the nearest one, on the ground, and how it stands. */
   stance(g: Game) { this.find(g); return { p: this.at.clone(), fwd: this.into.clone(), up: this.up.clone(), s: this.s }; }
-  /** Where somebody comes in who has gone through a gate elsewhere, from its front or back, as it is seen there. */
-  arrives(g: Game, front: boolean) { const q = this.spec.lies ? front ? this.spec.seen : this.spec.back : null; if (!q) return this.stance(g); this.find(g); const C = this.C.clone().multiply(this.rolled.clone().invert()); return { p: q.at.clone().applyMatrix4(C), fwd: q.into.clone().transformDirection(C), up: q.up.clone().transformDirection(C), s: this.s }; }
-  /** Whether somebody is on the side of it that one goes on from. One in a wall has another way through on its other face, and that leads back. */
+  /** Where somebody comes in who has gone through a gate elsewhere, as it is seen there. */
+  arrives(g: Game) { const q = this.spec.lies ? this.spec.seen : null; if (!q) return this.stance(g); this.find(g); const C = this.C.clone().multiply(this.rolled.clone().invert()); return { p: q.at.clone().applyMatrix4(C), fwd: q.into.clone().transformDirection(C), up: q.up.clone().transformDirection(C), s: this.s }; }
+  /** Whether somebody is on the side of it that one goes on from. One in a wall has another way through on its other face, and that leads to the folio. */
   faces(up: THREE.Vector3) { return !this.spec.lies || up.dot(this.into) < -UPRIGHT; }
   /** What leads somebody to it: the ground under it, or the middle of the face that one goes in by. */
   goal(g: Game) { const { p, up, fwd } = this.stance(g), { lies, mid } = this.spec; return lies ? p.addScaledVector(up, mid * this.s).addScaledVector(fwd, -lies / 2 * this.s) : p; }
@@ -200,7 +198,7 @@ export class Gate {
     if (first) this.part = to; else this.part += Math.sign(to - this.part) * Math.min(Math.abs(to - this.part), dt * .11); if (!first && was < 1 && this.part >= 1) this.opened = true;
     if (front.open && this.told !== front.to && (this.opened || front.to === PLATES)) { this.told = front.to; this.opened = false; g.emit('chime', { note: 4, far: true }); g.emit('gate', { index: front.to }); }   // that it leads to the end is said to everybody
     const open = front.u.uOpen.value, edge = this.spec.cover?.edge ?? 1; open.x = this.part; open.z += ((this.part >= 1 ? 0 : this.part !== to ? 1.4 * edge : .55 * edge) - open.z) * (1 - Math.exp(-dt * 2));
-    if (!this.via) { const i = g.next, page = g.index === FOLIO; front.to = page ? g.cameFrom(FOLIO) : i < 0 ? ORDER[ORDER.indexOf(g.index) + 1] ?? FOLIO : i; back.to = page ? ORDER[PLATES - 1] : g.cameFrom(g.index); front.turned(page && g.cameBy > 0); back.turned(back.to >= PLATES); }
+    if (!this.via) { const i = g.next, page = g.index === FOLIO; front.to = page ? g.came : i < 0 ? ORDER[ORDER.indexOf(g.index) + 1] ?? FOLIO : i; back.to = page ? ORDER[PLATES - 1] : FOLIO; front.turned(page && g.cameBy > 0); back.turned(back.to >= PLATES); }
     for (const q of this.spec.one ? [front] : [front, back]) q.look(g, q === this.via || !this.via && Math.hypot(x, z) < SEES && (q.way * eyeZ < 0 || !small && Math.hypot(x, z) < 7), small, dt);
     // only from the side where it is shut is anything in the way
     const shut = g.watch.on || this.detour || !this.fits(k.scale) || !(z < 0 ? front : back).open; for (const q of this.plugs) q.jump(shut ? this.spec.copies ? PLUG.multiplyMatrices(this.C, this.shut) : this.shut : AWAY); o.pane = this.via ? null : this.wall;

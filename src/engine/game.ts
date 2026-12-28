@@ -49,7 +49,7 @@ export class Game {
     this.pipe = new Pipeline(canvas); this.input = new Input(canvas);
     this.save = o.fresh ? parseSave(null) : readSave();
     for (const k in this.save.found) { const all = wondersOf(k); if (all) this.save.found[k] = this.save.found[k].filter((id) => all.includes(id)); }   // an older save may name wonders that are no longer there
-    { const { last, back } = this.save; if (back !== null && back !== last && this.open(back)) this.came.set(last, back); }
+    { const { last, back } = this.save; if (last === FOLIO && back !== null && back !== FOLIO && this.open(back)) this.came = back; }
     this.prints = new Prints(!o.fresh); this.watch = new Watch(this); this.input.aside = this.save.aside;
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.persist());
   }
@@ -75,15 +75,13 @@ export class Game {
   /** Somebody has walked through a gate. What they see there stays until that place is built, and they come in at the stride they had: where they are, and how it is looked at, from the gate they went into. */
   through(i: number, at: Stance) {
     if (this.arrival) return; const page = i === FOLIO; if (i >= PLATES && at.p.z < 0 || this.index === FOLIO && this.cameBy > 0) { const about = (v: THREE.Vector3) => new THREE.Vector3(-v.x, v.y, -v.z); at = { ...at, p: about(at.p), fwd: about(at.fwd), dir: about(at.dir) }; if (page) this.cameBy = -1; } else if (page) this.cameBy = 1;
-    this.arrival = { i, at }; if (at.p.z > 0 || page) this.came.set(i, this.index);
+    this.arrival = { i, at }; if (page) this.came = this.index;
   }
   /** Which way they went through the gate that brought them to the folio, 1 from its front. A page has one side, and so has the last place: one always comes to them from before, and whoever goes back turns round again. */ cameBy = -1;
   /** Somebody has gone into a picture of a place, and comes down in it from above. */
-  drop(i: number) { if (this.arrival || !this.open(i)) return; this.arrival = { i }; this.came.set(i, this.index); }
-  /** From where they came to place i, whichever way that was: that is what is behind them there. Whoever goes back does not come from there. */
-  private came = new Map<number, number>();
-  /** Where the near side of the gate in place i leads: back to where they came from, or to the place before it for whoever has not come from anywhere. */
-  cameFrom(i: number) { const at = ORDER.indexOf(i); return this.came.get(i) ?? (i === FOLIO ? ORDER[0] : null) ?? (at > 0 ? ORDER[at - 1] : FOLIO); }
+  drop(i: number) { if (!this.arrival && this.open(i)) this.arrival = { i }; }
+  /** From which place they came onto the folio, whichever way that was: the glass at its foot leads back there. */
+  came = ORDER[0];
   private arrival: { i: number; at?: Stance } | null = null; private melt = new Melt();
   /** From what is told of a gate, or of where a place begins, to the place itself. */
   private frameOf(s: { fwd: THREE.Vector3; up?: THREE.Vector3 }) { const up = s.up ?? Y, ahead = s.fwd.clone().addScaledVector(up, -s.fwd.dot(up)).normalize(), right = ahead.clone().cross(up); return (v: THREE.Vector3) => right.clone().multiplyScalar(v.x).addScaledVector(up, v.y).addScaledVector(ahead, v.z); }
@@ -92,7 +90,7 @@ export class Game {
   private comeIn(a?: Stance) {
     const [x, y] = this.input.move; this.onward = this.input.sheet && !this.world.sheet && Math.hypot(x, y) > .1 ? Math.atan2(x, y) : null;
     this.arrival = null; if (!a) { const { p, fwd, up = Y } = this.world.spawn, at = { p: p.clone(), fwd: fwd.clone(), up: up.clone() }; this.steps = [at, at]; this.dropIn(); this.orbit.enter(this.orbit.dir.clone(), this.orbit.pitch, this.orbit.dist); return; }
-    const s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3; s?: number } = this.world.gate?.arrives(this, a.p.z > 0) ?? this.world.spawn, up = s.up ?? Y; let out = this.frameOf(s);
+    const s: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3; s?: number } = this.world.gate?.arrives(this) ?? this.world.spawn, up = s.up ?? Y; let out = this.frameOf(s);
     const p = s.p.clone().addScaledVector(out(a.p), s.s ?? 1); if (this.world.comes?.(this, p, out(a.fwd))) { out = this.frameOf(this.world.gate!.stance(this)); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist); return; } const h = this.world.collider?.cast(p.clone().addScaledVector(up, 1.2), up.clone().negate(), 3); if (h) p.copy(h.p);   // where the ground bends it is not quite where it was seen
     this.walker.place(p, out(a.fwd), up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); this.orbit.enter(out(a.dir), a.pitch, a.dist);
   }
@@ -136,7 +134,7 @@ export class Game {
     this.walker.scale = 1; this.walker.footing = w.footing; this.walker.place(w.spawn.p, w.spawn.fwd, w.spawn.up);
     this.orbit.reset(this.walker, w.cam);
     this.avatar = new Avatar(w.shader); w.scene.add(this.avatar.root); this.avatar.bands(this.save.plates.map((p) => p[1])); this.makeTiles(w); const door = this.door = w.gate?.before(this) ?? { p: w.spawn.p.clone(), up: (w.spawn.up ?? Y).clone(), fwd: w.spawn.fwd.clone() }; this.quiet = this.fallen = 0; this.returning = this.homing = false; this.steps = [door, door]; this.print = ''; this.stuck = this.lingers = 0; this.counts.clear(); this.gauge = this.paid = 0; this.ways = w.ways ?? new Ways(w.key); this.rest = new Rest(seats()); this.shy.clear(); this.goal = ''; if (this.aim !== 'rest') this.aim = ''; this.leads = ''; this.mark = null; this.beams = 0; this.checkComplete();
-    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival.at); this.save.last = i; this.save.back = this.came.get(i) ?? null; this.persist();
+    this.pipe.ground = w.ground ?? null; this.pipe.collect(w.scene); this.orbit.arrive(w.cam.from ?? Math.min(w.cam.focusTo * 1.25, w.cam.max), this.save.found[w.key]?.length ? .8 : undefined); if (this.arrival) this.comeIn(this.arrival.at); this.save.last = i; this.save.back = i === FOLIO ? this.came : null; this.persist();
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
     if (staged) this.emit('enter', { world: w, index: i });
@@ -294,7 +292,7 @@ export class Game {
     // the next world is built only once a frame of bare paper is on the screen
     if (this.arrival) { const { i } = this.arrival; this.draw(); this.melt.hold(this.canvas); this.begin(i); if (this.job) return; }
     if (this.pending !== null) {
-      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { if (i !== this.index && !this.watch.on) this.came.set(i, this.index); if (i === FOLIO) this.cameBy = -1; this.begin(i); if (this.job) return; } }
+      const i = this.pending, back = i === this.index && !this.fresh; if (this.fadeT < 1) this.fadeT = Math.min(1, this.fadeT + dt * 2.6); else if (back || this.named === i) { this.pending = this.named = null; this.fresh = false; if (back) this.dropIn(); else { if (i === FOLIO && this.index !== FOLIO) { this.came = this.index; this.cameBy = -1; } this.begin(i); if (this.job) return; } }
       if (this.pending !== null && this.fadeT === 1 && !back && this.named !== i) { this.named = i; this.emit('leave', { index: i }); }
     }
     else if (this.fadeT > 0) { this.fadeT = Math.max(0, this.fadeT - dt * .62);  }

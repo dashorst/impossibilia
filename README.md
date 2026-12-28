@@ -86,8 +86,8 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |
 | `tools/sluice.mjs` | Does the canal run dry smoothly, does the eye follow it, and how long does that take? |
 | `tools/landing.mjs [fps,fps]` | The same on the endless stair, its bridges and its winding stairs, which have footing of their own |
-| `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the gate of a place, into `public/gates`, for the gates that lead there. Again when what stands around it changes. A place that looks different for who comes back to it gets two |
-| `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, does its other side lead back, and does whoever walks in come out where they were seen, in whichever place it leads to? And does one get upright through the one that lies in a wall, from every side? |
+| `tools/gates.mjs [worlds]` | No check: keeps the light and the distances all round the gate of a place, into `public/gates`, for the gates that lead there. Again when what stands around it changes. |
+| `tools/gate.mjs [worlds]` | Is every gate shut until four things are found, does its other side lead to the folio, and does whoever walks in come out where they were seen, in whichever place it leads to? And does one get upright through the one that lies in a wall, from every side? |
 | `tools/page.mjs` | The folio as a place: does the page stay as it lies whatever one walks with, does every print lead to its place and the glass back, can one get onto it from any place as often as one likes, and does the eleventh hold until the ten are finished? |
 | `tools/bells.mjs` | Does the eye keep its distance behind somebody who goes round the ring of arches with the bells, within it, outside it and in and out of it? |
 | `tools/mouth.mjs` | Does whoever walks towards a winding stair of the endless stair get in and down with only W held, and does nobody who climbs past it? |
