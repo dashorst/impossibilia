@@ -57,7 +57,7 @@ class Ring {
     // from above the seam lies across from the eye. From below it can be seen: there it keeps to the far side from the walker, whichever way they look, and does not answer to a step or two. In between it stays away from them
     const near = this.nearest(new THREE.Vector3(eye.x, 0, eye.z)), round = mod(near - anchor + 2, 4) - 2, over = ss(eye.y, 6, 13), most = 1 + ss(eye.y, 11, 19), d = 2 + Math.min(most, Math.max(-most, round)) * over, slack = .35 * (1 - over), want = anchor + d;
     const held = this.seam + Math.round((want - this.seam) / 4) * 4; this.seam = Math.min(want + slack, Math.max(want - slack, held));
-    this.closure = 1 - (1 - ss(eye.y - (climbed(this.seam) - climbed(anchor)) * RISE, 2, 9)) * (1 - ss(this.back, 10, 18));
+    this.closure = 1 - (1 - ss(eye.y - (climbed(this.seam) - climbed(anchor)) * RISE, 1, 12)) * (1 - ss(this.back, 10, 26));
   }
   /** Remaining distance on screen between the loose ends, in radians. Zero means the picture is closed. */
   gap(eye: THREE.Vector3) { const a = this.at(this.seam).sub(eye).normalize(), b = this.at(this.seam - 4).sub(eye).normalize(); return a.angleTo(b); }
