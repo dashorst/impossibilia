@@ -82,6 +82,7 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/tips.mjs` | Does somebody in the City, where the ground tips over at every edge, get up a tower and across all four streets, with W held and with a thumb? |
 | `tools/astray.mjs [v]` | Does somebody in the City who only pushes straight ahead keep going across the streets, or do corners, walls or the eye turn them into the street? |
 | `tools/shade.mjs [worlds]` | Do far shadows stay where they are when somebody walks? |
+| `tools/about.mjs [worlds]` | Does somebody who turns back after walking straight on for long look the way they go, or do they walk backwards? |
 | `tools/sit.mjs` | Does an address like `?sit=moon` open the game on that bench, with the moon in the picture, and does whoever gets up walk on from there? |
 | `tools/bench.mjs [worlds]` | Does whoever walks into a bench or a chair sit down, and get up again whichever way they go? |
 | `tools/ways.mjs [worlds]` | No check: records the ways that the lamp follows, after a route or the ground of a place has changed |

@@ -5,10 +5,12 @@ import type { Game } from '../engine/game';
 import { Gate, leaning, roundFrame } from '../engine/gate';
 import { Geo } from '../engine/geo';
 import { inkMaterial, type WorldShader } from '../engine/material';
+import { face } from '../engine/walker';
 import { CAM } from '../engine/orbit';
 import { LAYER, LOOK } from '../engine/pipeline';
 import { U } from '../engine/uniforms';
 import { COMMON } from '../engine/glsl';
+import { beside, BEGIN, GLASS, H, LANE, OVER, spot, W } from '../engine/page';
 import { ORDER, plateOf, PLATES, type World } from '../engine/world';
 import { KEYS } from '../engine/game';
 import { lang, LANGS, nameOf, onSpeak, speak, words, type Lang } from '../lang';
@@ -20,26 +22,27 @@ import { printUniforms } from './paper/print';
  *
  * It lies behind the gate of the first place, and before that of the last one. Somebody is a drawing here from the moment they come in, and the page lies straight before the eye: up is up
  * the page, aside is aside, and nothing turns it. They stay on the page, for that is what they are drawn on. Every print is a paper theatre, four cards one behind the other under a hole in
- * the page. Whoever steps on it goes in, and comes down in the place itself. A glass lies at the foot of the page, and what is seen in it is where they came from.
+ * the page. Whoever steps on it goes in, and comes down in the place itself, and whoever leaves a place by its gate climbs out of its print. A glass lies at the foot of the page, and what is seen in it is where they came from.
  */
 const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), smooth = THREE.MathUtils.smoothstep, clamp = THREE.MathUtils.clamp;
-/** The page lies with its foot along z = 0 and its head towards -z. A print is so wide and so high, and there are five in a row. */
-const PW = 32, PH = 18, W = 4.8, H = 2.7, PX = 96;
-const spot = (at: number): [x: number, up: number] => at < PLATES ? [(at % 5 - 2) * 6, at < 5 ? 14 : 8.7] : [9.6, 3.3];
+/** The page lies with its foot along z = 0 and its head towards -z. What is where on it: page.ts. */
+const PW = 32, PH = 18, PX = 96;
 /** Whoever stands still for so many seconds on the name of a language at the foot of the page reads on in that one. Who walks over it does not. */
 const STAND = 1, TONGUES = (Object.keys(LANGS) as Lang[]).map((l, i) => ({ l, x: -.4 + i * 2.5, up: 2.2, wide: 2 }));
 /** Up for a drawing, and the way it looks at the page. */
 const UP = V(0, 0, -1), INTO = V(0, -1, 0), SIDE = V(1, 0, 0);
-/** Whoever walks straight on from the glass comes between two of the prints, and into none of them. The middle of the glass lies so far up the page, and they begin a little further up. */
-const LANE = -3, GLASS = 1.85, BEGIN = 6.1, /** Half as wide as the glass. */ ROUND = 1.35;
+/** Half as wide as the glass. */
+const ROUND = 1.35;
 /** So near the edge of the page their feet and their head come. */
 const RIM = .7, TALL = 2;
 /** How far the eye is off the page, and off a screen that stands upright, and how much of the table is seen beside it. */
-const OVER = 10.5, TALLER = 14, OUT = 1.2, /** It looks at it from a little above, in radians. */ LEAN = .2;
+const AWAY = 10.5, TALLER = 14, OUT = 1.2, /** It looks at it from a little above, in radians. */ LEAN = .2;
 /** How long a dash of the line behind them is, how much paper there is between two, and how many there are before the oldest goes. */
 const DASH = .26, BARE = .2, DASHES = 900;
 /** Seconds it takes to go into a print, and how far within its edge that begins. */
 const FALL = 1.15, EDGE = .22;
+/** Seconds that somebody who comes from a place is still seen in the print of it, and that it takes them to climb out. */
+const THERE = .5, CLIMB = 1.2;
 
 const SKY = /* glsl */ `
 vec3 skyBase(vec3 d){ return mix(vec3(.030, .020, .016), vec3(.010, .010, .016), sat(d.y * 1.4 + .3)); }
@@ -133,7 +136,7 @@ export function folioWorld(game: Game): World {
   const mark = (at: THREE.Vector3) => { const t = trace, step = DASH + BARE, d = at.clone().sub(t.last).setY(0); let l = d.length(); if (!(l < 3)) { t.last.copy(at).setY(0); return; } d.divideScalar(l || 1); while (l > step) { l -= step; const p = t.last.clone().addScaledVector(d, DASH / 2); t.last.addScaledVector(d, step); if (printAt(p, -.15) || Math.hypot(p.x - LANE, -p.z - GLASS) < ROUND + .2) continue; t.o.setMatrixAt(t.n % DASHES, new THREE.Matrix4().makeRotationY(Math.atan2(-d.z, d.x)).setPosition(p.x, .018, p.z)); t.n++; t.o.count = Math.min(t.n, DASHES); t.o.instanceMatrix.needsUpdate = true; } };
 
   // ---- the glass for looking at prints, which lies on the page ----------------------------------------------------------------------
-  const spec = { at: V(LANE, .05, -(GLASS - 1.34)), into: INTO.clone(), up: UP.clone(), r: ROUND, mid: 1.34, cover: NONE, free: true, one: true, seen: { at: V(LANE, 6.8, -BEGIN), into: INTO.clone(), up: UP.clone() } };
+  const spec = { at: V(LANE, .05, -(GLASS - 1.34)), into: INTO.clone(), up: UP.clone(), r: ROUND, mid: 1.34, cover: NONE, free: true, one: true, seen: { at: V(LANE, OVER, -BEGIN), into: INTO.clone(), up: UP.clone() } };
   { const q = new Geo(7); q.paint({ color: '#c79a4a', vary: 0, collide: false, rough: .28 }); leaning(q, spec.at, INTO, UP, () => { roundFrame(q, spec.r, spec.mid, .17, .16); q.with({ color: '#7d5a26' }, () => { roundFrame(q, spec.r - .012, spec.mid, .045, .2); roundFrame(q, spec.r + .13, spec.mid, .05, .2); });
       q.at(0, spec.mid, 0, () => { q.box(.26, .5, .16, 0, spec.r + .1, 0, .03); q.with({ color: '#3a2219', rough: .4 }, () => q.at(0, spec.r + .56, 0, () => q.lathe([[0, 0], [.13, .02], [.17, .2], [.16, 1.5], [.21, 2.1], [.15, 2.3], [0, 2.34]], 16))); }, 0, 1, 0, 2.5); }); add(q, solid).userData.gate = true; }
   const collider = new Collider(col.collision()), gate = new Gate(spec, scene);
@@ -142,13 +145,15 @@ export function folioWorld(game: Game): World {
   uniforms.uPgN.value.set(0, 1, 0); uniforms.uPgY.value.copy(UP);
   const figure = new Drawn(ws, scene);
   /** How flat they are, how high they have jumped and how fast that goes, and the print they are on their way into. */
-  let press = 1, hop = 0, rise = 0, into: { p: (typeof prints)[number]; t: number; from: THREE.Vector3 } | null = null; const eye0 = V(), look0 = new THREE.Quaternion(), M = new THREE.Matrix4();
-  const printAt = (p: THREE.Vector3, m: number) => prints.find((q) => !q.shut && Math.abs(p.x - q.x) < W / 2 - m && Math.abs(-p.z - q.up) < H / 2 - m), begin = { p: V(LANE, 0, -BEGIN), fwd: INTO.clone(), up: UP.clone() };
+  let press = 1, hop = 0, rise = 0, into: { p: (typeof prints)[number]; t: number; from: THREE.Vector3 } | null = null, /** And the one they are on their way out of. */ out: { p: (typeof prints)[number]; t: number } | null = null; const eye0 = V(), look0 = new THREE.Quaternion(), M = new THREE.Matrix4();
+  const printAt = (p: THREE.Vector3, m: number) => prints.find((q) => !q.shut && Math.abs(p.x - q.x) < W / 2 - m && Math.abs(-p.z - q.up) < H / 2 - m), came = prints.find((q) => q.i === game.came && !q.shut), [bx, bu] = came ? beside(came.i) : [LANE, BEGIN], begin = { p: V(bx, 0, -bu), fwd: INTO.clone(), up: UP.clone() };   // beside the place they come from
+  /** Up to the hole, then aside over its edge and onto the paper. */
+  const climb = (k: Game['walker'], dt = 0) => { const f = clamp((out!.t - THERE) / CLIMB, 0, 1), y = 1 - smooth(f, 0, .55), x = smooth(f, .3, 1), was = k.pos.clone(); const from = -out!.p.up + H * .33; k.pos.set(out!.p.x + (begin.p.x - out!.p.x) * x, -3.2 * y * y, from + (begin.p.z - from) * x); k.fwd.lerp(f > .2 ? V(Math.sign(begin.p.x - out!.p.x), .7, 0) : INTO, 1 - Math.exp(-dt * 9)).setZ(0).normalize(); k.up.copy(UP); k.vel.copy(k.pos).sub(was).divideScalar(Math.max(dt, 1e-4)); k.speed = Math.hypot(k.vel.x, k.vel.z); k.grounded = true; k.vy = 0; };
   const walk = (g: Game, wish: THREE.Vector3, run: boolean, jump: boolean, dt: number) => {
     const k = g.walker, w = V(wish.dot(SIDE), wish.dot(INTO)), go = w.length() > .1, speed = go ? run ? k.runSpeed : k.walkSpeed * 1.3 : 0; if (go) w.normalize(); k.speed += (speed - k.speed) * (1 - Math.exp(-dt * 11));
     // round the pencil, which lies on the page as well
     const to = V(w.x, 0, -w.y).multiplyScalar(k.speed * dt); if (go && collider.cast(k.pos.clone().setY(.4), to.clone().normalize(), .55)) { to.x = 0; if (collider.cast(k.pos.clone().setY(.4), V(0, 0, -Math.sign(w.y) || 1), .55)) to.set(0, 0, 0); }
-    if (go) { k.fwd.lerp(V(w.x, -w.y, 0), 1 - Math.exp(-dt * 12)); if (k.fwd.lengthSq() < .05) k.fwd.set(w.x || .1, -w.y, 0); k.fwd.setZ(0).normalize(); }
+    if (go) face(k.fwd, V(w.x, -w.y, 0), UP, 1 - Math.exp(-dt * 12), V(k.fwd.y, Math.abs(k.fwd.x), 0));   // round by the front
     if (jump && !rise && !hop) { rise = 5; g.emit('jump', {}); } if (rise || hop) { hop += rise * dt; rise -= 14 * dt; if (hop <= 0) hop = rise = 0; }
     k.pos.add(to); k.pos.set(clamp(k.pos.x, RIM - PW / 2, PW / 2 - RIM), 0, clamp(k.pos.z, TALL - PH, -RIM)); k.vel.copy(to).divideScalar(Math.max(dt, 1e-4)); k.travelled += to.length(); k.up.copy(UP); k.grounded = true; k.vy = 0; if (hop) return;
     const p = printAt(k.pos, EDGE); if (p) { into = { p, t: 0, from: k.pos.clone() }; g.emit('flutter', { count: 1 }); } else if (Math.hypot(k.pos.x - LANE, -k.pos.z - GLASS) < spec.r - EDGE * 2 && gate.sinks()) g.emit('flutter', { count: 1 });
@@ -157,29 +162,32 @@ export function folioWorld(game: Game): World {
   const world: World = {
     key: 'folio', name: 'The Folio', shader: ws, scene, collider, gate, footing: { mode: 'fixed', edge: 'hold' }, mark: false, sheet: { side: SIDE.clone(), ahead: INTO.clone() },
     look: { ...LOOK, sunDir: [-.34, 1, -.42], sunColor: '#ffd9a0', sunPower: 1.5, skyAmb: '#8a8a9c', midAmb: '#8a7a70', lowAmb: '#5a4236', ambPower: .42, skyPower: 1, cloud: [0, .2, 1, 1], fogColor: '#0c0908', fog: [.006, .01, 0, 0], mist: [0, 0, .1, .02], shafts: 0, exposure: 1, contrast: 1.04, saturation: 1.05, bloom: .2, hatch: .35, outline: .5, vignette: .5, aoTint: '#2a1c14', aoRadius: 1.4 },
-    cam: { ...CAM, start: game.orbit.cam.aspect < .8 ? TALLER : OVER, pitch: LEAN, minPitch: LEAN, maxPitch: LEAN, max: 34, focus: V(0, 0, -PH / 2 - .4), focusFrom: 15, focusTo: 25, fov: 46, from: 30, turn: 0 },
+    cam: { ...CAM, start: game.orbit.cam.aspect < .8 ? TALLER : AWAY, pitch: LEAN, minPitch: LEAN, maxPitch: LEAN, max: 34, focus: V(0, 0, -PH / 2 - .4), focusFrom: 15, focusTo: 25, fov: 46, from: 30, turn: 0 },
     spawn: begin, wonders: [], tile: [[-1, -1], [1, -1], [1, 1], [-1, 1]], tileColor: '#c79a4a', tesserae: [], route: [],
     /** Whoever is put here without lying on the page begins at its foot. */
-    placed(g) { const k = g.walker; into = null; press = 1; hop = rise = 0; if (k.up.z > -.5 || Math.abs(k.pos.y) > .5 || Math.abs(k.pos.x) > PW / 2 || k.pos.z > 0 || k.pos.z < -PH) k.place(begin.p, INTO, UP); },
-    comes(g, p) { const k = g.walker; k.place(V(clamp(p.x, LANE - .8, LANE + .8), 0, -BEGIN), INTO, UP); this.placed!(g); return true; },
+    placed(g) { const k = g.walker; into = out = null; press = 1; hop = rise = 0; if (k.up.z > -.5 || Math.abs(k.pos.y) > .5 || Math.abs(k.pos.x) > PW / 2 || k.pos.z > 0 || k.pos.z < -PH) k.place(begin.p, INTO, UP); },
+    /** Whoever comes through a gate is in the print of the place they leave, and climbs out of it. */
+    comes(g) { const k = g.walker; k.place(begin.p, INTO, UP); this.placed!(g); if (came) { out = { p: came, t: 0 }; press = 0; climb(k); } return true; },
     move(g, wish, run, jump, dt) {
-      if (!into) { walk(g, wish, run, jump, dt); return; } const k = g.walker, f = smooth(into.t, 0, FALL), at = V(into.p.x, 0, -into.p.up + H * .33); k.pos.lerpVectors(into.from, at, Math.min(1, f * 1.4)); k.pos.y = -3.2 * f * f; k.fwd.lerp(INTO, 1 - Math.exp(-dt * 6)).setZ(0).normalize(); k.vel.set(0, -2, 0); k.speed = 0; k.grounded = false; k.vy = 0;
+      if (out) { out.t += dt; climb(g.walker, dt); if (out.t >= THERE + CLIMB) { out = null; g.emit('flutter', { count: 1 }); } return; }
+      if (!into) { walk(g, wish, run, jump, dt); return; } const k = g.walker, f = smooth(into.t, 0, FALL), at = V(into.p.x, 0, -into.p.up + H * .33); k.pos.lerpVectors(into.from, at, Math.min(1, f * 1.4)); k.pos.y = -3.2 * f * f; face(k.fwd, INTO, UP, 1 - Math.exp(-dt * 6)); k.vel.set(0, -2, 0); k.speed = 0; k.grounded = false; k.vy = 0;
     },
     update(g, dt) {
-      const k = g.walker, a = g.avatar, to = into || gate.goes ? 0 : 1; press += clamp(to - press, -dt * 3.2, dt * 3.2); if (Math.abs(to - press) < 1e-3) press = to; if (into) { into.t += dt; into.p.ink.value.z = smooth(into.t, .1, FALL * .85); if (into.t >= FALL) g.drop(into.p.i); }
+      const k = g.walker, a = g.avatar, to = into || gate.goes || out && k.pos.y < -.05 ? 0 : 1; press += clamp(to - press, -dt * 3.2, dt * 3.2); if (Math.abs(to - press) < 1e-3) press = to; if (into) { into.t += dt; into.p.ink.value.z = smooth(into.t, .1, FALL * .85); if (into.t >= FALL) g.drop(into.p.i); } if (came) came.ink.value.z = Math.max(into?.p === came ? came.ink.value.z : 0, out ? 1 - smooth(out.t, THERE, THERE + CLIMB * .8) : 0);
       const sq = 1 - press * .985; a.root.matrixAutoUpdate = false; a.root.matrix.copy(M.makeScale(1, sq, 1)).setPosition(0, .07 * press, -hop); a.root.matrixWorldNeedsUpdate = true; uniforms.uSq.value = sq;
       figure.wear(a, press > .5);
       g.orbit.follow = false; if (!gate.goes) { g.orbit.room = () => 99; g.orbit.dir.copy(INTO); g.orbit.pitch = LEAN; } world.look.lamp = .5 - .46 * press;   // on the page their lamp would be right against the paper, and so would the wall behind them
-      if (!into && !gate.goes && press > .5) mark(k.pos);
-      for (const u of under) { const on = !into && !gate.goes && k.speed < .3 && Math.abs(k.pos.x - u.q.x - u.q.wide / 2) < u.q.wide / 2 + .15 && Math.abs(-k.pos.z - u.q.up - .1) < .45, mine = u.q.l === lang(); u.t = on && !mine ? u.t + dt : mine ? 0 : Math.max(0, u.t - dt * 3); if (u.t > STAND) speak(u.q.l); const s = mine || u.t > STAND ? 1 : u.t / STAND; u.o.visible = s > 0; u.o.scale.x = Math.max(.001, s * u.q.wide); }
+      if (!into && !out && !gate.goes && press > .5) mark(k.pos);
+      for (const u of under) { const on = !into && !out && !gate.goes && k.speed < .3 && Math.abs(k.pos.x - u.q.x - u.q.wide / 2) < u.q.wide / 2 + .15 && Math.abs(-k.pos.z - u.q.up - .1) < .45, mine = u.q.l === lang(); u.t = on && !mine ? u.t + dt : mine ? 0 : Math.max(0, u.t - dt * 3); if (u.t > STAND) speak(u.q.l); const s = mine || u.t > STAND ? 1 : u.t / STAND; u.o.visible = s > 0; u.o.scale.x = Math.max(.001, s * u.q.wide); }
       const near = printAt(k.pos, -.5); for (const p of prints) p.ink.value.y += ((p === near ? .12 : 0) - p.ink.value.y) * (1 - Math.exp(-dt * 6)); uniforms.uPx.value = Math.max(4.6, g.pipe.internalSize[1] / 900 * 5.6);
     },
     camera(g) {
       const o = g.orbit, c = o.cam; if (gate.goes) return;
       // the eye goes along with them, but stays over the page: beside it there is only the table
       if (!into) { const half = o.dist * Math.tan(c.fov * Math.PI / 360), hold = (at: number, a: number, b: number, h: number) => { const lo = a - OUT + h, hi = b + OUT - h; return (lo > hi ? (a + b) / 2 : clamp(at, lo, hi)) - at; }; c.position.x += hold(o.target.x, -PW / 2, PW / 2, half * c.aspect); c.position.z += hold(o.target.z, -PH, 0, half); c.updateMatrixWorld(); }
-      if (!into) { eye0.copy(c.position); look0.copy(c.quaternion); return; }
-      const f = smooth(into.t, .12, FALL - .05), high = Math.min(H / 2, W / 2 / c.aspect) / Math.tan(c.fov * Math.PI / 360) * .94, goal = V(into.p.x, high, -into.p.up), q = new THREE.Quaternion().setFromRotationMatrix(M.lookAt(goal, V(goal.x, 0, goal.z), UP)); c.position.lerpVectors(eye0, goal, f); c.quaternion.slerpQuaternions(look0, q, f); c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld();
+      if (!into && !out) { eye0.copy(c.position); look0.copy(c.quaternion); return; }
+      // straight over the print, so near that there is nothing else: that is where the eye goes with whoever goes in, and where it comes from with whoever comes out
+      const { p: at } = (into ?? out)!, f = into ? smooth(into.t, .12, FALL - .05) : 1 - smooth(out!.t, THERE, THERE + CLIMB); if (out) { eye0.copy(c.position); look0.copy(c.quaternion); } const high = Math.min(H / 2, W / 2 / c.aspect) / Math.tan(c.fov * Math.PI / 360) * .94, goal = V(at.x, high, -at.up), q = new THREE.Quaternion().setFromRotationMatrix(M.lookAt(goal, V(goal.x, 0, goal.z), UP)); c.position.lerpVectors(eye0, goal, f); c.quaternion.slerpQuaternions(look0, q, f); c.near = .06; c.updateProjectionMatrix(); c.updateMatrixWorld();
     },
     sound: () => ({ paper: 1, clock: 1 }), step: () => 'paper', canon: () => 1,
     dispose() { stop(); textures.forEach((t) => t.dispose()); },

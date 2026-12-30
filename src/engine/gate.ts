@@ -4,6 +4,7 @@ import { MOON, NONE, type Cover } from './covers';
 import { Geo } from './geo';
 import { keyOf, type Game } from './game';
 import { COMMON } from './glsl';
+import { beside, BEGIN, LANE, OVER } from './page';
 import { LAYER } from './pipeline';
 import { U } from './uniforms';
 import { FOLIO, ORDER, PLATES } from './world';
@@ -34,16 +35,18 @@ const SEES = 60, /** From so near to one in a wall somebody walks round it. */ R
 const MELT = 1.1;
 
 const SEEN = /* glsl */ `
-uniform sampler2D tLight, tDeep; uniform mat3 uIn; uniform vec3 uAt; uniform vec4 uGate; uniform vec2 uPix; uniform vec4 uOpen;
+uniform sampler2D tLight, tDeep; uniform vec4 uOff; uniform mat3 uIn; uniform vec3 uAt; uniform vec4 uGate; uniform vec2 uPix; uniform vec4 uOpen;
 vec2 onMap(vec3 h){ return vec2(atan(h.x, h.z) / 6.2831853 + .5, .5 + asin(clamp(h.y, -1., 1.)) / 3.14159265); }
 // evenly from point to point, but not from a rim to what lies behind it
 float deep(vec3 h){ vec2 q = onMap(h); ivec2 z = textureSize(tDeep, 0); float a = texelFetch(tDeep, clamp(ivec2(q * vec2(z)), ivec2(0), z - 1), 0).r, b = textureLod(tDeep, q, 0.).r; return abs(a - b) > .05 * a ? a : b; }
+vec3 light(vec3 h, float wide){ vec3 c = textureLod(tLight, onMap(h), log2(max(1., wide * float(textureSize(tLight, 0).x) / 6.2831853))).rgb; return pow(c, vec3(2.2)) * ${TOP.toFixed(1)} * uPix.y; }
 // from p, seen from the point that was kept, along d. Whatever lies further in front of the line than it can be thick is passed behind.
 vec3 seen(vec3 p, vec3 d, float from){
+  if (uOff.w > 0.) { p += uOff.xyz; float t = (uOff.w - p.z) / max(d.z, .02); vec3 q = p + d * t; return light(normalize(q), uPix.x * (from + t) / max(.2, length(q))); }
   float t = 0., was = 0., step = .06; vec3 h = normalize(p + d * ${FAR.toFixed(0)}.); bool hit = false;
   for (int i = 0; i < 72; i++) { vec3 q = p + d * t; float r = length(q), D = deep(q / max(r, 1e-4)), over = r - D; if (over > 0. && over < .05 + .05 * D + step * 1.3) { hit = true; break; } was = t; t += step; step *= 1.095; if (t > ${FAR.toFixed(0)}.) break; }
   if (hit) { float a = was, b = t; for (int i = 0; i < 7; i++) { float m = (a + b) * .5; vec3 q = p + d * m; float r = length(q); if (r > deep(q / max(r, 1e-4))) b = m; else a = m; } t = b; h = normalize(p + d * b); } else t = ${FAR.toFixed(0)}.;
-  float wide = uPix.x * (from + t) / max(.2, length(p + d * t)) * float(textureSize(tLight, 0).x) / 6.2831853; vec3 c = textureLod(tLight, onMap(h), log2(max(1., wide))).rgb; return pow(c, vec3(2.2)) * ${TOP.toFixed(1)} * uPix.y;
+  return light(h, uPix.x * (from + t) / max(.2, length(p + d * t)));
 }
 `;
 /*
@@ -54,7 +57,7 @@ const THEATRE = /* glsl */ `
 const int CARDS = 5; const vec3 INK = vec3(.02, .028, .075);
 float ends(int i){ return i == 0 ? 3.4 : i == 1 ? 6.5 : i == 2 ? 13. : i == 3 ? 30. : 1e4; }
 float stands(int i){ return i == 0 ? .22 : i == 1 ? .55 : i == 2 ? .95 : i == 3 ? 1.45 : 2.1; }
-vec3 toward(vec2 P, float z, float s){ return normalize(vec3((P - vec2(0., .35)) * 1.45, (z + 3.4) * s)); }
+vec3 toward(vec2 P, float z, float s){ vec3 h = vec3((P - vec2(0., .35)) * 1.45, (z + 3.4) * s); return normalize(uOff.w > 0. && h.z > 0. ? h * (uOff.w / h.z) + uOff.xyz : h); }
 bool on(int i, vec2 P, float s){ return i == CARDS - 1 || deep(toward(P, stands(i), s)) < ends(i); }
 vec3 cards(vec3 p, vec3 d, float from){
   float s = d.z < 0. ? -1. : 1.; for (int i = 0; i < CARDS; i++) { float z = stands(i), t = (z * s - p.z) / d.z; vec2 P = (p + d * t).xy; if (!on(i, P, s)) continue;
@@ -87,7 +90,7 @@ const SLICES = 8;
 
 /** One side of a gate: which place is seen through it, and the picture of that. `way` is 1 for who goes in from the front, and -1 for who goes in from behind. */
 class Side {
-  readonly u = { tLight: { value: null as THREE.Texture | null }, tDeep: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Matrix3() }, uAt: { value: new THREE.Vector3() }, uGate: { value: new THREE.Vector4() }, uPix: { value: new THREE.Vector2(.001, 1) }, /** How far it is open, whether the picture is there, and how strongly the edge of what is in the way shines. */ uOpen: { value: new THREE.Vector4(1) }, /** How much of it is still a print. */ uPrint: { value: 0 } };
+  readonly u = { tLight: { value: null as THREE.Texture | null }, tDeep: { value: null as THREE.Texture | null }, /** The page of the folio is flat and lies this far (w) ahead of the point that was kept. Every gate shows the part of it where one comes out, so much beside that point. */ uOff: { value: new THREE.Vector4() }, uIn: { value: new THREE.Matrix3() }, uAt: { value: new THREE.Vector3() }, uGate: { value: new THREE.Vector4() }, uPix: { value: new THREE.Vector2(.001, 1) }, /** How far it is open, whether the picture is there, and how strongly the edge of what is in the way shines. */ uOpen: { value: new THREE.Vector4(1) }, /** How much of it is still a print. */ uPrint: { value: 0 } };
   readonly disc: THREE.InstancedMesh; readonly veil: THREE.Mesh; /** Which place is behind it, or nowhere. */ to = -1; private asked = -1; private again = -1; /** The picture is there. */ here = false;
   constructor(private spec: GateSpec, readonly way: 1 | -1, side: THREE.Vector3, up: THREE.Vector3, scene: THREE.Object3D) {
     const { into, r, mid } = spec, at = spec.at.clone().addScaledVector(into, -way * (spec.lies ?? 0) / 2), u = this.u, cover = way > 0 ? spec.cover ?? MOON : NONE; u.uIn.value.set(side.x, side.y, side.z, up.x, up.y, up.z, into.x, into.y, into.z); u.uAt.value.copy(at); u.uGate.value.set(r, mid, 0, 0);
@@ -113,7 +116,7 @@ class Side {
   look(g: Game, seen: boolean, small: boolean, dt: number) {
     const u = this.u; u.uPix.value.x = 2 * Math.tan(g.orbit.cam.fov * Math.PI / 360) / g.pipe.internalSize[1];
     if (small && !seen && this.asked >= 0) { this.drop(); this.asked = -1; }
-    if (seen && this.to >= 0 && this.asked !== this.to && g.time > this.again) { const i = this.asked = this.to; this.here = false; u.uOpen.value.y = 0;
+    if (seen && this.to >= 0 && this.asked !== this.to && g.time > this.again) { const i = this.asked = this.to; this.here = false; if (i === FOLIO) { const [x, up] = beside(g.index); u.uOff.value.set(x - LANE, up - BEGIN, 0, OVER); } else u.uOff.value.set(0, 0, 0, 0); u.uOpen.value.y = 0;
       maps(g.pipe.gl, keyOf(i), small).then(({ tl, td, bright }) => { if (this.asked !== i) { tl.dispose(); td.dispose(); return; } this.drop(); u.tLight.value = tl; u.tDeep.value = td; u.uPix.value.y = bright * (this.spec.gain ?? 1); this.here = true; }, () => { if (this.asked === i) { this.asked = -1; this.again = g.time + 4; } }); }
     if (this.here) u.uOpen.value.y = Math.min(1, u.uOpen.value.y + dt * 1.2);
   }
