@@ -43,6 +43,12 @@ export interface Footing {
   off?: (p: THREE.Vector3) => boolean;
 }
 
+/**
+ * Turns `fwd` part of the way towards `to`, both flat on the ground. Between two opposite ways there is no halfway: whoever has walked straight on for long would keep looking that way after
+ * turning back, and walk backwards, the longer the further they had gone. So then they turn by way of one side, `by`.
+ */
+export function face(fwd: THREE.Vector3, to: THREE.Vector3, up: THREE.Vector3, part: number, by = new THREE.Vector3().crossVectors(up, fwd)) { const b = to.clone().normalize(); if (b.dot(fwd) < -.98) b.addScaledVector(by, .2); fwd.lerp(b, part); fwd.addScaledVector(up, -fwd.dot(up)).normalize(); }
+
 export class Walker {
   readonly pos = V(); readonly up = new THREE.Vector3(0, 1, 0); readonly fwd = new THREE.Vector3(0, 0, 1);
   readonly vel = V(); /** Where the last step really went, in metres of its own size per second: along a wall, not into it. */ readonly went = V(); vy = 0; grounded = true; airTime = 0; scale = 1; speed = 0; body: Body | null = null;
@@ -138,7 +144,7 @@ export class Walker {
     if (this.body) col.carry(this.body, this.pos);
     const top = (run ? this.runSpeed : this.walkSpeed) * s, k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
     this.vel.lerp(a.copy(wish).multiplyScalar(top), k);
-    if (wish.lengthSq() > .01) { const t = 1 - Math.exp(-dt * 12); b.copy(wish).normalize(); if (b.dot(this.fwd) < -.98) b.addScaledVector(c.crossVectors(this.up, this.fwd), .2); this.fwd.lerp(b, t); this.fwd.addScaledVector(this.up, -this.fwd.dot(this.up)).normalize(); }
+    if (wish.lengthSq() > .01) { const t = 1 - Math.exp(-dt * 12); face(this.fwd, wish, this.up, t); }
     if (jump && this.grounded) { this.vy = this.jumpSpeed * s; this.grounded = false; this.airTime = 0; this.body = null; }
     const len = this.vel.length() * dt, n = Math.max(1, Math.ceil(len / (.12 * s))), before = b.copy(this.pos).clone();
     for (let i = 0; i < n; i++) this.slide(col, this.vel.clone().multiplyScalar(dt / n), dt / n);

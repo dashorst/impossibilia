@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Geo } from '../../engine/geo';
 import type { Orbit } from '../../engine/orbit';
-import type { Walker } from '../../engine/walker';
+import { face, type Walker } from '../../engine/walker';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), TAU = Math.PI * 2;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -63,7 +63,7 @@ export class Helix {
     if (door || (open && this.r > hi)) { this.phi = g + clamp(lat, -gate!.half, gate!.half) / this.r; if (this.r > gate!.out!) return near ? 'bottom' : 'top'; } else this.r = Math.min(this.r, hi);
     this.r = Math.max(this.r, lo); if (!this.gates[1].out && this.phi > s.end) return 'bottom'; this.phi = clamp(this.phi, -s.flat[0] + .3, this.gates[1].out ? s.end + s.flat[1] - .3 : s.end);
     const now = V(Math.cos(this.angle()) * this.r, this.level(), Math.sin(this.angle()) * this.r).sub(was); k.speed = Math.min(sp, Math.hypot(now.x, now.z) / Math.max(dt, 1e-4)); if (k.speed < .12) k.speed = 0; k.travelled += k.speed * dt;
-    if (k.speed > SLOW) k.fwd.lerp(now.setY(0).normalize(), 1 - Math.exp(-dt * 12)).setY(0).normalize(); return null;
+    if (k.speed > SLOW) face(k.fwd, now.setY(0), Y, 1 - Math.exp(-dt * 12)); return null;
   }
   /** The view goes round with the stair, and drifts to where it looks across the eye when nobody holds it. */
   /** Somebody else turns the view. */

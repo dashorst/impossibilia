@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Avatar } from '../../engine/avatar';
 import type { Game } from '../../engine/game';
 import type { WorldShader } from '../../engine/material';
-import { Walker } from '../../engine/walker';
+import { face, Walker } from '../../engine/walker';
 import type { Lamp } from '../../engine/world';
 
 /*
@@ -97,7 +97,7 @@ export class Selves {
     if (last) this.going = false; else if (!held) this.going = gap < (this.going ? 15 : 11);
     if (this.going) {
       const v = gap < 7 ? Math.max(6.6, w.speed * 1.05) : Math.max(3.1, Math.min(6.4, w.speed)), next = this.o.stops[this.stop], until = Math.min(this.end, next ? this.start + next.at : 1e9), was = k.pos.clone(); s.L = Math.min(until, s.L + v * dt / (TAU * this.radius(s.L))); this.stand(0, gm);
-      const d = k.pos.clone().sub(was).setY(0); if (d.lengthSq() > 1e-8) k.fwd.lerp(d.normalize(), 1 - Math.exp(-dt * 9)).normalize(); k.speed = v; k.grounded = true; this.hop = 0; s.avatar.gaze = null; if (k.pos.distanceTo(this.trod) > .52) { this.trod.copy(k.pos); this.o.tread(k.pos, k.fwd); }
+      const d = k.pos.clone().sub(was).setY(0); if (d.lengthSq() > 1e-8) face(k.fwd, d, k.up, 1 - Math.exp(-dt * 9)); k.speed = v; k.grounded = true; this.hop = 0; s.avatar.gaze = null; if (k.pos.distanceTo(this.trod) > .52) { this.trod.copy(k.pos); this.o.tread(k.pos, k.fwd); }
     } else {
       const at = held && this.stop ? stop.look() : null, to = (at ?? w.pos).clone().sub(k.pos).setY(0); k.speed = 0; if (to.lengthSq() > .01) { to.normalize(); if (to.dot(k.fwd) < -.95) to.addScaledVector(V(-k.fwd.z, 0, k.fwd.x), .4); k.fwd.lerp(to, 1 - Math.exp(-dt * 5)).normalize(); }
       s.avatar.gaze = at ?? gm.avatar.tip; this.hop = gap < 30 ? (this.hop + dt) % 5 : 0; const t = this.hop - 4.3, y = t > 0 ? Math.max(0, 2.9 * t - 6.5 * t * t) : 0; k.grounded = y <= 0; this.stand(y, gm);   // come on

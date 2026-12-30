@@ -19,7 +19,7 @@ import { TREADS } from '../engine/covers';
 import { Rings, waterDisc, waterMaterial } from '../engine/water';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
-import type { Walker } from '../engine/walker';
+import { face, type Walker } from '../engine/walker';
 import type { Game } from '../engine/game';
 import type { Lamp, Leg, World } from '../engine/world';
 
@@ -389,7 +389,7 @@ export function stairWorld(game: Game): World {
         if (Math.abs(k.pos.y) < .5) for (const p of byStair) for (const [a, b] of [[p >> 2, p & 3], [p & 3, p >> 2]]) if (!byLevel.has(p) && walked.includes(a)) { const L = tc[a].distanceTo(tc[b]), part = 1 - (Math.hypot(k.pos.x - tc[b].x, k.pos.z - tc[b].z) - pad) / (L - 2 * pad); if (part > .06) gm.measure('level', .4 + .6 * Math.min(1, part)); }   // back on the level to where the stair was entered
         return;
       }
-      if (wish.lengthSq() > .01) k.fwd.lerp(wish, 1 - Math.exp(-dt * 12)).setY(0).normalize();
+      if (wish.lengthSq() > .01) face(k.fwd, wish, Y, 1 - Math.exp(-dt * 12));
       leap(gm, jump, dt);
       if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); if (h.r > HR) { const c = CORNER[place.e], a = (k.pos.x - c.x) * DIR[place.e].x + (k.pos.z - c.z) * DIR[place.e].z, b = -(k.pos.x - c.x) * OUT[place.e].x - (k.pos.z - c.z) * OUT[place.e].z, ss = THREE.MathUtils.smoothstep; k.pos.y += ring.rise * ss(a, W / 2 - .1, W / 2 + .1) * (1 - ss(b, W / 2 - .1, W / 2 + .1)); } anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }

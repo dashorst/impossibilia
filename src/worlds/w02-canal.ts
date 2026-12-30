@@ -8,6 +8,7 @@ import { bush, drift, grass, leafMaterial, strand, SWAY } from '../engine/flora'
 import type { Game } from '../engine/game';
 import { Geo } from '../engine/geo';
 import { bench, flight, rock } from '../engine/kit';
+import { face } from '../engine/walker';
 import { inkMaterial, type WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
@@ -269,7 +270,7 @@ export function canalWorld(game: Game): World {
         const to = wader.pos.clone().sub(k.pos), far = Math.hypot(to.x, to.z); if (!k.grounded && far < 3.4 && to.y > -4 && to.y < .2 && k.vel.dot(to) > 0) { const s = 1 - Math.exp(-dt * 9); k.vel.x += (to.x * 2.4 - k.vel.x) * s; k.vel.z += (to.z * 2.4 - k.vel.z) * s; }
         if (!rescue.step(k, LAKE, dt)) k.step(collider, lead(k.pos, wish), run, jump, dt); return;
       }
-      k.up.copy(Y); k.grounded = true; if (wish.lengthSq() > .01 && place.on !== 'boat') k.fwd.lerp(wish, 1 - Math.exp(-dt * 12)).setY(0).normalize();
+      k.up.copy(Y); k.grounded = true; if (wish.lengthSq() > .01 && place.on !== 'boat') face(k.fwd, wish, Y, 1 - Math.exp(-dt * 12));
       if (place.on === 'well') { // down through the water and out of the other end, one continuous movement for the camera
         k.grounded = false; const below = place.back ? V3(0, TOP, 0) : WELL.clone().setY(0), above = place.back ? WELL.clone().setY(0) : V3(0, TOP, 0); place.vy -= (place.up ? 7.4 : 13) * dt; place.y += place.vy * dt; const pull = 1 - Math.exp(-dt * 7);
         if (!place.up) { k.pos.x += (below.x - k.pos.x) * pull; k.pos.z += (below.z - k.pos.z) * pull; k.pos.y = place.y; if (place.y < below.y - 2.6) { const T = new THREE.Matrix4().makeTranslation(above.clone().sub(below).add(V3(0, -.38, 0))); k.transform(T); gm.orbit.transform(T); gm.avatar.transform(T); foamFade = 1; springA = Math.atan2(gm.orbit.dir.z, gm.orbit.dir.x); if (place.back) { const y0 = yaw(2); springA = Math.round((springA + y0) / (Math.PI / 2)) * (Math.PI / 2) - y0; } place = { on: 'well', up: true, back: place.back, y: k.pos.y, vy: 8.6 }; } }
@@ -308,7 +309,7 @@ export function canalWorld(game: Game): World {
       if (place.on === 'ring') { ring.at(place.s, place.v, Math.abs(place.v) < PATH[0] + .55 && ring.corner.some((q) => Math.abs(gapTo((place as any).s, q)) < BRIDGE + .02) ? archY(place.v) : 0, k.pos); k.pos.y += leap.y; if (leap.y > 0) k.grounded = false; }
       else if (place.on === 'link') { linkP(place.i, place.t, place.w, k.pos); k.pos.y += leap.y; if (leap.y > 0) k.grounded = false; }
       else if (place.on === 'boat') {
-        const q = boats[place.b], th = ring.heading(q.s), I = V3(-Math.sin(th), 0, Math.cos(th)); k.pos.set(-.15, .1, 0).applyMatrix4(q.frame); ride.far += Math.abs(q.s - lastS); ride.b = place.b; const dth = ring.heading(q.s) - ring.heading(lastS), a = Math.atan2(Math.sin(dth), Math.cos(dth)); gm.orbit.dir.applyAxisAngle(Y, -a); k.fwd.applyAxisAngle(Y, -a); if (place.push) place.push.applyAxisAngle(Y, -a); if (wish.lengthSq() > .01) k.fwd.lerp(wish, 1 - Math.exp(-dt * 6)).setY(0).normalize();
+        const q = boats[place.b], th = ring.heading(q.s), I = V3(-Math.sin(th), 0, Math.cos(th)); k.pos.set(-.15, .1, 0).applyMatrix4(q.frame); ride.far += Math.abs(q.s - lastS); ride.b = place.b; const dth = ring.heading(q.s) - ring.heading(lastS), a = Math.atan2(Math.sin(dth), Math.cos(dth)); gm.orbit.dir.applyAxisAngle(Y, -a); k.fwd.applyAxisAngle(Y, -a); if (place.push) place.push.applyAxisAngle(Y, -a); if (wish.lengthSq() > .01) face(k.fwd, wish, Y, 1 - Math.exp(-dt * 6));
         if (ride.far > 4) gm.measure('wake', ride.far / (L - 5)); if (ride.far >= L - 5) gm.wonder('wake');
         // whoever still holds the key that brought them aboard stays aboard; a new push to one side, or a jump, puts them on the bank as soon as there is one
         if (place.push && (wish.lengthSq() < .04 || wish.dot(place.push) < .5)) place.push = null; const lat = wish.dot(I), free = Math.min(...ring.corner.map((c) => Math.abs(gapTo(q.s, c)))) > BRIDGE + .55 && Math.abs(gapTo(q.s, GATE)) > .9;

@@ -1,3 +1,4 @@
+import { face } from '../engine/walker';
 import * as THREE from 'three';
 import { Collider } from '../engine/collider';
 import { PAVING } from '../engine/covers';
@@ -324,7 +325,7 @@ export function discWorld(game: Game): World {
 
     move(gm: Game, wish, run, jump, dt) {
       const k = gm.walker; k.vel.lerp(wish.clone().setY(0).multiplyScalar(run ? k.runSpeed : k.walkSpeed), 1 - Math.exp(-dt * (k.grounded ? 11 : 2.5))); k.vel.y = 0;
-      if (wish.lengthSq() > .01) { const b = wish.clone().normalize(); if (b.dot(k.fwd) < -.98) b.add(new V3(k.fwd.z, 0, -k.fwd.x).multiplyScalar(.2)); k.fwd.lerp(b, 1 - Math.exp(-dt * 12)).setY(0).normalize(); }
+      if (wish.lengthSq() > .01) face(k.fwd, wish, k.up, 1 - Math.exp(-dt * 12));
       if (jump && k.grounded) { k.vy = k.jumpSpeed; k.grounded = false; k.airTime = 0; }
       if (!k.grounded) { k.airTime += dt; k.vy -= k.gravity * .55 * dt; k.pos.y += k.vy * dt; if (k.pos.y <= 0 && k.vy < 0) { k.pos.y = 0; k.grounded = true; k.vy = 0; } }
       // stones live in tile coordinates; only those of the nearest tiles are carried over and compared

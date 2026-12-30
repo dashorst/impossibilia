@@ -10,7 +10,7 @@ import type { WorldShader } from '../engine/material';
 import { rng } from '../engine/noise';
 import { CAM } from '../engine/orbit';
 import { LOOK } from '../engine/pipeline';
-import type { Footing } from '../engine/walker';
+import { face, type Footing } from '../engine/walker';
 import type { Lamp, Leg as Step, World } from '../engine/world';
 import { ARCH, BACK, CARD, CARD_AIR, CARD_COMMON, cardUniforms, DeepCard } from './paper/card';
 import { Drawn, ScrollSnail, TableMap } from './paper/life';
@@ -299,7 +299,7 @@ export function paperWorld(game: Game): World {
       const T = carry(f0, f), q = new THREE.Quaternion().setFromRotationMatrix(T); gm.orbit.dir.applyQuaternion(q); gm.avatar.transform(T); k.fwd.applyQuaternion(q); if (edge) { d.round = 0; if (!edge0) d.left = f0.page; }
     } else if (d.round >= 0 && (d.round += r.moved) > 1.5) { d.round = -1; if (d.left && f.page !== d.left) gm.wonder('leaf'); }
     inked += r.moved; gm.measure('flat', inked / 6); if (inked > 6) gm.wonder('flat'); if (sinceDoor >= 0 && (sinceDoor += r.moved) > .5) { sinceDoor = -1; gm.wonder('door'); } if (d.strip === climb && f.p.y - d.from > .5) gm.measure('climb', (f.p.y - d.from) / 12);
-    if (r.dir) k.fwd.lerp(f.t.clone().multiplyScalar(d.dir).addScaledVector(f.Y, -f.t.dot(f.Y) * d.dir), 1 - Math.exp(-dt * 14)); k.fwd.addScaledVector(f.Y, -k.fwd.dot(f.Y)).normalize(); k.up.copy(f.Y); k.vel.copy(f.t).multiplyScalar(d.dir * k.speed); k.grounded = true;
+    if (r.dir) face(k.fwd, f.t.clone().multiplyScalar(d.dir).addScaledVector(f.Y, -f.t.dot(f.Y) * d.dir), f.Y, 1 - Math.exp(-dt * 14)); k.fwd.addScaledVector(f.Y, -k.fwd.dot(f.Y)).normalize(); k.up.copy(f.Y); k.vel.copy(f.t).multiplyScalar(d.dir * k.speed); k.grounded = true;
     slide.multiplyScalar(Math.exp(-dt * 9)); k.pos.copy(f.p).add(slide); lastPage = f;
     const e = d.strip.closed ? -1 : d.s >= d.strip.length - 1e-4 ? 1 : d.s <= 1e-4 ? 0 : -1, gate = e < 0 ? null : d.strip.ends[e as 0 | 1]; if (!gate || !go || coolT >= 0 && !gate.join) return;
     if (w.dot(d.strip.at(d.s, e ? 1 : -1).t.multiplyScalar(e ? 1 : -1)) < .2) return;
