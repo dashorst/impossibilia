@@ -252,7 +252,7 @@ export function canalWorld(game: Game): World {
     key: 'canal', name: 'The Perpetual Canal', shader: ws, scene, collider, get eye() { return place.on === 'well' ? nothing : eye; }, footing: { mode: 'fixed', edge: 'hold' }, wonders, tesserae, lamps, route, gate,
     look: { ...LOOK, sunDir: [-.42, .5, -.62], sunColor: '#fff0cc', sunPower: 2.6, skyAmb: '#8ccbd2', midAmb: '#93b8b4', lowAmb: '#5c8076', ambPower: .6, zenith: '#2a93a0', horizon: '#ffe0a6', nadir: '#a4d2c6', skyPower: 1.42, cloud: [.5, .3, .8, 1], cloudTint: '#f7f6e2', fogColor: '#d3f0df', fog: [.0024, .022, LAKE, .2], mist: [.05, LAKE - 1.6, .16, .012], mistColor: '#f4fffb', shafts: .5, exposure: .86, contrast: 1.12, saturation: 1.18, shadowTint: '#d3ecf0', highTint: '#fffdf4', bloom: .3, hatch: .55, outline: .5, vignette: .34, aoTint: '#12302c', aoRadius: 1.7 },
     cam: { ...CAM, start: 8.5, pitch: .3, max: 110, focus: V3(0, -1, 0), focusFrom: 14, focusTo: 50, minPitch: -.3, sill: .3 },
-    spawn: begin,
+    spawn: begin, rests: { moon: { at: evening.bench, dir: evening.dir.clone().applyAxisAngle(Y, -.35), pitch: -.03, dist: 5.6 } },
     tile: [[1, 0], [.62, .3], [.5, .87], [.05, .69], [-.5, .87], [-.57, .39], [-1, 0], [-.62, -.3], [-.5, -.87], [-.05, -.69], [.5, -.87], [.57, -.39]], tileColor: '#2fa58c',
 
     leads: () => ({ sluice: ring.at(GATE, -O), moon: evening.from, well: WELL, season: local(1, 2.6, 2.8) }),
@@ -318,7 +318,7 @@ export function canalWorld(game: Game): World {
       if (place.on === 'ring') { const part = round(place.s); if (part > .14) gm.measure('down', part); if (part >= 1) { if (!gm.got('down')) { side = Math.sign(place.v) || 1; lain = lapWay; laid.lay(lapWay(), 4, 8); gm.orbit.show(66, .92, { stay: 3.6 }); } gm.wonder('down'); } }
       k.speed = place.on === 'boat' || place.on === 'hop' ? 0 : Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
-    placed(gm) { left = Infinity; leap.y = leap.v = 0; rescue.reset(gm.walker); const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
+    placed(gm) { world.cam.minPitch = -.3; /* it is from far off that the eye has to stay high */ left = Infinity; leap.y = leap.v = 0; rescue.reset(gm.walker); const q = ring.nearest(gm.walker.pos), y = gm.walker.pos.y; place = { on: 'ground' }; anchor = q.s; if (q.d < HALF && y < 2) { enterRing(q.s, q.v); } },
 
     update(gm: Game, dt) {
       const cam = gm.orbit.cam.position; since = Math.min(since, gm.time); if (place.on === 'ground' || place.on === 'well') { stepBoats(gm, dt); const w = ring.nearest(gm.walker.pos).s, d = gapTo(w, anchor); anchor += d * Math.min(1, dt * 3); }

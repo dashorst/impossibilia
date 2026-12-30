@@ -26,6 +26,8 @@ export interface World {
   eye?: Collider;
   spawn: { p: THREE.Vector3; fwd: THREE.Vector3; up?: THREE.Vector3 };
   wonders: Wonder[];
+  /** Benches somebody can open the game on, by the name an address has for them (SITS): where it stands, and from where the eye looks on. */
+  rests?: Record<string, { at: THREE.Vector3; dir: THREE.Vector3; pitch: number; dist: number }>;
   /** Outline of this world's interlocking tile, unit sized, counter-clockwise. */
   tile: [number, number][]; tileColor: THREE.ColorRepresentation; /** What glows in the tiles, where a warm white would be one light among many. */ tileGlow?: THREE.ColorRepresentation;
   tesserae: Tessera[];
@@ -84,6 +86,8 @@ export const plateOf = (i: number) => `plates/${i + 1}.jpg`;
 export const PLATES = 10;
 /** The page on which all of them are printed is a place as well. It comes before the first and after the last of them. */
 export const FOLIO = 11;
+/** ?sit=moon opens the game on a bench. In which place each of them is. */
+export const SITS: Record<string, number> = { moon: 1 };
 /** In which order the plates are numbered, hung and led to: the ones that ask most of whoever walks there come last but one. */
 export const ORDER = [0, 1, 2, 7, 4, 5, 8, 6, 3, 9];
 export type WorldFactory = (g: Game) => World;

@@ -36,7 +36,9 @@ export class Rest {
   /** How high what they sit on is. */
   get high() { return this.on?.h ?? .5; }
   /** They have been put somewhere else. */
-  leave() { this.on = null; this.part = this.push = 0; }
+  leave() { this.on = null; this.part = this.push = 0; this.settled = false; }
+  /** They have sat here since the game opened, and for so many seconds. */
+  settled = false; get since() { return this.t; }
   /** The world has been moved under them. */
   transform(M: THREE.Matrix4) { if (!this.on) return; const m = this.on.m.clone().premultiply(M); this.on = { ...this.on, m, back: m.clone().invert() }; this.from.applyMatrix4(M); this.to.applyMatrix4(M); }
   /** The benches of this place. */
@@ -65,12 +67,14 @@ export class Rest {
     }
     return this.move(g, dt);
   }
+  /** Has somebody sit in the middle of a bench from the start, without walking there. */
+  settle(g: Game, s: Seat) { const k = g.walker; this.way = null; this.about = 0; this.sit(g, s, s.front ?? 1, 0); this.from.copy(this.to); this.t = DOWN; this.free = this.settled = true; k.fwd.setFromMatrixColumn(s.m, 2).normalize().multiplyScalar(this.side); this.move(g, 0); }
   private sit(g: Game, s: Seat, side: number, x: number) { this.on = s; this.side = side; this.free = this.rising = false; this.t = this.push = 0; this.from.copy(g.walker.pos); this.to.set(x, 0, side * (s.d / 2 - .2)).applyMatrix4(s.m); g.emit('sit', {}); }
   private move(g: Game, dt: number) {
     const k = g.walker, s = this.on!; this.t += dt * (this.about ? .7 : 1); const e = THREE.MathUtils.smoothstep(this.t, 0, this.rising ? UP : DOWN); k.pos.lerpVectors(this.from, this.to, e);
     if (this.about) k.pos.addScaledVector(new THREE.Vector3().setFromMatrixColumn(s.m, 0), this.about * (s.w / 2 + .3) * Math.sin(Math.PI * e)); /* round the back of the chair */
     this.part = this.rising ? 1 - e : e; k.vel.set(0, 0, 0); k.vy = 0; k.speed = 0; k.grounded = true;
     const f = new THREE.Vector3().setFromMatrixColumn(s.m, 2).normalize().multiplyScalar(this.side); if (!this.rising) { if (k.fwd.dot(f) < -.95) k.fwd.addScaledVector(new THREE.Vector3().crossVectors(k.up, f), .3).normalize(); k.fwd.lerp(f, 1 - Math.exp(-dt * 9)).addScaledVector(k.up, -k.fwd.dot(k.up)).normalize(); }
-    if (this.rising && this.t >= UP) { this.on = null; this.part = 0; this.wait = .7; } return true;
+    if (this.rising) this.settled = false; if (this.rising && this.t >= UP) { this.on = null; this.part = 0; this.wait = .7; } return true;
   }
 }

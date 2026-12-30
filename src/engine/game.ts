@@ -12,7 +12,7 @@ import { Watch } from './watch';
 import { bringBack, forget, Prints, parseSave, putAway, readSave, writeSave, type Save } from './save';
 import { Melt } from './gate';
 import { Ways, type Footways } from './ways';
-import { Rest, seats } from './seat';
+import { Rest, seats, type Seat } from './seat';
 import { Walker } from './walker';
 import { FOLIO, ORDER, PLATES, type Lamp, type World, type WorldFactory } from './world';
 
@@ -138,6 +138,11 @@ export class Game {
     let far = BUILT; if (staged) for (const part of this.pipe.programs(w.scene, this.orbit.cam)) { far = BUILT + Math.abs(part) * (READY - BUILT); yield part > 0 ? far : -far; } else this.emit('enter', { world: w, index: i });
     this.update(1 / 60); for (const part of this.pipe.warm(w.scene, (own) => this.draw(own), staged ? PIECES : 0)) { const to = far + Math.abs(part) * (1 - far); yield part > 0 ? to : -to; }   // what a world makes in its first step is drawn along
     if (staged) this.emit('enter', { world: w, index: i });
+  }
+  /** Opens this place on one of its benches, for whoever follows an address to it. */
+  sitAt(name: string) {
+    const r = this.world.rests?.[name], far = (s: Seat) => new THREE.Vector3().setFromMatrixPosition(s.m).distanceTo(r!.at), s = r && [...this.rest.places].sort((a, b) => far(a) - far(b))[0]; if (!r || !s) return;
+    const p = new THREE.Vector3().setFromMatrixPosition(s.m); this.put(p, r.dir); this.rest.settle(this, s); this.avatar.snap(); this.orbit.enter(r.dir, r.pitch, this.orbit.want = r.dist);
   }
   /** Put the walker somewhere, camera and cloth included. */
   put(p: THREE.Vector3, fwd: THREE.Vector3, up?: THREE.Vector3) { this.rest.leave(); this.walker.place(p, fwd, up); this.world.placed?.(this); this.avatar.snap(); this.orbit.reset(this.walker, this.world.cam); }
@@ -311,7 +316,7 @@ export class Game {
     if (!k.went.lengthSq() && wish.lengthSq() > .01) k.went.copy(k.pos).sub(was).divideScalar(Math.max(dt, 1e-4) * k.scale);
     if (wasG && !k.grounded && (jump || k.sprang)) { this.spare = +this.treads; this.sprung.copy(k.pos); this.emit('jump', {}); } else if (k.grounded) this.spare = 0; if (!wasG && k.grounded) this.emit('land', { speed: -vy });
     const M = w.wrap?.(this); if (M) { k.transform(M); o.transform(M); this.avatar.transform(M); this.moveRing(M); this.rest.transform(M); }
-    this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1 && !sits, dt); if (this.rest.part === 1 && !o.touring) o.dir.applyAxisAngle(o.up, dt * .04 * THREE.MathUtils.smoothstep(o.idle, 2, 5));   // whoever sits gets to see something
+    this.catchFall(dt); this.feelStuck(wish.lengthSq() > .1 && !sits, dt); if (this.rest.part === 1 && !o.touring) o.dir.applyAxisAngle(o.up, dt * (this.rest.settled ? .015 * Math.sin(this.rest.since * .1) : .04) * THREE.MathUtils.smoothstep(o.idle, 2, 5));   // whoever sits gets to see something, and whoever came for a view keeps it
     this.avatar.update(k, w.collider, this.time, dt);
     o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < ALONE) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt); w.gate?.update(this, dt); this.melt.step(dt);
     this.stepTiles(dt); this.showWay(dt); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
