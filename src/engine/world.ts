@@ -74,6 +74,8 @@ export interface World {
   ground?: { c: THREE.Vector3; r: number };
   /** Set while nothing fades over the walker, because they are part of what would. */
   whole?: boolean;
+  /** Set where nothing opens up round the walker, because the way is open and what comes between is worth seeing. Only what all but touches the lens goes. */
+  uncut?: boolean;
   /** False where the lamp glow that marks the walker in a far view would be wrong. */
   mark?: boolean;
   dispose?(): void;

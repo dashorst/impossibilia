@@ -40,7 +40,7 @@ float luma(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
  * A rail, a rope or a post hides nobody. Those stay whole, unless one hangs so near the lens that it would.
  * Nothing is cut. Walls hold the eye on the walker's side of them, so this is for what the eye may pass: posts, railings, branches, awnings.
  * A wall beside the walker hides nothing and stays whole: the outline fits them closely.
- * uCut: how close to the lens leaves and cloth are gone, on or off. Anything else gives way only when it all but touches it.
+ * uCut: how close to the lens leaves and cloth are gone, on or off, how much wider near the lens, and 1 where only what hangs right before it goes. Anything but leaves and cloth gives way only when it all but touches it.
  */
 export const STAYS = /* glsl */ `
 uniform vec4 uCut, uFeet;
@@ -62,11 +62,12 @@ float stays(vec3 w, vec3 n, bool leaf, bool thin, bool inner){
   float end = inner ? fl : fl - .16 * uUnit; a = max(a, smoothstep(end - .27 * uUnit, end, t));   // of a bush cut open the inside goes as well
   if (dot(uEye, uFeet.xyz) > uFeet.w) a = max(a, 1. - smoothstep(0., .3, up / uUnit));   // the ground they stand on
   if (!leaf) a = max(a, (1. - smoothstep(.75, 1.15, up / uUnit)) * (1. - smoothstep(-.45, -.15, y)));   // and what is low, a wall, a tread or a floor they have come down from, where it is only their legs that it hides
-  return min(a, smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
+  return min(max(a, uCut.w), smoothstep(.45, 1., length(d) / (uCut.x * (leaf ? 1. : .17))));
 }
 /** A crown between eye and walker opens up round the line from the one to the other: wide near the eye, and further on no wider than it takes to see them well. A tree beside that line keeps its leaves, or every tree one walks past would lose them. From far off the tree is what one looks at, and it stays whole, but for what hangs right before the lens. */
 float parts(vec3 w){
   vec3 d = w - uEye, f = uFocus - uEye; float fl = length(f); f /= fl; float t = dot(d, f), k = t / fl;
+  if (uCut.w > .5) return 1.;
   float r = mix(.42, .1, smoothstep(.08, .7, k)); return max(max(smoothstep(.78, .96, k), smoothstep(r, r * 1.5 + .04, length(d - f * t) / max(t, .02 * uUnit)) * smoothstep(1.4, 3., t / uUnit)), smoothstep(19., 29., fl / uUnit) * smoothstep(9., 17., length(d) / uUnit));
 }
 `;

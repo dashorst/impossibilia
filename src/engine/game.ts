@@ -321,7 +321,7 @@ export class Game {
     o.update(k, inp, w.eye ?? w.collider, dt); if (o.reach < ALONE) this.avatar.root.visible = false; w.camera?.(this, dt); w.update?.(this, dt); w.gate?.update(this, dt); this.melt.step(dt);
     this.stepTiles(dt); this.showWay(dt); this.stepTape(dt); if (this.save.plates.length) this.avatar.bands(this.save.plates.map((q) => q[1]), dt); this.stepLamps();
     if (this.pipe.ring.w > 0) { const r = this.pipe.ring, q = this.ring, s = q === FOUND ? k.scale : 1; r.w += dt * q.speed * (.35 * s + r.w * .03); const left = Math.max(0, 1 - r.w / (q.end * s)); this.pipe.ringWidth = (q.wide * s + r.w * q.grow) * Math.max(.02, left); this.pipe.ringInk = q.ink * Math.min(1, left * 2); if (!left) r.w = -1; }
-    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set(Math.min(1.5, .55 * o.reach) * k.scale, o.overview < .35 && !w.whole ? 1 : 0, 1, 0);
+    U.uFocus.value.copy(k.pos).addScaledVector(k.up, .9 * k.scale); U.uFeet.value.set(k.up.x, k.up.y, k.up.z, k.pos.dot(k.up) + .12 * k.scale); U.uCut.value.set(Math.min(w.uncut ? .9 : 1.5, .55 * o.reach) * k.scale, o.overview < .35 && !w.whole ? 1 : 0, 1, w.uncut ? 1 : 0);
     this.pipe.who.set(U.uFocus.value.x, U.uFocus.value.y, U.uFocus.value.z, w.mark === false || this.print ? 0 : THREE.MathUtils.smoothstep(o.dist, 24, 46));
     this.pipe.shadowReach = o.dist < 18 ? 20 : o.dist < 45 ? 38 : 64;
   }
