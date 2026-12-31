@@ -47,6 +47,8 @@ export interface InkOptions {
   side?: THREE.Side;
   /** Fades only right before the eye, and not where it covers the walker: the walker themselves, and ground. */
   solid?: boolean;
+  /** Seen from both sides without being a leaf or a cloth: a wall somebody gets between the two sides of. */
+  wall?: boolean;
   /** A tree, leaves and branches. Between eye and walker it gives way over most of the picture, and not only round the walker. */
   crown?: boolean;
   /** GLSL for the middle of a body, in the world before warping; `wp` is the vertex there. It stands or fades as one: by where its middle is, and not piece by piece. */
@@ -128,7 +130,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
         ${ws.first ?? ''}
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
-        if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, vMat.x > 2., !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}${o.left ? ` left *= ${o.left};` : ''}
+        if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide && !o.wall ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, vMat.x > 2., !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}${o.left ? ` left *= ${o.left};` : ''}
         Surf s;
         s.N = normalize(vN); if (!gl_FrontFacing) s.N = -s.N;
         s.albedo = vCol * uTint; s.rough = sat(vMat.x - (vMat.x > 2. ? THIN : 0.) + uM.x); s.emissive = s.albedo * vMat.y;

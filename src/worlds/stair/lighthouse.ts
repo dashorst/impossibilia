@@ -24,6 +24,8 @@ const RI = 2.7, EYE = 1.12, TURNS = 2, DROP = 7.2, STEPS = 36, HEAD = 3.4, DOOR 
 const CLOSE = 2.7;
 /** Between which windows the stair goes from the one place to the other. */
 const SPLIT = 5.63;
+/** Where along the stair the windows are. The sill of the second is level with the terrace. */
+const PANES = [1.05, 2.1, ...Array.from({ length: 7 }, (_, i) => 3.67 + i * 1.31)];
 /** Where the floors outside begin, clear of what the windows are looked through. */
 export const BRINK = 3.06;
 /** Height of the gallery, its outer edge, and how high the drum stands above it. */
@@ -49,11 +51,11 @@ const facing = (g: Geo, a: number, r: number, y: number, f: () => void) => g.at(
 
 export class Lighthouse {
   readonly helix: Helix; /** The walker is on the stair. */ inside = false; private from: 0 | 1 = 0; private off = 0; private lit = 0; private open = [0, 0]; private body!: Body; /** What closes the two doors for the eye while nobody is near them. */ private plugs: Body[] = [];
-  readonly halves: Halves; lamps: Lamp[] = []; private near!: Lamp; private skin: THREE.Mesh[] = []; private cage: THREE.Mesh[] = []; private leaves!: THREE.InstancedMesh; private beam!: THREE.Mesh; private glass = { value: .5 }; private inner = { value: 0 }; private sweep!: Lamp;
+  readonly halves: Halves; lamps: Lamp[] = []; private near!: Lamp; private skin: THREE.Mesh[] = []; private cage: THREE.Mesh[] = []; private leaves!: THREE.InstancedMesh; private beam!: THREE.Mesh; private glass = { value: .5 }; private inner = { value: 0 }; /** How much there is of the shaft for the eye. */ private shown = { value: 1 }; private sweep!: Lamp;
   /** `at` is the middle of the terrace, `a` the bearing of both doors. */
   constructor(ws: WorldShader, readonly at: THREE.Vector3, readonly a: number) {
     this.helix = new Helix({ c: at.clone().setY(0), r0: EYE, r1: RI, a0: a, dir: 1, end: TURNS * TAU, drop: DROP, steps: STEPS, flat: [.55, .55] }, [{ half: .3, out: 3.86 }, { half: .3, out: 3.86 }]);
-    const h = this.helix, W = Array.from({ length: 9 }, (_, i) => 1.05 + i * 1.31).map((p) => ({ a: h.angle(p), y: h.level(p) + 1.8, p })); W.push({ a, y: 1.2, p: 0 }, { a, y: 1.2 - DROP, p: h.s.end });
+    const h = this.helix, W = PANES.map((p) => ({ a: h.angle(p), y: h.level(p) + 1.8, p })); W.push({ a, y: 1.2, p: 0 }, { a, y: 1.2 - DROP, p: h.s.end });
     this.halves = new Halves({ at, helix: h, r: 3.02, drop: DROP, head: HEAD, split: SPLIT, tops: [0, TOP + DROP] }, W); this.halves.dress(ws);
   }
   /** Puts it up. What its windows show changes every material of the place, so those are made in between. */
@@ -68,7 +70,9 @@ export class Lighthouse {
   masonry(o: Geo) {
     const A = this.a, gap = DOOR / 3.4, seg = 26; for (const y of [0, TOP]) hullWall(o, wall(y) + .02, y, y + 4.6, A + gap, A + TAU - gap, 26); hullWall(o, wall(5), 4.6, TOP, 0, TAU, 20);
     hullRing(o, RI + .04, GALLERY, TOP, 0, TAU, 30); hullRing(o, RI + .04, GALLERY, TOP - .7, 0, TAU, 30); hullRing(o, RI + .04, 5.7, 0, 0, TAU, 30);
-    o.with({ color: STONE, collide: false }, () => o.lathe([[wall(TOP - 2.6), TOP - 2.6], [3.3, TOP - 2.1], [3.45, TOP - 1.5], [4.1, TOP - .95], [4.75, TOP - .62], [4.95, TOP - .5]], 48)); o.with({ color: PALE, collide: false }, () => o.lathe([[4.95, TOP - .5], [GALLERY + .12, TOP - .42], [GALLERY + .16, TOP - .16], [GALLERY + .02, TOP - .1], [GALLERY + .02, TOP], [BRINK, TOP]], 48)); for (const y of [0, TOP]) o.with({ color: PALE, collide: false }, () => o.at(0, y, 0, () => sector(o, RI + .03, BRINK + .04, A - gap, A + gap, -.06, 0, 4)));
+    o.with({ color: STONE, collide: false }, () => o.lathe([[wall(TOP - 2.6), TOP - 2.6], [3.3, TOP - 2.1], [3.45, TOP - 1.5], [4.1, TOP - .95], [4.75, TOP - .62], [4.95, TOP - .5]], 48)); o.with({ color: PALE, collide: false }, () => o.lathe([[4.95, TOP - .5], [GALLERY + .12, TOP - .42], [GALLERY + .16, TOP - .16], [GALLERY + .02, TOP - .1], [GALLERY + .02, TOP], [BRINK, TOP]], 48)); for (const y of [0, TOP]) o.with({ color: PALE, collide: false }, () => o.at(0, y, 0, () => sector(o, RI + .03, BRINK + .04, A - .7, A + .7, -.06, 0, 12)));
+    // the floor of the terrace is as thick as the ones it leads to: from the windows that pass it one sees its edge, and then what is under it
+    o.with({ color: STONE, collide: false }, () => o.lathe([[BRINK, 0], [BRINK, -.5], [GALLERY + .4, -.5]], 48));
     for (let i = 0; i < 18; i++) facing(o, i / 18 * TAU, 3.2, TOP - 2, () => o.with({ color: PALE, collide: false }, () => o.at(0, 0, 0, () => o.extrude([[0, 0], [.28, .18], [.62, .74], [1.35, 1.2], [1.35, 1.45], [0, 1.45]], .16, { smooth: .6 }), -Math.PI / 2)));
     for (let i = 0; i < 24; i++) { const t = (i + .5) / 24 * TAU; o.with({ color: i % 2 ? '#c98b62' : '#ead9b8', collide: false }, () => o.at(Math.cos(t) * 4.62, TOP, Math.sin(t) * 4.62, () => o.box(.5, .02, .86, 0, 0, 0, .008), -t)); }
     for (let i = 0; i < seg; i++) { const t = (i + .5) / seg * TAU; o.with({ color: PALE }, () => o.at(Math.cos(t) * (GALLERY - .12), TOP, Math.sin(t) * (GALLERY - .12), () => railing(o, TAU * (GALLERY - .12) / seg, { posts: i % 2 === 0, step: .4 }), -t + Math.PI / 2)); }
@@ -79,7 +83,7 @@ export class Lighthouse {
     g.with({ pattern: 1 }, () => pierced(g, wall, 1, 0, y1, [door(0), door(TOP)]));
     g.with({ color: PALE }, () => { for (const y of [0, 4.75]) { const q = y ? [[0, 0], [.1, .06], [.12, .2], [0, .28]] : [[.1, 0], [.12, .3], [0, .42]]; const n = 40, gap = y ? 0 : DOOR / 3.3 + .08; g.at(0, y, 0, () => g.lathe(q.map(([d, h]) => [wall(y) + d, h] as [number, number]), n, { arc: TAU - 2 * gap }), -A - gap); } });
     for (const y of [0, TOP]) facing(g, A, 0, y, () => {   // the same door twice
-      g.with({ color: PALE, vary: 0 }, () => { g.at(0, 0, 3.32, () => g.extrude(arch(DOOR, SPRING, .22), .56)); g.at(0, 0, 3.4, () => { for (const s of [-1, 1]) { g.box(.34, .16, .62, s * (DOOR + .13), SPRING - .1, 0, .03); g.box(.36, .22, .64, s * (DOOR + .13), 0, 0, .03); } g.box(.2, .34, .66, 0, SPRING + DOOR - .02, 0, .03); }); });
+      g.with({ color: PALE, vary: 0 }, () => { g.at(0, 0, 3.4, () => { for (const s of [-1, 1]) { g.box(.34, .16, .62, s * (DOOR + .24), SPRING - .1, 0, .03); g.box(.36, .22, .64, s * (DOOR + .25), 0, 0, .03); } g.box(.2, .34, .66, 0, SPRING + DOOR - .02, 0, .03); }); });
       g.with({ color: TERRA, vary: 0 }, () => g.at(0, 0, 3.3, () => g.extrude(arch(DOOR + .22, SPRING, .12), .44)));
       g.at(0, SPRING + DOOR + .72, 3.55, () => lantern(g, { s: 1.5, glow: 10 })); g.with({ color: '#2d2a2e' }, () => g.box(.05, .05, .5, 0, SPRING + DOOR + .72, 3.36, .01)); });
     for (let i = 0; i < 7; i++) { const a = A + .95 + i * .72, y = 1.9 + i * .98; if (Math.abs(y - 4.9) < .1) continue; facing(g, a, wall(y) - .05, y, () => windowBay(g, .62, 1.35, { glow: i % 3 ? 1.6 : .2, pane: '#e89a45', frame: PALE })); }
@@ -87,18 +91,27 @@ export class Lighthouse {
     g.at(0, y1, 0, () => { cornice(g, 0, 0, 0, 0, PALE); g.with({ color: PALE }, () => g.lathe([[3.1, -.45], [3.3, -.3], [3.5, -.2], [3.5, .02], [2.6, .02], [2.6, .5], [2.44, .56], [0, .56]], 44)); g.with({ color: '#3a3436', rough: .5 }, () => { for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; g.box(.07, 2.1, .07, Math.cos(t) * 2.34, .56, Math.sin(t) * 2.34, .015); g.at(Math.cos(t) * 3.36, 0, Math.sin(t) * 3.36, () => g.box(.03, .8, .03, 0, 0, 0, .005)); } for (const y of [1.25, 1.95]) g.lathe([[2.31, y], [2.38, y], [2.38, y + .05], [2.31, y + .05]], 24); for (const y of [.45, .78]) g.lathe([[3.33, y], [3.39, y], [3.39, y + .04], [3.33, y + .04]], 36); });
       g.with({ color: PALE }, () => g.lathe([[2.3, 2.62], [2.72, 2.66], [2.78, 2.84], [2.5, 2.96], [0, 2.96]], 44)); g.at(0, 2.9, 0, () => dome(g, 2.45, { color: VERD, ribs: 12, k: .86 })); });
     const stripe = `if (vMat.w > .5) { float w = fwidth(vP.y) / 4.8 + 1e-4, f = fract(vP.y / 4.8 - atan(vP.z, vP.x) / 6.28319); w = min(w, .02); s.albedo *= mix(vec3(1.13, 1.16, 1.2), vec3(.86, .4, .27), smoothstep(0., w, f) * smoothstep(.36 + w, .36, f)); }`;
-    add(g, inkMaterial(ws, { surface: stripe }), this.skin);
+    // The inside of it is there for an eye between the two walls, on its way through a door. What is seen by way of the shaft and out of one of its windows is not the tower
+    const c = Math.cos(A).toFixed(5), n = Math.sin(A).toFixed(5), top = (TOP + DRUM).toFixed(2), hollow = /* glsl */ `if (uShaft.z > .5 || !gl_FrontFacing) {
+      vec2 o = uEye.xz - uShaft.xy, d = vW.xz - uEye.xz; float a = max(dot(d, d), 1e-6), b = dot(o, d), q = b * b - a * (dot(o, o) - ${((RI - .01) ** 2).toFixed(4)}); bool past = false;
+      if (q > 0.) { float t = (sqrt(q) - b) / a; if (t > 0. && t < 1.) { vec3 w = uEye + (vW - uEye) * t; vec2 k = w.xz - uShaft.xy; float up = w.y < ${(TOP / 2).toFixed(2)} ? w.y : w.y - ${TOP.toFixed(2)};
+        bool door = k.x * ${c} + k.y * ${n} > 0. && abs(k.y * ${c} - k.x * ${n}) < ${DOOR.toFixed(2)} && up > -.05 && up < ${(SPRING + DOOR).toFixed(2)}; past = !door && w.y > uHalf.x - ${DROP.toFixed(2)} && w.y < (length(o) < 3.1 ? uHalf.x + 4.5 : ${top}); } }
+      if (past || (!gl_FrontFacing && uShaft.z < .5)) discard; }\n`, near = /* what comes right before the lens goes as a whole */ `(uShaft.z > .5 ? smoothstep(.5, 1.15, dist) : 1.)`;
+    add(g, inkMaterial(ws, { surface: hollow + stripe, side: THREE.DoubleSide, wall: true, left: `${near} * (gl_FrontFacing ? 1. : uShown)`, uniforms: { uShown: this.shown }, common: SHOWN }), this.skin);
+    // the stone round either door is there from inside as well: a stop for the leaves when they are shut, and a recess for when they are open
+    const trim = new Geo(86); trim.paint({ color: PALE, vary: 0, collide: false }); for (const y of [0, TOP]) facing(trim, A, 0, y, () => { trim.at(0, 0, 3.06, () => trim.extrude(arch(DOOR - .03, SPRING, .25), .08)); trim.at(0, 0, 3.35, () => trim.extrude(arch(DOOR + .06, SPRING, .16), .5)); }); add(trim, inkMaterial(ws, { left: near }), []);
     // the light itself: a stack of glass rings round a flame, dark until the whole place has been seen
     const l = new Geo(82); l.paint({ color: '#ffd9a0', rough: .1, vary: 0, collide: false }); l.at(0, y1, 0, () => { l.lathe([[0, .7], [.5, .74], [.62, .95], [.62, 1.1], [.78, 1.12], [.78, 1.3], [.9, 1.33], [.9, 1.75], [.78, 1.78], [.78, 1.96], [.62, 1.98], [.62, 2.1], [.4, 2.3], [0, 2.34]], 28); });
     add(l, inkMaterial(ws, { uniforms: { uGlass: this.glass }, common: '#ifndef attribute\nuniform float uGlass;\n#endif\n', surface: 's.emissive = s.albedo * uGlass;' }), this.skin);
   }
   private shaft(ws: WorldShader, add: (g: Geo, m: THREE.Material, l: THREE.Mesh[]) => THREE.Mesh) {
     const g = new Geo(83), h = this.helix, A = this.a, holes: Hole[] = [0, -DROP].map((y) => ({ a: A, half: DOOR / RI, y, spring: SPRING, rise: DOOR })), sash = .6; g.paint({ color: PLASTER, vary: .02, collide: false });
-    for (let i = 0; i < 9; i++) { const p = 1.05 + i * 1.31; holes.push({ a: h.angle(p), half: (sash + .02) / RI, y: h.level(p) + .98, spring: 1.1, rise: sash }); }
+    for (const p of PANES) holes.push({ a: h.angle(p), half: (sash + .02) / RI, y: h.level(p) + .98, spring: 1.1, rise: sash });
     const round = new Geo(85); round.paint({ color: PLASTER, vary: 0, collide: false }); pierced(round, () => RI, -1, -DROP - .02, HEAD, holes, 60);
     holes.forEach((q, i) => facing(g, q.a, 0, q.y, () => { const w = i < 2 ? DOOR : sash; g.with({ color: PALE, vary: 0 }, () => { g.at(0, 0, RI + (i < 2 ? .1 : .04), () => i < 2 ? g.extrude(arch(w, q.spring, .13), .36) : g.extrude(arched(w + .13, q.spring, -.1), .36, { holes: [arched(w, q.spring)] })); if (i > 1) g.box(w * 2 + .4, .07, .34, 0, -.1, RI - .06, .02); }); }));
     // a painted band that follows the stair, with a line above it
     const n = STEPS - 1, w = h.width; for (let i = 0; i <= n + 1; i++) { const a = i === 0 ? -.55 : i === n + 1 ? h.s.end - .55 : .55 + (i - 1) * w, b = i === 0 ? .55 : i === n + 1 ? h.s.end + .55 : a + w; if (i === 0 || i === n + 1) { for (const s of [-1, 1]) { const m = (a + b) / 2, e = DOOR / RI + .06; band(g, h, s < 0 ? a : m + e, s < 0 ? m - e : b, h.level(m)); } } else band(g, h, a, b, -i * DROP / STEPS); }
+    for (const y of [0, -DROP]) g.with({ color: PALE, vary: 0 }, () => sector(g, RI - .03, 3.01, A - .3, A + .3, y - .06, y + .002, 6));   // the sill of either door goes with the shaft
     stairs(g, h, { tread: '#b98d62', nose: PALE, stone: STONE }); ironRail(g, h, EYE + .07, -.55, h.s.end + .5, { iron: '#3a3436' });
     // both ends: a rail across, a floor of tiles round a star, a vault with the line of the plumb bob
     for (const [p, y] of [[-.5, 0], [h.s.end + .5, -DROP]]) { const a = h.angle(p); g.at(0, y, 0, () => { for (const [y0, r] of [[.95, .032], [.5, .016]]) g.with({ color: y0 > .9 ? '#c99a4e' : '#3a3436', rough: .4 }, () => g.tube([V(Math.cos(a) * EYE, y0, Math.sin(a) * EYE), V(Math.cos(a) * RI, y0, Math.sin(a) * RI)], r, 6)); for (let i = 1; i < 7; i++) { const r = EYE + (RI - EYE) * i / 7; g.with({ color: '#3a3436' }, () => g.at(Math.cos(a) * r, 0, Math.sin(a) * r, () => g.lathe([[.014, 0], [.014, .95]], 5))); } }); }
@@ -106,7 +119,7 @@ export class Lighthouse {
     g.at(0, HEAD - .05, 0, () => { g.with({ color: '#d8bd90' }, () => vault(g, RI, 1.1)); g.with({ color: GOLD, rough: .35 }, () => g.lathe([[.3, .98], [.26, .9], [.1, .86], [0, .86]].reverse() as [number, number][], 16)); });
     g.with({ color: '#c9a878' }, () => g.tube([V(0, HEAD + .9, 0), V(0, -DROP + 1.1, 0)], .012, 5)); g.with({ color: GOLD, rough: .25 }, () => g.at(0, -DROP + .34, 0, () => g.lathe([[0, 0], [.03, .1], [.17, .46], [.19, .58], [.15, .68], [.05, .72], [.04, .82], [0, .84]], 20)));
     for (const p of LAMPS) { const q = h.level(p) + 2.25; facing(g, h.angle(p), RI - .22, q, () => { lantern(g, { s: 1.15, glow: 9 }); g.with({ color: '#2d2a2e' }, () => g.box(.04, .04, .26, 0, -.03, .12, .008)); }); }
-    const clip = { uniforms: { uInner: this.inner }, common: '#ifndef attribute\nuniform float uInner;\n#endif\n', surface: `if (uInner < .5 && vW.y > ${(TOP + DRUM).toFixed(2)}) discard;` }; add(g, inkMaterial(ws, clip), this.cage); add(round, inkMaterial(ws, { ...clip, solid: true }), this.cage); for (const m of this.cage) m.frustumCulled = false; this.solid = g;
+    const clip = { uniforms: { uInner: this.inner, uShown: this.shown }, common: `#ifndef attribute\nuniform float uInner;\n#endif\n${SHOWN}`, left: 'uShown', surface: `if (uInner < .5 && vW.y > ${(TOP + DRUM).toFixed(2)}) discard;` }; add(g, inkMaterial(ws, clip), this.cage); add(round, inkMaterial(ws, { ...clip, side: THREE.DoubleSide, wall: true }), this.cage); for (const m of this.cage) m.frustumCulled = false; this.solid = g;
     hullWall(g, RI, -DROP, HEAD, A + DOOR / RI, A + TAU - DOOR / RI, 28); for (const [y0, y1] of [[SPRING + DOOR, HEAD], [-DROP + SPRING + DOOR, 0]]) hullWall(g, RI, y0, y1, A - DOOR / RI, A + DOOR / RI, 2); hullRing(g, 0, RI, -DROP); hullRing(g, 0, RI, HEAD + .3);
   }
   private solid!: Geo;
@@ -116,6 +129,7 @@ export class Lighthouse {
     const g = new Geo(84), w = DOOR - .012;
     const leaf: [number, number][] = [[0, .02], [w, .02], ...Array.from({ length: 9 }, (_, i): [number, number] => { const t = Math.PI / 2 * (1 + i / 8); return [w + Math.cos(t) * w, SPRING + Math.sin(t) * (DOOR - .02)]; })];
     g.paint({ color: TEAL, rough: .6, vary: .02, collide: false }); g.extrude(leaf, .07); g.with({ color: '#256a78' }, () => { for (const [y, h] of [[.2, .55], [.95, .62]]) g.box(w - .2, h, .1, w / 2, y, 0, .02); }); g.with({ color: GOLD, rough: .3 }, () => { for (const s of [-1, 1]) g.sphere(.045, w - .09, .92, s * .08, 10); for (const y of [.3, 1.55]) g.box(.34, .05, .09, .17, y, 0, .01); });
+    g.with({ color: '#256a78' }, () => g.box(.07, SPRING + DOOR - .06, .03, w + .012, .02, .052, .008));   // over the slit between them, one inside and one outside
     g.with({ color: '#ffb45a', glow: 2.2, vary: 0 }, () => g.box(.2, .26, .085, w * .56, SPRING + .02, 0, .02));
     const m = new THREE.InstancedMesh(g.build(), inkMaterial(ws, { side: THREE.DoubleSide }), 4); m.frustumCulled = false; return m;
   }
@@ -174,16 +188,16 @@ export class Lighthouse {
   update(g: Game, dt: number, finished: boolean) {
     const k = g.walker.pos, eye = g.orbit.cam.position, r = Math.hypot(eye.x - this.at.x, eye.z - this.at.z), h = this.helix, d = Math.hypot(k.x - this.at.x, k.z - this.at.z);
     if (!this.inside) this.rise(k.y > TOP * .5 ? TOP + DROP : 0);
-    const within = this.inside && r < RI + .12 && eye.y < this.off + HEAD + 1.2 && eye.y > this.off - DROP - .5; this.inner.value = within ? 1 : 0; for (const m of this.skin) m.visible = !within; this.within = within;
+    const within = this.inside && r < RI - .2 && eye.y < this.off + HEAD + 1.2 && eye.y > this.off - DROP - .5; this.inner.value = this.inside && r < 3.2 ? 1 : 0; for (const m of this.skin) m.visible = !within; this.within = within;
     const out = h.out(0), tan = V(-out.z, 0, out.x), rel = k.clone().sub(this.at), M = new THREE.Matrix4(), q = new THREE.Quaternion(), ONE = V(1, 1, 1);
     for (const e of [0, 1]) {
       const lvl = e ? this.off - DROP : this.off, world = e ? TOP : 0, near = this.inside ? Math.abs(h.phi - (e ? h.s.end : 0)) * h.r < 2.3 : Math.abs(k.y - world) < 2 && d < 6.4 && rel.dot(out) > 1 && Math.abs(rel.dot(tan)) < 2.6, was = this.open[e];
       this.open[e] += ((near ? 1 : 0) - was) * (1 - Math.exp(-dt * (near ? 5 : this.inside ? 6 : 2.6))); if (near && !this.said[e]) { this.said[e] = true; g.emit('chime', { note: e ? 7 : 0, far: false, level: .35 }); } else if (!near && this.open[e] < .1) this.said[e] = false;
       this.plugs[e]?.jump(M4.makeTranslation(this.at.x, near ? -1e4 : this.inside ? this.off : world + (e ? DROP : 0), this.at.z));
       this.bars[e]?.jump(M4.makeTranslation(this.at.x, this.inside || this.aims || d < 3.42 ? -1e4 : 0, this.at.z));
-      const y = world, sw = this.open[e] * 1.75; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
+      const y = world, sw = this.open[e] * Math.PI / 2; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
     }
-    this.leaves.instanceMatrix.needsUpdate = true; for (const m of this.cage) m.visible = this.inside || ((this.open[0] > .004 || this.open[1] > .004) && r > 3.35);   // from behind somebody who has just come out there is nothing of it in the way
+    this.leaves.instanceMatrix.needsUpdate = true; const there = this.inside || r > 3.35; this.shown.value = this.inside ? 1 : THREE.MathUtils.clamp(this.shown.value + (there ? 6 : -6) * dt, 0, 1); for (const m of this.cage) m.visible = this.shown.value > .004 && (this.inside || this.open[0] > .004 || this.open[1] > .004);   // from behind somebody who has just come out it goes out of the way
     this.halves.set(this.off ? 1 : 0, this.cage[0].visible, within); this.lamp();
     // once everything here has been seen, the lamp burns for good
     this.lit += ((finished ? 1 : 0) - this.lit) * (1 - Math.exp(-dt * .5)); if (this.lit < .002) { this.beam.visible = false; return; }
@@ -202,7 +216,7 @@ export class Lighthouse {
     this.halves.draw(gl, scene, cam, (half, up, eye) => { this.lamp(up); g.stepLamps(up); turn(eye, half === this.halves.own); });
   }
 }
-const M4 = new THREE.Matrix4(), LAMPS = [1.7, 5.63, 9.56];
+const SHOWN = '#ifndef attribute\nuniform float uShown;\n#endif\n', M4 = new THREE.Matrix4(), LAMPS = [1.7, 5.63, 9.56];
 /** A strip of paint along the wall between two bearings, standing on the step at level y. */
 function band(g: Geo, h: Helix, a: number, b: number, y: number) { const A = h.angle(a), B = h.angle(b); g.with({ color: TEAL, vary: .05 }, () => sector(g, RI - .02, RI + .01, A, B, y, y + .62, 3)); g.with({ color: GOLD, vary: 0, rough: .4 }, () => sector(g, RI - .03, RI + .01, A, B, y + .62, y + .67, 3)); }
 /** The inside of a shallow dome, seen from below. */
