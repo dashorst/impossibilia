@@ -19,6 +19,12 @@ export interface WorldShader {
   extraLight?: string;
   /** GLSL run in every material on `vec3 col` after fog: glowing air, haze. */
   air?: string;
+  /** GLSL run in every material and in water before anything else, on `vW`. May discard. */
+  first?: string;
+  /** Must define `vec3 aside(vec3 d)`: how far beside the eye the air in that direction is seen from. */
+  aside?: string;
+  /** GLSL condition on a point `p`: it lies in what has shadows of its own. */
+  indoors?: string;
   /** Extra uniforms visible to every material of the world. */
   uniforms?: Record<string, THREE.IUniform>;
 }
@@ -119,6 +125,7 @@ export function inkMaterial(ws: WorldShader, o: InkOptions = {}): InkMaterial {
       }`,
     fragmentShader: `${COMMON}${FRAG_HEAD}${o.body ? 'VARY float vLeft;\n' : ''}${ws.common ?? ''}${o.common ?? ''}${sky}${SHADOW}${HATCH}${LIGHTING}${ws.light ?? ''}
       void main(){
+        ${ws.first ?? ''}
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist;
         float left = 1.;   // how much of this is still there between eye and walker
         if (uCut.y > .5 && vMat.w > -.5) left = ${o.body ? 'vLeft' : o.solid ? 'smoothstep(.45, 1., dist / uCut.x)' : `stays(vW, normalize(vN), ${o.side === THREE.DoubleSide ? 'true' : 'vMat.z > 0. || vMat.y > .6'}, vMat.x > 2., !gl_FrontFacing)`};${o.crown ? ' if (uCut.y > .5) left = min(left, parts(vW));' : ''}${o.left ? ` left *= ${o.left};` : ''}

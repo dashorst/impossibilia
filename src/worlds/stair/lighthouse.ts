@@ -2,27 +2,30 @@ import * as THREE from 'three';
 import { Geo } from '../../engine/geo';
 import { cornice, dome, lantern, railing, windowBay } from '../../engine/kit';
 import { inkMaterial, type WorldShader } from '../../engine/material';
-import { LAYER } from '../../engine/pipeline';
+import { LAYER, type Room } from '../../engine/pipeline';
 import { U } from '../../engine/uniforms';
 import type { Body, Collider } from '../../engine/collider';
 import type { Game } from '../../engine/game';
 import type { Lamp } from '../../engine/world';
+import { Halves } from './halves';
 import { Helix, hullRing, hullWall, ironRail, sector, stairs } from './helix';
 
 /*
  * The lighthouse whose stair only goes down.
  *
  * One door on the terrace, one on the gallery TOP metres above it. The shaft between them is an ordinary winding stair, DROP metres deep, that starts at the
- * lower door and ends at the upper one. So it cannot stand still: while somebody walks down it, it rises, by exactly as much as the two doors ask for. Nothing jumps.
- * Whoever is inside sees a stair that stays where it is and, through its windows, the terrace sinking away as they go down.
+ * lower door and ends at the upper one. So it stands in two places, and each of its windows
+ * looks out from one of them (halves.ts): whoever is inside goes down past a window with the terrace before it, and at the next one they are high above it.
  */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), TAU = Math.PI * 2;
 const PALE = '#e2d0ae', STONE = '#cdb48c', TERRA = '#bf5f3d', VERD = '#5b9187', TEAL = '#2f7f86', GOLD = '#d9b36a', PLASTER = '#e6cfa6';
 const RI = 2.7, EYE = 1.12, TURNS = 2, DROP = 7.2, STEPS = 36, HEAD = 3.4, DOOR = .64, SPRING = 1.72;
 /** How far behind somebody the eye goes through a door, along the way they went. */
 const CLOSE = 2.7;
-/** The part of the stair at either end where the shaft stands still. */
-const SHUT = .115;
+/** Between which windows the stair goes from the one place to the other. */
+const SPLIT = 5.63;
+/** Where the floors outside begin, clear of what the windows are looked through. */
+export const BRINK = 3.06;
 /** Height of the gallery, its outer edge, and how high the drum stands above it. */
 export const TOP = 9.6, GALLERY = 5.15; const DRUM = 4.3;
 const wall = (y: number) => 3.42 - .4 * y / (TOP + DRUM);
@@ -46,21 +49,26 @@ const facing = (g: Geo, a: number, r: number, y: number, f: () => void) => g.at(
 
 export class Lighthouse {
   readonly helix: Helix; /** The walker is on the stair. */ inside = false; private from: 0 | 1 = 0; private off = 0; private lit = 0; private open = [0, 0]; private body!: Body; /** What closes the two doors for the eye while nobody is near them. */ private plugs: Body[] = [];
-  readonly lamps: Lamp[]; private skin: THREE.Mesh[] = []; private cage: THREE.Mesh[] = []; private leaves: THREE.InstancedMesh; private beam: THREE.Mesh; private glass = { value: .5 }; private inner = { value: 0 }; private sweep: Lamp;
+  readonly halves: Halves; lamps: Lamp[] = []; private near!: Lamp; private skin: THREE.Mesh[] = []; private cage: THREE.Mesh[] = []; private leaves!: THREE.InstancedMesh; private beam!: THREE.Mesh; private glass = { value: .5 }; private inner = { value: 0 }; private sweep!: Lamp;
   /** `at` is the middle of the terrace, `a` the bearing of both doors. */
-  constructor(ws: WorldShader, scene: THREE.Scene, readonly at: THREE.Vector3, readonly a: number) {
+  constructor(ws: WorldShader, readonly at: THREE.Vector3, readonly a: number) {
     this.helix = new Helix({ c: at.clone().setY(0), r0: EYE, r1: RI, a0: a, dir: 1, end: TURNS * TAU, drop: DROP, steps: STEPS, flat: [.55, .55] }, [{ half: .3, out: 3.86 }, { half: .3, out: 3.86 }]);
-    const add = (g: Geo, m: THREE.Material, l: THREE.Mesh[]) => { const o = new THREE.Mesh(g.build(), m); o.position.copy(at); scene.add(o); l.push(o); return o; };
+    const h = this.helix, W = Array.from({ length: 9 }, (_, i) => 1.05 + i * 1.31).map((p) => ({ a: h.angle(p), y: h.level(p) + 1.8, p })); W.push({ a, y: 1.2, p: 0 }, { a, y: 1.2 - DROP, p: h.s.end });
+    this.halves = new Halves({ at, helix: h, r: 3.02, drop: DROP, head: HEAD, split: SPLIT, tops: [0, TOP + DROP] }, W); this.halves.dress(ws);
+  }
+  /** Puts it up. What its windows show changes every material of the place, so those are made in between. */
+  build(ws: WorldShader, scene: THREE.Scene) {
+    const { at } = this, add = (g: Geo, m: THREE.Material, l: THREE.Mesh[]) => { const o = new THREE.Mesh(g.build(), m); o.position.copy(at); scene.add(o); l.push(o); return o; };
     this.outside(ws, add); this.shaft(ws, add); this.leaves = this.doors(ws); scene.add(this.leaves);
     this.beam = this.light(); scene.add(this.beam);
-    const lamp = (r: number, k: number) => ({ p: V(), r, c: new THREE.Color('#ff9d4a').multiplyScalar(k), flicker: .12 }); this.lamps = [lamp(6, 1), lamp(6, 1), lamp(7.5, 2.8), lamp(7.5, 2.8), lamp(7.5, 2.8)]; this.sweep = { p: V(), r: 26, c: new THREE.Color(0, 0, 0) }; this.lamps.push(this.sweep);
+    const lamp = (r: number, k: number) => ({ p: V(), r, c: new THREE.Color('#ff9d4a').multiplyScalar(k), flicker: .12 }); this.lamps = [lamp(6, 1), lamp(6, 1), lamp(7.5, 2.8), lamp(7.5, 2.8), lamp(7.5, 2.8)]; this.sweep = { p: V(), r: 26, c: new THREE.Color(0, 0, 0) }; this.lamps.push(this.sweep, this.near = lamp(6, 1));
     this.lamps[0].p.copy(at).add(this.helix.out(0).multiplyScalar(4.1)).setY(2.9); this.lamps[1].p.copy(at).add(this.helix.out(0).multiplyScalar(4)).setY(TOP + 2.9);
   }
   /** What the world's collider and masonry need: the walls, and the gallery round the top. Drawn at the middle of the terrace. */
   masonry(o: Geo) {
     const A = this.a, gap = DOOR / 3.4, seg = 26; for (const y of [0, TOP]) hullWall(o, wall(y) + .02, y, y + 4.6, A + gap, A + TAU - gap, 26); hullWall(o, wall(5), 4.6, TOP, 0, TAU, 20);
     hullRing(o, RI + .04, GALLERY, TOP, 0, TAU, 30); hullRing(o, RI + .04, GALLERY, TOP - .7, 0, TAU, 30); hullRing(o, RI + .04, 5.7, 0, 0, TAU, 30);
-    o.with({ color: STONE, collide: false }, () => o.lathe([[wall(TOP - 2.6), TOP - 2.6], [3.3, TOP - 2.1], [3.45, TOP - 1.5], [4.1, TOP - .95], [4.75, TOP - .62], [4.95, TOP - .5]], 48)); o.with({ color: PALE, collide: false }, () => o.lathe([[4.95, TOP - .5], [GALLERY + .12, TOP - .42], [GALLERY + .16, TOP - .16], [GALLERY + .02, TOP - .1], [GALLERY + .02, TOP], [RI + .04, TOP]], 48));
+    o.with({ color: STONE, collide: false }, () => o.lathe([[wall(TOP - 2.6), TOP - 2.6], [3.3, TOP - 2.1], [3.45, TOP - 1.5], [4.1, TOP - .95], [4.75, TOP - .62], [4.95, TOP - .5]], 48)); o.with({ color: PALE, collide: false }, () => o.lathe([[4.95, TOP - .5], [GALLERY + .12, TOP - .42], [GALLERY + .16, TOP - .16], [GALLERY + .02, TOP - .1], [GALLERY + .02, TOP], [BRINK, TOP]], 48)); for (const y of [0, TOP]) o.with({ color: PALE, collide: false }, () => o.at(0, y, 0, () => sector(o, RI + .03, BRINK + .04, A - gap, A + gap, -.06, 0, 4)));
     for (let i = 0; i < 18; i++) facing(o, i / 18 * TAU, 3.2, TOP - 2, () => o.with({ color: PALE, collide: false }, () => o.at(0, 0, 0, () => o.extrude([[0, 0], [.28, .18], [.62, .74], [1.35, 1.2], [1.35, 1.45], [0, 1.45]], .16, { smooth: .6 }), -Math.PI / 2)));
     for (let i = 0; i < 24; i++) { const t = (i + .5) / 24 * TAU; o.with({ color: i % 2 ? '#c98b62' : '#ead9b8', collide: false }, () => o.at(Math.cos(t) * 4.62, TOP, Math.sin(t) * 4.62, () => o.box(.5, .02, .86, 0, 0, 0, .008), -t)); }
     for (let i = 0; i < seg; i++) { const t = (i + .5) / seg * TAU; o.with({ color: PALE }, () => o.at(Math.cos(t) * (GALLERY - .12), TOP, Math.sin(t) * (GALLERY - .12), () => railing(o, TAU * (GALLERY - .12) / seg, { posts: i % 2 === 0, step: .4 }), -t + Math.PI / 2)); }
@@ -85,10 +93,10 @@ export class Lighthouse {
     add(l, inkMaterial(ws, { uniforms: { uGlass: this.glass }, common: '#ifndef attribute\nuniform float uGlass;\n#endif\n', surface: 's.emissive = s.albedo * uGlass;' }), this.skin);
   }
   private shaft(ws: WorldShader, add: (g: Geo, m: THREE.Material, l: THREE.Mesh[]) => THREE.Mesh) {
-    const g = new Geo(83), h = this.helix, A = this.a, holes: Hole[] = [0, -DROP].map((y) => ({ a: A, half: DOOR / RI, y, spring: SPRING, rise: DOOR })), sash = .46; g.paint({ color: PLASTER, vary: .02, collide: false });
-    for (let i = 0; i < 9; i++) { const p = 1.05 + i * 1.31; holes.push({ a: h.angle(p), half: sash / RI, y: h.level(p) + .82, spring: 1.05, rise: sash }); }
+    const g = new Geo(83), h = this.helix, A = this.a, holes: Hole[] = [0, -DROP].map((y) => ({ a: A, half: DOOR / RI, y, spring: SPRING, rise: DOOR })), sash = .6; g.paint({ color: PLASTER, vary: .02, collide: false });
+    for (let i = 0; i < 9; i++) { const p = 1.05 + i * 1.31; holes.push({ a: h.angle(p), half: (sash + .02) / RI, y: h.level(p) + .98, spring: 1.1, rise: sash }); }
     const round = new Geo(85); round.paint({ color: PLASTER, vary: 0, collide: false }); pierced(round, () => RI, -1, -DROP - .02, HEAD, holes, 60);
-    holes.forEach((q, i) => facing(g, q.a, 0, q.y, () => { const w = i < 2 ? DOOR : sash; g.with({ color: PALE, vary: 0 }, () => { g.at(0, 0, RI + .1, () => i < 2 ? g.extrude(arch(w, q.spring, .13), .36) : g.extrude(arched(w + .13, q.spring, -.13), .36, { holes: [arched(w, q.spring)] })); if (i > 1) g.box(w * 2 + .4, .07, .34, 0, -.13, RI - .06, .02); }); }));
+    holes.forEach((q, i) => facing(g, q.a, 0, q.y, () => { const w = i < 2 ? DOOR : sash; g.with({ color: PALE, vary: 0 }, () => { g.at(0, 0, RI + (i < 2 ? .1 : .04), () => i < 2 ? g.extrude(arch(w, q.spring, .13), .36) : g.extrude(arched(w + .13, q.spring, -.1), .36, { holes: [arched(w, q.spring)] })); if (i > 1) g.box(w * 2 + .4, .07, .34, 0, -.1, RI - .06, .02); }); }));
     // a painted band that follows the stair, with a line above it
     const n = STEPS - 1, w = h.width; for (let i = 0; i <= n + 1; i++) { const a = i === 0 ? -.55 : i === n + 1 ? h.s.end - .55 : .55 + (i - 1) * w, b = i === 0 ? .55 : i === n + 1 ? h.s.end + .55 : a + w; if (i === 0 || i === n + 1) { for (const s of [-1, 1]) { const m = (a + b) / 2, e = DOOR / RI + .06; band(g, h, s < 0 ? a : m + e, s < 0 ? m - e : b, h.level(m)); } } else band(g, h, a, b, -i * DROP / STEPS); }
     stairs(g, h, { tread: '#b98d62', nose: PALE, stone: STONE }); ironRail(g, h, EYE + .07, -.55, h.s.end + .5, { iron: '#3a3436' });
@@ -121,8 +129,9 @@ export class Lighthouse {
     m.position.copy(this.at).setY(TOP + DRUM + 1.5); m.frustumCulled = false; m.layers.set(LAYER.clear); m.userData.noShadow = true; m.visible = false; return m;
   }
 
-  /** How far the shaft has risen when the walker stands at `part` of the way down. It stands still until the door they came in by is shut, and again before the other one opens, or one would look out under the floor outside. */
-  private lift(part: number) { const q = Math.min(1, Math.max(0, (part - SHUT) / (1 - 2 * SHUT))); return (TOP + DROP) * (q - .7 * Math.sin(q * TAU) / TAU); }
+  /** In which half somebody is who stands at `part` of the way down. They go over to the other one a little past the middle, so that nobody goes to and fro there. Nothing of it can be seen. */
+  private half(part: number): 0 | 1 { return part > (this.off ? .46 : .54) ? 1 : 0; }
+  /** They have just gone over. */ crossed = false; /** They are in the upper of the two places. */ get high() { return this.off > 0; }
   /** Whether they walk at the door. Who only brushes along the wall goes past it, and it is shut for them. */ private aims = false; private bars: Body[] = [];
   /** Whether somebody who walks from p towards `wish` goes in through one of the doors. */
   enters(p: THREE.Vector3, wish: THREE.Vector3) {
@@ -156,7 +165,7 @@ export class Lighthouse {
   }
   /** One step of walking inside. Says where the walker came out: true when through the other door than they went in by. Null while they are still inside. */
   walk(g: Game, wish: THREE.Vector3, dt: number): { across: boolean } | null {
-    const k = g.walker, h = this.helix, was = this.off, out = h.walk(k, wish, dt); this.rise(this.lift(h.part)); const d = this.off - was;
+    const k = g.walker, h = this.helix, was = this.off, out = h.walk(k, wish, dt); this.rise(this.half(h.part) * (TOP + DROP)); const d = this.off - was; if (d) this.crossed = true;
     if (d) { M4.makeTranslation(0, d, 0); g.avatar.transform(M4); g.orbit.target.y += d; g.orbit.cam.position.y += d; }   // the walker, their cloth and the eye ride along, so only what is outside moves
     h.at(h.phi, h.r, k.pos); if (!out) { g.measure('tower', this.from ? 1 - h.part : h.part); return null; }
     k.pos.y = out === 'top' ? 0 : TOP; this.inside = false; return { across: (out === 'bottom' ? 1 : 0) !== this.from };
@@ -165,23 +174,33 @@ export class Lighthouse {
   update(g: Game, dt: number, finished: boolean) {
     const k = g.walker.pos, eye = g.orbit.cam.position, r = Math.hypot(eye.x - this.at.x, eye.z - this.at.z), h = this.helix, d = Math.hypot(k.x - this.at.x, k.z - this.at.z);
     if (!this.inside) this.rise(k.y > TOP * .5 ? TOP + DROP : 0);
-    const within = this.inside && r < RI + .12 && eye.y < this.off + HEAD + 1.2 && eye.y > this.off - DROP - .5; this.inner.value = within ? 1 : 0; for (const m of this.skin) m.visible = !within;
+    const within = this.inside && r < RI + .12 && eye.y < this.off + HEAD + 1.2 && eye.y > this.off - DROP - .5; this.inner.value = within ? 1 : 0; for (const m of this.skin) m.visible = !within; this.within = within;
     const out = h.out(0), tan = V(-out.z, 0, out.x), rel = k.clone().sub(this.at), M = new THREE.Matrix4(), q = new THREE.Quaternion(), ONE = V(1, 1, 1);
     for (const e of [0, 1]) {
       const lvl = e ? this.off - DROP : this.off, world = e ? TOP : 0, near = this.inside ? Math.abs(h.phi - (e ? h.s.end : 0)) * h.r < 2.3 : Math.abs(k.y - world) < 2 && d < 6.4 && rel.dot(out) > 1 && Math.abs(rel.dot(tan)) < 2.6, was = this.open[e];
       this.open[e] += ((near ? 1 : 0) - was) * (1 - Math.exp(-dt * (near ? 5 : this.inside ? 6 : 2.6))); if (near && !this.said[e]) { this.said[e] = true; g.emit('chime', { note: e ? 7 : 0, far: false, level: .35 }); } else if (!near && this.open[e] < .1) this.said[e] = false;
       this.plugs[e]?.jump(M4.makeTranslation(this.at.x, near ? -1e4 : this.inside ? this.off : world + (e ? DROP : 0), this.at.z));
       this.bars[e]?.jump(M4.makeTranslation(this.at.x, this.inside || this.aims || d < 3.42 ? -1e4 : 0, this.at.z));
-      const y = this.inside ? lvl : world, sw = this.open[e] * 1.75; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
+      const y = world, sw = this.open[e] * 1.75; for (const s of [-1, 1]) { const p = this.at.clone().addScaledVector(out, 3.06).addScaledVector(tan, s * DOOR * -1); p.y = y; q.setFromAxisAngle(Y, Math.atan2(out.x, out.z) + (s > 0 ? Math.PI + sw : -sw)); this.leaves.setMatrixAt(e * 2 + (s < 0 ? 0 : 1), M.compose(p, q, ONE)); }
     }
     this.leaves.instanceMatrix.needsUpdate = true; for (const m of this.cage) m.visible = this.inside || ((this.open[0] > .004 || this.open[1] > .004) && r > 3.35);   // from behind somebody who has just come out there is nothing of it in the way
-    LAMPS.forEach((p, i) => { h.at(p, RI - .4, this.lamps[2 + i].p); this.lamps[2 + i].p.y += 2.4; });
+    this.halves.set(this.off ? 1 : 0, this.cage[0].visible, within); this.lamp();
     // once everything here has been seen, the lamp burns for good
     this.lit += ((finished ? 1 : 0) - this.lit) * (1 - Math.exp(-dt * .5)); if (this.lit < .002) { this.beam.visible = false; return; }
     const a = g.time * .32, amb = this.beam.material as THREE.ShaderMaterial; this.beam.visible = !within; this.beam.rotation.set(0, a, .035); amb.uniforms.uLit.value = this.lit; this.glass.value = .5 + this.lit * 11;
     const b = Math.atan2(-(k.z - this.at.z), k.x - this.at.x), off = Math.abs(Math.atan2(Math.sin(2 * (b - a)), Math.cos(2 * (b - a)))) / 2, on = Math.exp(-((off / .13) ** 2)) * this.lit * (this.inside ? 0 : 1); this.sweep.p.copy(k).lerp(this.beam.position, .12).setY(k.y + 5); this.sweep.c.set('#ffc070').multiplyScalar(on * 3.2);
   }
-  private said = [false, false];
+  private said = [false, false]; private within = false;
+  /** The lamps in the shaft, and the one outside its other door: from inside both doors have theirs. */
+  private lamp(up = 0) { const h = this.helix, off = this.off + up; LAMPS.forEach((p, i) => { h.at(p, RI - .4, this.lamps[2 + i].p); this.lamps[2 + i].p.y += 2.4 + up; }); this.near.p.copy(this.at).add(h.out(0).multiplyScalar(4)).setY(off ? off + 2.9 : 2.9 - DROP); this.near.r = this.inside ? 6 : 0; }
+  /** The shadows in the shaft are its own, and for everything outside it is the tower that stands there. */
+  /** Lays the place for the shadows, and back. */ shades: (on: boolean) => void = () => {}; private seen = [true, true]; private readonly hall: Room = { c: V(), r: 7.6, swap: (on) => { this.shades(on); if (on) { this.seen = [this.skin[0].visible, this.cage[0].visible]; for (const m of this.skin) m.visible = true; for (const m of this.cage) m.visible = false; } else { for (const m of this.skin) m.visible = this.seen[0]; for (const m of this.cage) m.visible = this.seen[1]; } } };
+  room(g: Game): Room | null { if (!this.cage[0].visible) return null; this.hall.c.copy(this.at).setY(this.off + (HEAD + 1 - DROP) / 2); for (const m of this.cage) m.layers.enable(LAYER.indoors); g.avatar.root.traverse((m) => { if (m.layers.isEnabled(LAYER.shadow)) m.layers.enable(LAYER.indoors); }); return this.hall; }
+  /** Everything there is, through its doors and windows. `turn` lets the place lay for the eye there what depends on where the eye is. */
+  draw(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game, scene: THREE.Scene, turn: (eye: THREE.Vector3, own: boolean) => void) {
+    if (!this.within) { gl.render(scene, cam); return; }
+    this.halves.draw(gl, scene, cam, (half, up, eye) => { this.lamp(up); g.stepLamps(up); turn(eye, half === this.halves.own); });
+  }
 }
 const M4 = new THREE.Matrix4(), LAMPS = [1.7, 5.63, 9.56];
 /** A strip of paint along the wall between two bearings, standing on the step at level y. */

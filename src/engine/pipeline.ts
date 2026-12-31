@@ -5,7 +5,9 @@ import { U } from './uniforms';
 import type { InkMaterial, WorldShader } from './material';
 
 /** Layers: what a mesh takes part in. */
-export const LAYER = { opaque: 0, shadow: 1, clear: 2 } as const;
+export const LAYER = { opaque: 0, shadow: 1, clear: 2, indoors: 3 } as const;
+/** Something with shadows of its own while the walker is in it: its middle, how far they reach, and what changes in the scene while the shadows of everything else are drawn. */
+export interface Room { c: THREE.Vector3; r: number; swap(on: boolean): void }
 
 /** Everything about the light and the print of one world. All colours are linear-light multipliers. */
 export interface Look {
@@ -39,6 +41,16 @@ export const LOOK: Look = {
 const V3 = new THREE.Vector3();
 const lin = (c: THREE.ColorRepresentation, k = 1) => new THREE.Color(c).multiplyScalar(k);
 
+const VOL_BLUR = /* glsl */ `
+      layout(location=0) out vec4 o;
+      void main(){ vec4 s = vec4(0.); float w = 0.;
+        float z0 = linZ(texture(tDepth, vUv).r);
+        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+          vec2 u = vUv + vec2(x, y) * uTexel; float z = linZ(texture(tDepth, u).r);
+          float k = exp(-float(x * x + y * y) * .22) * (exp(-abs(z - z0) / (z0 * .06 + .1)) + 1e-3);
+          s += texture(tSrc, u) * k; w += k; }
+        o = s / w; }`;
+
 export class Pipeline {
   readonly gl: THREE.WebGLRenderer;
   scale = 1;
@@ -61,7 +73,7 @@ export class Pipeline {
   private vol!: THREE.WebGLRenderTarget; private vol2!: THREE.WebGLRenderTarget;
   private ldr!: THREE.WebGLRenderTarget;
   private bloom: THREE.WebGLRenderTarget[] = [];
-  private sh0: THREE.WebGLRenderTarget; private sh1: THREE.WebGLRenderTarget;
+  private sh0: THREE.WebGLRenderTarget; private sh1: THREE.WebGLRenderTarget; private shI: THREE.WebGLRenderTarget;
   private shCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 600);
   private tri: THREE.Mesh; private fsScene = new THREE.Scene(); private fsCam = new THREE.Camera();
   private m: Record<string, THREE.ShaderMaterial> = {};
@@ -83,7 +95,7 @@ export class Pipeline {
     this.gl.toneMapping = THREE.NoToneMapping;
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace;
     U.uNoise.value = makeNoiseTexture();
-    this.sh0 = this.shadowTarget(); this.sh1 = this.shadowTarget();
+    this.sh0 = this.shadowTarget(); this.sh1 = this.shadowTarget(); this.shI = this.shadowTarget(1024); U.uShadowI.value = this.shI.depthTexture;
     U.uShadow0.value = this.sh0.depthTexture; U.uShadow1.value = this.sh1.depthTexture;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -109,10 +121,10 @@ export class Pipeline {
     this.buildPasses();
   }
 
-  private shadowTarget() {
-    const d = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType);
+  private shadowTarget(size = 2048) {
+    const d = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
     d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-    return new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: d, format: THREE.RedFormat, type: THREE.UnsignedByteType });
+    return new THREE.WebGLRenderTarget(size, size, { depthTexture: d, format: THREE.RedFormat, type: THREE.UnsignedByteType });
   }
 
   private pass(name: string, frag: string, extra: Partial<THREE.ShaderMaterialParameters> = {}) {
@@ -171,65 +183,8 @@ export class Pipeline {
           float k = exp(-float(i * i) * .12) * exp(-abs(q.g - c.g) / (c.g * .02 + .05)); s += q.r * k; w += k; }
         o = vec4(s / w, c.g, 0., 1.);
       }`);
-    this.pass('vol', /* glsl */ `
-      layout(location=0) out vec4 o; uniform vec4 uMist; uniform vec3 uMistColor; uniform float uShafts;
-      ${SHADOW}
-      float billow(vec3 q){ vec4 a = texture(uNoise, q * vec3(1., 1.5, 1.)); vec4 b = texture(uNoise, q * 2.63 + .37); return a.r * .42 + a.g * a.g * .5 + b.g * .2 + (texture(uNoise, q * 7.1).g - .5) * .07 - .08; }
-      float sh1(vec3 p){
-        vec3 a = (uShadowM0 * vec4(p, 1.)).xyz * .5 + .5;
-        if (all(lessThan(abs(a - .5), vec3(.49)))) return texture(uShadow0, a);
-        vec3 b = (uShadowM1 * vec4(p, 1.)).xyz * .5 + .5;
-        if (any(greaterThan(abs(b - .5), vec3(.49)))) return 1.;
-        return texture(uShadow1, b);
-      }
-      void main(){
-        float d = texture(tDepth, vUv).r;
-        vec3 vp = viewPos(vUv, d); vec3 wp = (uInvView * vec4(vp, 1.)).xyz;
-        vec3 rd = wp - uEye; float tE = length(rd); rd /= tE;
-        float s = max(dot(rd, uSunDir), 0.);
-        float ph = .22 + .5 * pow(s, 4.) + 1.4 * pow(s, 24.);
-        float j = ign(gl_FragCoord.xy);
-        vec3 L = vec3(0.); float T = 1.;
-        // sun shafts through clear air, near field
-        if (uShafts > 0.) {
-          float tm = min(tE, 70. * uUnit); float sum = 0.;
-          for (int i = 0; i < 14; i++) { float t = (float(i) + j) / 14.; t = t * t * tm; sum += sh1(uEye + rd * t) * (2. * (float(i) + j) / 14.) ; }
-          L += uSunColor * ph * (sum / 14.) * (1. - exp(-tm / uUnit * .012)) * uShafts;
-        }
-        // rolling mist with a top surface
-        if (uMist.x > 0.) {
-          float top = uMist.y + 14.; float t0 = 0., t1 = min(tE, 420.);
-          if (abs(rd.y) > 1e-4) { float h = (top - uEye.y) / rd.y; if (uEye.y > top) { t0 = rd.y < 0. ? h : 1e9; } else if (rd.y > 0.) t1 = min(t1, h); }
-          if (t0 < t1) {
-            float len = min(t1 - t0, 260.);
-            for (int i = 0; i < 26; i++) {
-              float a = float(i) / 26., b = float(i + 1) / 26.; float ta = t0 + a * a * len, tb = t0 + b * b * len; float dt = tb - ta;
-              vec3 p = uEye + rd * mix(ta, tb, j);
-              vec3 q = p * uMist.w + vec3(uTime * .004, 0., uTime * .0026);
-              float n = billow(q);
-              float h = (uMist.y + (n - .5) * 26. - p.y) * uMist.z;
-              float den = uMist.x * smoothstep(0., 1., h) * (1. + max(h - 1., 0.) * .4);
-              if (den < 1e-4) continue;
-              vec3 q2 = (p + uSunDir * 7.) * uMist.w + vec3(uTime * .004, 0., uTime * .0026);
-              float n2 = billow(q2);
-              float lit = sat(.34 + (n - n2) * 3.6 + (p.y - uMist.y) * .022);
-              vec3 c = uMistColor * (mix(uSkyAmb * .75, uMidAmb, sat(lit * 1.2)) + uSunColor * (.05 + .16 * lit + ph * .4 * lit) * mix(.35, 1., sh1(p)));
-              float a1 = 1. - exp(-den * dt);
-              L += T * a1 * c; T *= 1. - a1; if (T < .01) break;
-            }
-          }
-        }
-        o = vec4(L, T);
-      }`);
-    this.pass('volBlur', /* glsl */ `
-      layout(location=0) out vec4 o;
-      void main(){ vec4 s = vec4(0.); float w = 0.;
-        float z0 = linZ(texture(tDepth, vUv).r);
-        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-          vec2 u = vUv + vec2(x, y) * uTexel; float z = linZ(texture(tDepth, u).r);
-          float k = exp(-float(x * x + y * y) * .22) * (exp(-abs(z - z0) / (z0 * .06 + .1)) + 1e-3);
-          s += texture(tSrc, u) * k; w += k; }
-        o = s / w; }`);
+    this.air({});
+    this.pass('volBlur', VOL_BLUR);
     this.pass('light', /* glsl */ `
       layout(location=0) out vec4 o; uniform vec3 uAoTint;
       void main(){
@@ -336,12 +291,70 @@ export class Pipeline {
         o = vec4(r, 1.); }`);
   }
 
+  /** The air of a world: shafts of light and rolling mist. */
+  private airOf = '';
+  private air(ws: WorldShader) {
+    const own = ws.aside ?? ''; if (this.m.vol && own === this.airOf) return; this.airOf = own; this.m.vol?.dispose();
+    this.pass('vol', /* glsl */ `
+      layout(location=0) out vec4 o; uniform vec4 uMist; uniform vec3 uMistColor; uniform float uShafts;
+      ${SHADOW}${own ? ws.common ?? '' : ''}${ws.aside ?? 'vec3 aside(vec3 d){ return vec3(0.); }'}
+      float billow(vec3 q){ vec4 a = texture(uNoise, q * vec3(1., 1.5, 1.)); vec4 b = texture(uNoise, q * 2.63 + .37); return a.r * .42 + a.g * a.g * .5 + b.g * .2 + (texture(uNoise, q * 7.1).g - .5) * .07 - .08; }
+      float sh1(vec3 p, vec3 by){
+        ${own && ws.indoors ? `if (${ws.indoors}) { vec3 q = (uShadowMI * vec4(p, 1.)).xyz * .5 + .5; return texture(uShadowI, q); }` : ''}
+        p += by;
+        vec3 a = (uShadowM0 * vec4(p, 1.)).xyz * .5 + .5;
+        if (all(lessThan(abs(a - .5), vec3(.49)))) return texture(uShadow0, a);
+        vec3 b = (uShadowM1 * vec4(p, 1.)).xyz * .5 + .5;
+        if (any(greaterThan(abs(b - .5), vec3(.49)))) return 1.;
+        return texture(uShadow1, b);
+      }
+      void main(){
+        float d = texture(tDepth, vUv).r;
+        vec3 vp = viewPos(vUv, d); vec3 wp = (uInvView * vec4(vp, 1.)).xyz;
+        vec3 rd = wp - uEye, by = aside(rd), E = uEye + by; float tE = length(rd); rd /= tE;
+        float s = max(dot(rd, uSunDir), 0.);
+        float ph = .22 + .5 * pow(s, 4.) + 1.4 * pow(s, 24.);
+        float j = ign(gl_FragCoord.xy);
+        vec3 L = vec3(0.); float T = 1.;
+        // sun shafts through clear air, near field
+        if (uShafts > 0.) {
+          float tm = min(tE, 70. * uUnit); float sum = 0.;
+          for (int i = 0; i < 14; i++) { float t = (float(i) + j) / 14.; t = t * t * tm; sum += sh1(uEye + rd * t, by) * (2. * (float(i) + j) / 14.) ; }
+          L += uSunColor * ph * (sum / 14.) * (1. - exp(-tm / uUnit * .012)) * uShafts;
+        }
+        // rolling mist with a top surface
+        if (uMist.x > 0.) {
+          float top = uMist.y + 14.; float t0 = 0., t1 = min(tE, 420.);
+          if (abs(rd.y) > 1e-4) { float h = (top - E.y) / rd.y; if (E.y > top) { t0 = rd.y < 0. ? h : 1e9; } else if (rd.y > 0.) t1 = min(t1, h); }
+          if (t0 < t1) {
+            float len = min(t1 - t0, 260.);
+            for (int i = 0; i < 26; i++) {
+              float a = float(i) / 26., b = float(i + 1) / 26.; float ta = t0 + a * a * len, tb = t0 + b * b * len; float dt = tb - ta;
+              vec3 p = E + rd * mix(ta, tb, j);
+              vec3 q = p * uMist.w + vec3(uTime * .004, 0., uTime * .0026);
+              float n = billow(q);
+              float h = (uMist.y + (n - .5) * 26. - p.y) * uMist.z;
+              float den = uMist.x * smoothstep(0., 1., h) * (1. + max(h - 1., 0.) * .4);
+              if (den < 1e-4) continue;
+              vec3 q2 = (p + uSunDir * 7.) * uMist.w + vec3(uTime * .004, 0., uTime * .0026);
+              float n2 = billow(q2);
+              float lit = sat(.34 + (n - n2) * 3.6 + (p.y - uMist.y) * .022);
+              vec3 c = uMistColor * (mix(uSkyAmb * .75, uMidAmb, sat(lit * 1.2)) + uSunColor * (.05 + .16 * lit + ph * .4 * lit) * mix(.35, 1., sh1(p, vec3(0.))));
+              float a1 = 1. - exp(-den * dt);
+              L += T * a1 * c; T *= 1. - a1; if (T < .01) break;
+            }
+          }
+        }
+        o = vec4(L, T);
+      }`, { uniforms: { ...this.pu, ...(own ? ws.uniforms : {}) } });
+  }
+
   /** Swap in the sky of a world and its look. */
   /** The sky hangs in the scene of the world but belongs to the engine. */
   clearSky() { this.skyMesh.removeFromParent(); }
   setWorld(look: Look, ws: WorldShader) {
     this.cool = this.hold = this.late = this.rose = 0; this.top = 1; this.trial = 300; this.idle = 900; this.doubt = false; this.from = null; this.frameTimes.length = this.missed = this.windows = 0; this.still = 900; this.eased = null;   // another place, another load
-    this.look = look; this.clearSky(); (this.skyMesh.material as THREE.Material).dispose();
+    this.air(ws); this.look = look; this.clearSky(); (this.skyMesh.material as THREE.Material).dispose();
     this.skyMesh.material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { ...this.pu, ...(ws.uniforms ?? {}) }, depthTest: true, depthWrite: false, depthFunc: THREE.LessEqualDepth,
       vertexShader: FULLSCREEN_VERT,
@@ -412,19 +425,19 @@ export class Pipeline {
     this.gl.render(this.fsScene, this.fsCam);
   }
 
-  private shadow(scene: THREE.Scene, target: THREE.WebGLRenderTarget, center: THREE.Vector3, reach: number, M: THREE.Matrix4, casters: THREE.Mesh[]) {
+  private shadow(scene: THREE.Scene, target: THREE.WebGLRenderTarget, center: THREE.Vector3, reach: number, M: THREE.Matrix4, casters: THREE.Mesh[], layer: number = LAYER.shadow) {
     const c = this.shCam, D = 260 * U.uUnit.value;
     c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 1; c.far = D * 2;
     c.up.set(0, 1, 0); if (Math.abs(U.uSunDir.value.y) > .98) c.up.set(0, 0, 1);
     c.position.copy(center).addScaledVector(U.uSunDir.value, D); c.lookAt(center); c.updateMatrixWorld(); c.updateProjectionMatrix();
     // snap to texels so edges do not crawl
-    const p = center.clone().applyMatrix4(c.matrixWorldInverse), px = reach * 2 / 2048;
+    const p = center.clone().applyMatrix4(c.matrixWorldInverse), px = reach * 2 / target.width;
     const right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1);
     const o = new THREE.Vector3(0, 0, 0).applyMatrix4(c.matrixWorldInverse);
     c.position.addScaledVector(right, (((o.x - p.x) % px) + px) % px * -1).addScaledVector(up, (((o.y - p.y) % px) + px) % px * -1);
     c.updateMatrixWorld();
     M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-    c.layers.set(LAYER.shadow);
+    c.layers.set(layer);
     this.gl.setRenderTarget(target); this.gl.clear(false, true, false);
     for (const k of casters) { k.userData.main = k.material; k.material = (k.material as InkMaterial).shadowTwin!; }
     this.gl.render(scene, c);
@@ -468,7 +481,7 @@ export class Pipeline {
   drawn() { const ctx = this.gl.getContext() as WebGL2RenderingContext, s = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); return () => { if (!s) return true; const q = ctx.clientWaitSync(s, 0, 0); if (q === ctx.TIMEOUT_EXPIRED) return false; ctx.deleteSync(s); return true; }; }
 
   /** `drawOpaque` lets a world add stencil portals; default draws the scene once. */
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadowCenter: THREE.Vector3, drawOpaque?: (gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) => void) {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, shadowCenter: THREE.Vector3, drawOpaque?: (gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) => void, room?: Room | null, drawClear = drawOpaque && room ? drawOpaque : undefined) {
     const gl = this.gl, p = this.pu;
     gl.info.reset();
     this.beginTimer();
@@ -480,8 +493,10 @@ export class Pipeline {
     this.skyMesh.visible = false;
     const r0 = this.shadowReach * U.uUnit.value, r1 = this.ground?.r ?? Math.max(r0 * 4.2, 110 * U.uUnit.value);
     U.uShadowP.value.set(r0 * 2 / 2048, r1 * 2 / 2048, 2.4, 1);
+    room?.swap(true);
     this.shadow(scene, this.sh0, shadowCenter, r0, U.uShadowM0.value, this.casters);
     this.shadow(scene, this.sh1, this.ground?.c ?? shadowCenter, r1, U.uShadowM1.value, this.casters);
+    if (room) { room.swap(false); this.shadow(scene, this.shI, room.c, room.r, U.uShadowMI.value, this.casters, LAYER.indoors); }
     this.skyMesh.visible = true;
 
     gl.setRenderTarget(this.g); gl.setClearColor(0, 1); gl.clear(true, true, true);
@@ -498,7 +513,7 @@ export class Pipeline {
     this.run('light', this.lit);
 
     cam.layers.set(LAYER.clear);
-    this.skyMesh.visible = false; gl.render(scene, cam); this.skyMesh.visible = true;
+    this.skyMesh.visible = false; if (drawClear) drawClear(gl, cam); else gl.render(scene, cam); this.skyMesh.visible = true;
     cam.layers.set(LAYER.opaque);
 
     let src: THREE.Texture = this.lit.texture, sw = this.size.x, sh = this.size.y;

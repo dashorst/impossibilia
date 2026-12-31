@@ -4,7 +4,7 @@ import { castGround, Foldwings, Wickstilt } from '../creatures/creatures';
 import { Houseback } from '../creatures/houseback';
 import { Sitters } from '../creatures/sitters';
 import { Helix, ironRail, stairs } from './stair/helix';
-import { GALLERY, Lighthouse, TOP } from './stair/lighthouse';
+import { BRINK, GALLERY, Lighthouse, TOP } from './stair/lighthouse';
 import { endlessNote, PaperLamps, Pavement } from './stair/round';
 import { ArchBells, dress, potted, rillWater, type Way } from './stair/ways';
 import { Collider } from '../engine/collider';
@@ -76,6 +76,7 @@ function mosaic(o: Geo, R: number, y: number) {
 export function stairWorld(game: Game): World {
   const ws: WorldShader = {}, scene = new THREE.Scene(), R = rng(11), ring = new Ring();
   const STONE = '#cdb48c', PALE = '#e2d0ae', TERRA = '#bf5f3d', VERD = '#5b9187', DEEP = '#a98a68';
+  const TR = HALF + 16.5, tc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * TR * .86, 0, Math.sign(c.z) * TR * .86)), light = new Lighthouse(ws, tc[1], Math.PI / 2);
   const stone = inkMaterial(ws), leaf = leafMaterial(ws), foliage = inkMaterial(ws, { side: THREE.DoubleSide, crown: true, translucency: .25 });
   const add = (g: Geo, m: THREE.Material = stone) => { const o = new THREE.Mesh(g.build(), m); scene.add(o); return o; };
   const spread = (g: Geo, m: THREE.Material = stone) => { for (const q of pieces(g.build(), 46)) scene.add(new THREE.Mesh(q, m)); };
@@ -152,7 +153,7 @@ export function stairWorld(game: Game): World {
   swirl(210, { colors: ['#f2b13c', '#f7d06a', '#e98a2f', '#fff0b8'], size: .13, period: 5.2, glow: 1.25, wide: '1.35' }); swirl(110, { colors: ['#fff0b8', '#ffd877'], size: .028, period: 3.6, glow: 4, wide: '1.5', shape: 'mote' });
 
   // ---- the level way round: four terraces joined by galleries, all at height 0 --------------
-  const o = new Geo(51); o.paint({ color: STONE }); const TR = HALF + 16.5, tc = CORNER.map((c) => new THREE.Vector3(Math.sign(c.x) * TR * .86, 0, Math.sign(c.z) * TR * .86)), pad = 5.6;
+  const o = new Geo(51); o.paint({ color: STONE }); const pad = 5.6;
   /** Where the ring of arches with the bells lies among what is solid. */ let bellsAt = 0, bellsTo = 0;
   const deep = new Geo(55); deep.paint({ color: DEEP, collide: false });   // what hangs below: a mesh of its own, so that the pieces of the terraces stay small enough to leave out
   const below = (f: () => void) => deep.mat4(o.m, f), under = (r: number) => { below(() => deep.lathe([[r * .68, -96], [r * .56, -24], [r * .6, -13], [r * .66, -9.4], [r * .74, -9.2], [r * .74, -8.6], [r * .68, -8.4], [r * .74, -5.4], [r * .9, -2.6], [r, -1.4], [r, -.5]], 28)); };
@@ -160,9 +161,9 @@ export function stairWorld(game: Game): World {
   const bare = (f: () => void) => { const n = o.cpos.length; f(); o.cpos.length = n; };
   /** Railings round a terrace of radius r, exactly from one way in to the next. A gate is a bearing and half its width. */
   const balustrade = (r: number, seg: number, gates: [number, number][]) => { const q = r - .06, cut = gates.map(([a, w]) => [mod(a, 6.28319), Math.asin(w / q)]).sort((a, b) => a[0] - b[0]); cut.forEach(([a, w], j) => { const [b, v] = cut[(j + 1) % cut.length], a0 = a + w, arc = mod(b - a - 1e-6, 6.28319) + 1e-6 - w - v, n = Math.max(1, Math.round(arc / 6.28319 * seg)); for (let i = 0; i < n; i++) { const t = a0 + (i + .5) * arc / n; o.with({ color: PALE }, () => o.at(Math.cos(t) * q, 0, Math.sin(t) * q, () => railing(o, 2 * q * Math.sin(arc / n / 2), { posts: i % 2 === 0 || i === n - 1 }), -t + Math.PI / 2)); } }); };
-  const light = new Lighthouse(ws, scene, tc[1], Math.PI / 2);
+  light.build(ws, scene);
   tc.forEach((c, e) => o.at(c.x, 0, c.z, () => {   // the second one is open in the middle: that is where the shaft of the lighthouse goes down
-    under(pad); o.with({ color: PALE }, () => o.lathe([[pad, -.75], [pad + .3, -.6], [pad + .32, -.3], [pad + .12, -.2], [pad + .12, 0], [e === 1 ? 2.74 : 0, 0]], 48, { collide: false })); if (e !== 1) o.hullCyl(pad + .1, .6, -.6, 24);
+    under(pad); o.with({ color: PALE }, () => o.lathe([[pad, -.75], [pad + .3, -.6], [pad + .32, -.3], [pad + .12, -.2], [pad + .12, 0], [e === 1 ? BRINK : 0, 0]], 48, { collide: false })); if (e !== 1) o.hullCyl(pad + .1, .6, -.6, 24);
     for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832; o.with({ color: i % 2 ? '#c98b62' : '#ead9b8', collide: false }, () => o.at(Math.cos(a) * (pad - .8), 0, Math.sin(a) * (pad - .8), () => o.box(.8, .025, .72, 0, 0, 0, .01), -a)); }
     const to = (q: THREE.Vector3) => Math.atan2(q.z - c.z, q.x - c.x); balustrade(pad, 26, [[Math.atan2(c.z, c.x), 1.3], [Math.atan2(-c.z, -c.x), 1.05], [to(tc[(e + 1) % 4]), 1.4], [to(tc[(e + 3) % 4]), 1.4]]);
   }));
@@ -300,7 +301,8 @@ export function stairWorld(game: Game): World {
   /** Lay every moving block where the solver wants it. */
   /** How high every piece was last, and how far it still is from where it belongs. The loose ends of the stair lie four flights apart: a piece that goes from the one to the other glides there. */
   const last = new Float32Array(80).fill(NaN), lag = new Float32Array(80), from = new Float32Array(80), gone = new Float32Array(80); let settled = true; const GLIDE = 2.4;
-  const glide = (i: number, y: number, dt: number) => { const d = y - last[i]; last[i] = y; if (settled || Number.isNaN(d)) from[i] = 0; else if (Math.abs(d) > Math.max(.6, H / 2 * (1 - ring.closure))) { from[i] = lag[i] - d; gone[i] = 0; } gone[i] += dt; lag[i] = from[i] * (1 - THREE.MathUtils.smootherstep(gone[i], 0, GLIDE)) * (1 - ring.closure); return lag[i]; };
+  /** While the picture is drawn from another height: without gliding, and back again as it was. */ let once: 'over' | 'back' | null = null;
+  const glide = (i: number, y: number, dt: number) => { if (once) return once === 'over' ? 0 : lag[i]; const d = y - last[i]; last[i] = y; if (settled || Number.isNaN(d)) from[i] = 0; else if (Math.abs(d) > Math.max(.6, H / 2 * (1 - ring.closure))) { from[i] = lag[i] - d; gone[i] = 0; } gone[i] += dt; lag[i] = from[i] * (1 - THREE.MathUtils.smootherstep(gone[i], 0, GLIDE)) * (1 - ring.closure); return lag[i]; };
   const lay = (dt = 0) => {
     const lo = ring.seam - 4; let ti = 0, ri = 0, bi = 0;
     for (let e = 0; e < 4; e++) for (let i = 0; i < N; i++) {
@@ -313,8 +315,19 @@ export function stairWorld(game: Game): World {
     for (let e = 0; e < 4; e++) { ring.at(nearCover(e), p0); p0.y += ups[e]; M.identity().setPosition(p0); posts.setMatrixAt(e, M); }
     for (let i = 0; i < 3; i++) { const e = WINDS[i]; ring.at(nearCover(e), p0).sub(CORNER[e]); p0.y += ups[e]; const D = -GARDEN; M.makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(p0.x / D, 1 + p0.y / D, p0.z / D), new THREE.Vector3(0, 0, 1)).setPosition(p0.add(hc[e])); winds.setMatrixAt(i, M.multiply(TURN.makeRotationY(-e * Math.PI / 2))); }
     let pi = 0, qi = 0; for (let e = 0; e < 4; e++) for (let i = 0; i < PL; i++) { const t = (i + .5) / PL; bridgeP(e, t, 0, p0, ups[e]); bridgeP(e, t + .02, 0, p1, ups[e]); Z.copy(p1).sub(p0).normalize(); X.crossVectors(Y, Z).normalize(); U.crossVectors(Z, X); M.makeBasis(X, U, Z).setPosition(p0); planks.setMatrixAt(pi++, M); bridgeP(e, i / PL, 0, p0, ups[e]); Z.copy(bridgeP(e, (i + 1) / PL, 0, p1, ups[e])).sub(p0); p0.lerp(p1, .5); for (const v of [-.8, .8]) { M.makeBasis(X, Y, Z).setPosition(p0.x + X.x * v, p0.y, p0.z + X.z * v); ropes.setMatrixAt(qi++, M); } }   // from the end of one length to the end of the next, however steep it hangs
-    for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true; settled = false;
+    for (const m of [treads, rails, bays, posts, planks, ropes, winds]) m.instanceMatrix.needsUpdate = true; if (!once) settled = false;
   };
+
+  /** The stair as it is for another eye, with what lies on it, and then again as it was. */
+  let kept: { anchor: number; seam: number; closure: number } | null = null; const moved: { m: THREE.InstancedMesh; i: number; y: number }[] = []; let rolled = 0;
+  const laid = (eye: THREE.Vector3 | null, gm?: Game) => {
+    if (kept) { Object.assign(ring, kept); kept = null; once = 'back'; lay(); once = null; for (const { m, i, y } of moved) { m.instanceMatrix.array[i] = y; m.instanceMatrix.needsUpdate = true; } moved.length = 0; ball.position.y = rolled; }
+    if (!eye) return; kept = { anchor: ring.anchor, seam: ring.seam, closure: ring.closure }; rolled = ball.position.y; const was = [0, 1, 2, 3].map((i) => ringP(nearestDrawn(i + .5), 0).y), lies = ballAt().y; ring.solve(anchor, eye); once = 'over'; lay(); once = null; ball.position.y += ballAt().y - lies;
+    if (gm) for (const m of [gm.tiles, gm.tileCore]) for (let i = 0; i < 4; i++) { const j = i * 16 + 13, a = m.instanceMatrix.array; moved.push({ m, i: j, y: a[j] }); a[j] += ringP(nearestDrawn(i + .5), 0).y - was[i]; m.instanceMatrix.needsUpdate = true; }
+  };
+  /** The shadows in the light of the tower are those of the stair as it is from the foot of the way down when somebody comes in at the top of it, and from up there when they have gone some way: before they go over, so that no shadow outside changes then. */
+  light.shades = (on) => { if (!light.inside) return; if (!on) { laid(null); return; } const e = eyeNow.clone(); e.y += (light.high ? 0 : TOP + 7.2) * THREE.MathUtils.smoothstep(light.helix.part, .1, .4); laid(e); };
+  const eyeNow = new THREE.Vector3(), ballAt = () => { const lo = ring.seam - 4, bs = lo + mod(ballS - lo, 4), p = ring.at(bs), c = climbed(bs), u = (bs - Math.floor(bs)) * SIDE, fr = c - Math.floor(c); if (u > W / 2 && u < SIDE - W / 2) p.y += (1 - fr) * ring.rise + (.5 - fr) * ring.leans; return p; };
 
   // ---- a walk past everything, for tools/play.mjs -------------------------------------------------
   const onRing = () => place.on === 'flight' ? place.s : place.on === 'landing' ? place.base : null;
@@ -391,7 +404,7 @@ export function stairWorld(game: Game): World {
       }
       if (wish.lengthSq() > .01) face(k.fwd, wish, Y, 1 - Math.exp(-dt * 12));
       leap(gm, jump, dt);
-      if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
+      if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (light.crossed) { light.crossed = false; settled = true; } if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); if (h.r > HR) { const c = CORNER[place.e], a = (k.pos.x - c.x) * DIR[place.e].x + (k.pos.z - c.z) * DIR[place.e].z, b = -(k.pos.x - c.x) * OUT[place.e].x - (k.pos.z - c.z) * OUT[place.e].z, ss = THREE.MathUtils.smoothstep; k.pos.y += ring.rise * ss(a, W / 2 - .1, W / 2 + .1) * (1 - ss(b, W / 2 - .1, W / 2 + .1)); } anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
       spin += ((wish.lengthSq() > .1 && pushed.lengthSq() > .1 ? Math.atan2(pushed.x * wish.z - pushed.z * wish.x, pushed.dot(wish)) / dt : 0) - spin) * (1 - Math.exp(-dt * 12)); pushed.copy(wish);
       stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; if (place.on !== 'landing') meant = 0; const lim = W / 2 - .42; if (place.on !== 'landing') knock = 0; if (stood > 1.3) passing = false; if (bent && (wish.dot(bent) < .8 || place.on === 'bridge' || place.on === 'landing' && wish.dot(bent) < .96 && !heads(mod(place.base, 4), place.q, wish))) bent = null;   // whoever turns away from it is let go at once
@@ -431,6 +444,8 @@ export function stairWorld(game: Game): World {
       k.speed = Math.hypot(k.vel.x, k.vel.z); if (wish.lengthSq() < .01 && k.speed < .15) k.speed = 0; k.travelled += k.speed * dt;
     },
 
+    room: (gm) => light.room(gm),
+    draw(gl, cam, gm) { light.draw(gl, cam, gm, scene, (eye, own) => own ? laid(null) : laid(eye, gm)); },
     placed(gm: Game) { settled = true; place = { on: 'ground' }; rising = hop = hopV = 0; light.leave(); lastS = null; cameFrom = -1; walked = []; anchor = ring.nearest(gm.walker.pos); },
 
     sound(gm: Game) { const p = gm.walker.pos, low = THREE.MathUtils.smoothstep(-p.y, 1.5, 8), pool = 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - ic[2].x, p.z - ic[2].z), 4, 15); return { wind: 1 - .7 * low, leaves: .35 + .65 * low, birds: .45 + .55 * low, bells: 1 - .5 * low, water: pool }; },
@@ -438,7 +453,7 @@ export function stairWorld(game: Game): World {
     update(gm: Game, dt) {
       uniforms.uFog.value.x = .0032 * (1 - .72 * gm.orbit.overview);   // the whole place stays crisp from far off
       const eye = gm.orbit.cam.position; if (place.on === 'ground') { const want = ring.nearest(gm.walker.pos); let d = mod(want - anchor + 2, 4) - 2; anchor += d * Math.min(1, dt * 5); }
-      ring.back = gm.orbit.dist; ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); pond.update(gm.walker, dt); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
+      eyeNow.copy(eye); ring.back = gm.orbit.dist; ring.solve(anchor, eye); lay(dt); wicks.forEach((w, i) => w.update(gm, footing, homes[i], 3.6, dt)); flock.update(gm, dt); sitters.update(gm, dt); giant.update(gm, dt); arches.update(gm, dt); const seen = gm.finished('stair'); pond.update(gm.walker, dt); light.update(gm, dt, seen); pavement.update(gm, dt, seen); paper.update(gm, dt); laps(gm); tapes.forEach((q, i) => { if (q.lies) { q.move(ways2[i]()); q.update(dt); } });
       // overview: a full orbit while the picture stays closed
       const ang = Math.atan2(eye.x, eye.z), da = Math.atan2(Math.sin(ang - lastAng), Math.cos(ang - lastAng)); lastAng = ang;
       if (gm.orbit.overview > .4 && ring.closure > .7) { turned += da; const part = Math.abs(turned) / (Math.PI * 1.75); if (part > .1) gm.measure('turn', part); if (part >= 1 && !gm.got('turn')) { ways2 = [wholeLap]; tapes[0].lay(wholeLap(), 1, 11); gm.wonder('turn', new THREE.Vector3(0, 0, 0)); } }   // it waits where it was left
@@ -452,7 +467,7 @@ export function stairWorld(game: Game): World {
       (world as any).debug = { ring, wicks, pond, light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
     camera(gm, dt) { const c = gm.orbit;
-      if (gm.walker.pos.y < -3 && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house
+      if (gm.walker.pos.y < -3 && place.on !== 'tower' && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house
       if (place.on === 'helix') helixAt(place.e).view(c, dt); else { light.view(gm, dt); bellRoom(c, gm.walker, dt); } if (c.overview > .2) { const min = .72 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
   };
   const nearestDrawn = (s: number) => { const lo = ring.seam - 4; return lo + mod(s - lo, 4); };

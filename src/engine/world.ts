@@ -3,7 +3,7 @@ import type { Collider } from './collider';
 import type { Gate } from './gate';
 import type { WorldShader } from './material';
 import type { CamSpec } from './orbit';
-import type { Look } from './pipeline';
+import type { Look, Room } from './pipeline';
 import type { Footways } from './ways';
 import type { Footing } from './walker';
 import type { Ambience, Step } from '../audio/audio';
@@ -62,6 +62,8 @@ export interface World {
   camera?(g: Game, dt: number): void;
   /** Replaces the single opaque draw (portals). */
   draw?(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, g: Game): void;
+  /** Something the walker is in that has shadows of its own, or null. While it is there, `draw` is asked for what is drawn after the light as well. */
+  room?(g: Game): Room | null;
   /** How loud each layer of the world's ambience is here and now, 0..1. A layer that is left out plays at full level. */
   sound?(g: Game): Partial<Record<keyof Ambience, number>>;
   /** How many voices of the canon sing here, 1 to 5. Left out, three come in one after another. */

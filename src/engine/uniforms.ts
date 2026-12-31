@@ -28,6 +28,9 @@ export const U = {
   uShadow1: { value: null as THREE.Texture | null },
   uShadowM0: { value: new THREE.Matrix4() },
   uShadowM1: { value: new THREE.Matrix4() },
+  /** Shadows inside something the walker is in that has a light of its own. */
+  uShadowI: { value: null as THREE.Texture | null },
+  uShadowMI: { value: new THREE.Matrix4() },
   uShadowP: { value: new THREE.Vector4(0.02, 0.1, 2.2, 1) },
   uHatchPx: { value: 5 },
   /** Plane under the walker's feet; ground below it is never cut away. */

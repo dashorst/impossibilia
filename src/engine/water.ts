@@ -51,6 +51,7 @@ export function waterMaterial(ws: WorldShader, pipe: Pipeline, o: WaterOptions =
       void main(){
         vW = vAt;${o.endless ? ` { // across a triangle that reaches the horizon a position is handed on too roughly, and the waves would tremble: the line of sight knows better
           vec2 q = gl_FragCoord.xy / vec2(textureSize(tColor, 0)) * 2. - 1.; vec4 f = uInvProj * vec4(q, 1., 1.); vec3 d = f.xyz * mat3(viewMatrix); vW = uEye + d * ((vAt.y - uEye.y) / d.y); }` : ''}
+        ${ws.first ?? ''}
         vec3 V = uEye - vW; float dist = max(length(V), 1e-4); V /= dist; vec3 G = normalize(vN); if (dot(G, V) < 0.) G = -G; float fo = 0., lace;
         ${o.endless ? `
         vec2 gc = ${o.endless}; vec2 sl = endlessSlope(gc, dist, lace) * uWp.y * .16 * mix(1., .35, pw(1. - max(dot(G, V), 0.), 3.)); mat2 wd = mat2(dFdx(vW.xz), dFdy(vW.xz)); mat2 un = abs(determinant(wd)) > 1e-5 * (dot(wd[0], wd[0]) + dot(wd[1], wd[1])) ? inverse(wd) : mat2(0.); mat2 J = mat2(dFdx(gc), dFdy(gc)) * un; vec2 sw = sl * J; vec3 N = normalize(vec3(-sw.x, 1., -sw.y));` : `

@@ -113,6 +113,8 @@ uniform highp sampler2DShadow uShadow0;
 uniform highp sampler2DShadow uShadow1;
 uniform mat4 uShadowM0;
 uniform mat4 uShadowM1;
+uniform highp sampler2DShadow uShadowI;
+uniform mat4 uShadowMI;
 uniform vec4 uShadowP;   // texel world size 0/1, softness, strength
 const vec2 VOGEL[10] = vec2[10](
   vec2(.2236, 0.), vec2(-.2856, .2616), vec2(.0437, -.4981), vec2(.3600, .4696), vec2(-.6608, -.1168),
@@ -122,6 +124,7 @@ float shadowTap(highp sampler2DShadow m, vec3 c, float r, float a){
   for (int i = 0; i < 10; i++) s += texture(m, vec3(c.xy + R * VOGEL[i] * r, c.z));
   return s * .1;
 }
+float innerShadow(vec3 wp, vec3 n, float dither){ float ndl = dot(n, uSunDir); if (ndl < -.02) return 0.; vec3 c = (uShadowMI * vec4(wp + n * .015 * (1.4 + 2.6 * (1. - sat(ndl))), 1.)).xyz * .5 + .5; return shadowTap(uShadowI, c, 2.4 / 2048., dither * 6.2831); }
 float sunShadow(vec3 wp, vec3 n, float dither){
   float ndl = sat(dot(n, uSunDir));
   float off = 1.4 + 2.6 * (1. - ndl);
