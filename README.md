@@ -8,7 +8,7 @@ The mathematics is old (Penrose closure, tilings, recursion, curved space). The 
 
 **Play it at [dashorst.github.io/impossibilia](https://dashorst.github.io/impossibilia/)**, in English, Spanish or Dutch, with a keyboard and a mouse or with two thumbs.
 
-The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic, from [a single initial prompt](src/lang/prompt.ts), and then steered and played by a human. How that went is told in the game: Tab, "About this game".
+The game was designed, drawn, set to music and programmed by Claude Opus 5.6, an AI by Anthropic, from [a single initial prompt](docs/PROMPT.md), and then steered and played by a human. How that went is told in the game: Tab, "About this game".
 
 ## Playing
 
