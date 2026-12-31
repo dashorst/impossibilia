@@ -68,11 +68,15 @@ export class Helix {
   /** The view goes round with the stair, and drifts to where it looks across the eye when nobody holds it. */
   /** Somebody else turns the view. */
   still() { this.turned = this.angle(); }
+  /** Which way the eye looks when it goes along: on along the stair and a little outward, or out of the door they are at. */
+  private looks() { const s = this.s, end = this.facing > 0 ? 1 : 0, leaving = !!this.gates[end].out && (end ? this.phi > s.end - s.flat[1] - .2 : this.phi < s.flat[0] + .2); return leaving ? this.out() : this.along().multiplyScalar(this.facing * Math.cos(LEAD)).addScaledVector(this.out(), Math.sin(LEAD)); }
+  /** Brings an eye that comes in from outside round to there while it comes. Says whether it is there. */
+  brings(o: Orbit, dt: number) { const want = this.looks(), d = Math.atan2(o.dir.clone().cross(want).y, o.dir.dot(want)); o.dir.applyAxisAngle(Y, clamp(d * 9, -9, 9) * dt); this.turned = this.angle(); return Math.abs(d) < .2; }
   view(o: Orbit, dt: number) {
     const s = this.s, a = this.angle(); o.lead(this.turned - a); this.turned = a;
     if (this.ending && this.wish.dot(this.out()) < .8) { const d = Math.atan2(this.wish.clone().cross(this.out()).y, this.wish.dot(this.out())); o.lead(clamp(d * 6, -5, 5) * dt); return; }   // out of the door with whichever key they hold
     const free = THREE.MathUtils.smoothstep(o.idle, .35, 1.2); if (!free || o.dist > 14 || this.wish.dot(o.dir) < -.3) return;   // who walks towards the eye keeps the view they have
-    if (this.wish.lengthSq() > .1) this.facing = this.heading; const end = this.facing > 0 ? 1 : 0, leaving = !!this.gates[end].out && (end ? this.phi > s.end - s.flat[1] - .2 : this.phi < s.flat[0] + .2), want = leaving ? this.out() : this.along().multiplyScalar(this.facing * Math.cos(LEAD)).addScaledVector(this.out(), Math.sin(LEAD));
+    if (this.wish.lengthSq() > .1) this.facing = this.heading; const want = this.looks();
     const d = Math.atan2(o.dir.clone().cross(want).y, o.dir.dot(want)); o.dir.applyAxisAngle(Y, clamp(d * 2.4, -2, 2) * dt * free); o.pitch += ((this.facing > 0 ? .4 : .16) - o.pitch) * (1 - Math.exp(-dt * 1.6 * free));
   }
 }

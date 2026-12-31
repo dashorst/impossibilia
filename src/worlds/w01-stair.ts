@@ -325,8 +325,8 @@ export function stairWorld(game: Game): World {
     if (!eye) return; kept = { anchor: ring.anchor, seam: ring.seam, closure: ring.closure }; rolled = ball.position.y; const was = [0, 1, 2, 3].map((i) => ringP(nearestDrawn(i + .5), 0).y), lies = ballAt().y; ring.solve(anchor, eye); once = 'over'; lay(); once = null; ball.position.y += ballAt().y - lies;
     if (gm) for (const m of [gm.tiles, gm.tileCore]) for (let i = 0; i < 4; i++) { const j = i * 16 + 13, a = m.instanceMatrix.array; moved.push({ m, i: j, y: a[j] }); a[j] += ringP(nearestDrawn(i + .5), 0).y - was[i]; m.instanceMatrix.needsUpdate = true; }
   };
-  /** The shadows in the light of the tower are those of the stair as it is from the foot of the way down when somebody comes in at the top of it, and from up there when they have gone some way: before they go over, so that no shadow outside changes then. */
-  light.shades = (on) => { if (!light.inside) return; if (!on) { laid(null); return; } const e = eyeNow.clone(); e.y += (light.high ? 0 : TOP + 7.2) * THREE.MathUtils.smoothstep(light.helix.part, .1, .4); laid(e); };
+  /** For whoever is in the tower the shadows outside are those of the stair as it is from the first of its windows when they come in at the top, and from the last ones once they have gone some way. */
+  light.shades = (on) => { if (!light.entered) return; if (!on) { laid(null); return; } const e = eyeNow.clone(); e.y += -light.top + light.rises * THREE.MathUtils.smoothstep(light.helix.part, .1, .4); laid(e); };
   const eyeNow = new THREE.Vector3(), ballAt = () => { const lo = ring.seam - 4, bs = lo + mod(ballS - lo, 4), p = ring.at(bs), c = climbed(bs), u = (bs - Math.floor(bs)) * SIDE, fr = c - Math.floor(c); if (u > W / 2 && u < SIDE - W / 2) p.y += (1 - fr) * ring.rise + (.5 - fr) * ring.leans; return p; };
 
   // ---- a walk past everything, for tools/play.mjs -------------------------------------------------
@@ -404,7 +404,7 @@ export function stairWorld(game: Game): World {
       }
       if (wish.lengthSq() > .01) face(k.fwd, wish, Y, 1 - Math.exp(-dt * 12));
       leap(gm, jump, dt);
-      if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (light.crossed) { light.crossed = false; settled = true; } if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
+      if (place.on === 'tower') { const out = light.walk(gm, wish, dt); if (out) { place = { on: 'ground' }; if (out.across) gm.wonder('tower'); } k.pos.y += hop; return; }
       if (place.on === 'helix') { const h = helixAt(place.e), out = h.walk(k, wish, dt); h.at(h.phi, h.r, k.pos); if (h.r > HR) { const c = CORNER[place.e], a = (k.pos.x - c.x) * DIR[place.e].x + (k.pos.z - c.z) * DIR[place.e].z, b = -(k.pos.x - c.x) * OUT[place.e].x - (k.pos.z - c.z) * OUT[place.e].z, ss = THREE.MathUtils.smoothstep; k.pos.y += ring.rise * ss(a, W / 2 - .1, W / 2 + .1) * (1 - ss(b, W / 2 - .1, W / 2 + .1)); } anchor += (mod(place.e - anchor + 2, 4) - 2) * Math.min(1, dt * 6); if (out === 'top') enterLanding(place.e, k.pos.clone().sub(CORNER[place.e])); else if (out) place = { on: 'ground' }; else k.pos.y += hop; return; }
       spin += ((wish.lengthSq() > .1 && pushed.lengthSq() > .1 ? Math.atan2(pushed.x * wish.z - pushed.z * wish.x, pushed.dot(wish)) / dt : 0) - spin) * (1 - Math.exp(-dt * 12)); pushed.copy(wish);
       stood = place.on === 'landing' ? stood + dt : place.on === 'flight' ? 0 : 9; if (place.on !== 'landing') meant = 0; const lim = W / 2 - .42; if (place.on !== 'landing') knock = 0; if (stood > 1.3) passing = false; if (bent && (wish.dot(bent) < .8 || place.on === 'bridge' || place.on === 'landing' && wish.dot(bent) < .96 && !heads(mod(place.base, 4), place.q, wish))) bent = null;   // whoever turns away from it is let go at once
@@ -445,7 +445,7 @@ export function stairWorld(game: Game): World {
     },
 
     room: (gm) => light.room(gm),
-    draw(gl, cam, gm) { light.draw(gl, cam, gm, scene, (eye, own) => own ? laid(null) : laid(eye, gm)); },
+    draw(gl, cam, gm) { light.draw(gl, cam, gm, scene, (eye, shaft) => shaft ? laid(null) : laid(eye, gm)); },
     placed(gm: Game) { settled = true; place = { on: 'ground' }; rising = hop = hopV = 0; light.leave(); lastS = null; cameFrom = -1; walked = []; anchor = ring.nearest(gm.walker.pos); },
 
     sound(gm: Game) { const p = gm.walker.pos, low = THREE.MathUtils.smoothstep(-p.y, 1.5, 8), pool = 1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - ic[2].x, p.z - ic[2].z), 4, 15); return { wind: 1 - .7 * low, leaves: .35 + .65 * low, birds: .45 + .55 * low, bells: 1 - .5 * low, water: pool }; },
@@ -467,10 +467,10 @@ export function stairWorld(game: Game): World {
       (world as any).debug = { ring, wicks, pond, light, helices, lift, company, lap: [low, lap, high], byStair, byLevel, giant, sitters, isles: ic, place, anchor, seam: ring.seam, gap: ring.gap(eye), closure: ring.closure, ball: ball.position };
     },
     camera(gm, dt) { const c = gm.orbit;
-      if (gm.walker.pos.y < -3 && place.on !== 'tower' && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house
+      if (gm.walker.pos.y < -3 && !rising && c.dist > 8 && c.overview < .5 && c.idle > .3) { const t = c.target, w = Math.min(...[[t.x, -c.dir.x], [t.z, -c.dir.z]].map(([p, d]) => (well - .3 - p * Math.sign(d)) / Math.max(1e-3, Math.abs(d)))), min = Math.min(1.35, Math.atan2(1.4 - t.y, Math.max(1, w))); if (Math.cos(c.pitch) * c.dist > w && c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 3)); }   // somebody in the garden is seen from over the wall, not through the house
       if (place.on === 'helix') helixAt(place.e).view(c, dt); else { light.view(gm, dt); bellRoom(c, gm.walker, dt); } if (c.overview > .2) { const min = .72 * c.overview; if (c.pitch < min) c.pitch += (min - c.pitch) * (1 - Math.exp(-dt * 4)); } },
   };
   const nearestDrawn = (s: number) => { const lo = ring.seam - 4; return lo + mod(s - lo, 4); };
-  lay();
+  lay(); light.stands(scene);
   return world;
 }

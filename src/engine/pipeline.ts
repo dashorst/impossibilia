@@ -430,11 +430,11 @@ export class Pipeline {
     c.left = c.bottom = -reach; c.right = c.top = reach; c.near = 1; c.far = D * 2;
     c.up.set(0, 1, 0); if (Math.abs(U.uSunDir.value.y) > .98) c.up.set(0, 0, 1);
     c.position.copy(center).addScaledVector(U.uSunDir.value, D); c.lookAt(center); c.updateMatrixWorld(); c.updateProjectionMatrix();
-    // snap to texels so edges do not crawl
+    // snap to texels so edges do not crawl. A room carries its shadows with it when it moves, and nothing else is in them
     const p = center.clone().applyMatrix4(c.matrixWorldInverse), px = reach * 2 / target.width;
     const right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1);
     const o = new THREE.Vector3(0, 0, 0).applyMatrix4(c.matrixWorldInverse);
-    c.position.addScaledVector(right, (((o.x - p.x) % px) + px) % px * -1).addScaledVector(up, (((o.y - p.y) % px) + px) % px * -1);
+    if (layer === LAYER.shadow) c.position.addScaledVector(right, (((o.x - p.x) % px) + px) % px * -1).addScaledVector(up, (((o.y - p.y) % px) + px) % px * -1);
     c.updateMatrixWorld();
     M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
     c.layers.set(layer);
