@@ -96,6 +96,10 @@ The tools drive the real game through Playwright. They expect a server at `BASE`
 | `tools/still.mjs` | Does anything on the endless stair jump while somebody steps aside, looks round or climbs? |
 | `tools/ends.mjs [worlds]` | Does anybody running along an edge end up inside the wall that stands on it? |
 | `tools/steady.mjs` | Does the building of the endless stair stay as it is before the eye, zooming in and out, all the way round it, climbing, and while the eye comes down at the beginning? |
+| `tools/bough.mjs '[{"yaw":-0.8},{"orbit":0.8,"dist":12}]'` | How much of the picture changes only because the two ends of the endless stair have moved with the eye? |
+| `tools/halves.mjs <outdir> [up]` | Does anybody on the stair of the lighthouse see that its shaft rises? |
+| `tools/holes.mjs <outdir> <down\|up> [turn]` | Can one see through the wall of the lighthouse anywhere but at a window or a door? |
+| `tools/climbs.mjs <outdir> <down\|up> <distance>` | Does somebody who looks on from that far off see the walker go through the lighthouse without a jump? |
 | `tools/climb.mjs` | How many laps of the first stair does it take somebody who climbs it untidily before it pays off? |
 | `tools/stair.mjs [name…]` | Can somebody with only keys and mouse find each wonder of the first world in more than one way? |
 | `tools/meadow.mjs [name]` | Does a player with only keys and mouse get the wonders of world 5 in different ways, and does nothing that stands there trap them? |
