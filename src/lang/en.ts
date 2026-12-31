@@ -43,14 +43,14 @@ export const en = {
   sit: 'Sit as long as you like. Any step gets you up again.',
   near: (clue: string) => `Here. ${clue}`,
   close: ['Ten plates, sixty impossibilities.', 'None of it can be built.'],
-  watch: 'Sit back. The walker knows the way. Drag and scroll to look round, and any key hands it to you.',
+  watch: 'Sit back. The walker knows the way. Drag and scroll to look round. With any key you walk yourself, from the start of this place.',
   dry: 'The gate is shut, and the canal below it runs dry. Watch how far that goes.',
   folio: 'The folio, under Tab, has a word about everything that is still to be found here.', more: 'Still looking? Press Tab: the hints there are plainer now.',
   led: 'Your lamp leans towards something you have not found yet. It will do so now and then. G has it lead you all the way.', ledGate: 'Your lamp leans towards the gate to the next place. It will do so now and then. G has it look for something else.', ledTile: 'Your lamp leans towards the nearest tile. It will do so now and then. G has it lead you all the way.',
   across: 'What it leans towards now is on the other side of the wall. It leads you to the way through.',
 
   // ---- keys drawn on the screen, and the board with all of them
-  caps: { space: 'Space', enter: 'Enter', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
+  caps: { space: 'Space', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
   lesson: { walk: 'on your keyboard: walk and turn', watch: 'or sit back and watch', keys: 'all the keys', jump: 'jump', run: 'run', hints: 'hints, and all places', mouse: 'Drag the mouse to look round, scroll to step back and see it whole' },
   board: { title: 'What the keys do', forward: 'forward', back: 'back', turnLeft: 'turn left', turnRight: 'turn right', stepLeft: 'step left', stepRight: 'step right', lookLeft: 'look left', lookRight: 'look right', lookUp: 'look up', lookDown: 'look down', closer: 'closer', further: 'further', print: 'print', lamp: 'the lamp', door: 'the start', card: 'this card', silence: 'silence', run: 'run', places: 'places, hints', jump: 'jump', jumpAgain: 'jump, and again in the air', drag: 'Drag to look round.', scroll: 'Scroll to step back and see it whole.', tryThem: 'Try them, they light up. A click on this card puts it away.' },
 

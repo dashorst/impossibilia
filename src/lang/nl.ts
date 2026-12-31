@@ -33,13 +33,13 @@ export const nl: Words & { lines: Lines } = {
   sit: 'Blijf zitten zo lang je wilt. Bij elke stap sta je weer op.',
   near: (clue) => `Hier is het. ${clue}`,
   close: ['Tien prenten, zestig onmogelijkheden.', 'Niets ervan is te bouwen.'],
-  watch: 'Leun achterover. De wandelaar kent de weg. Sleep en scrol om rond te kijken; met elke toets neem je het over.',
+  watch: 'Leun achterover. De wandelaar kent de weg. Sleep en scrol om rond te kijken. Met elke toets loop je zelf, vanaf het begin van deze plek.',
   dry: 'De sluis is dicht, en daaronder valt het kanaal droog. Kijk maar hoe ver dat gaat.',
   folio: 'In de map, onder Tab, staat iets over alles wat hier nog te vinden is.', more: 'Nog aan het zoeken? Druk op Tab: de aanwijzingen zijn daar nu duidelijker.',
   led: 'Je lamp helt naar iets wat je nog niet gevonden hebt. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.', ledGate: 'Je lamp helt naar de poort naar de volgende plek. Dat doet hij af en toe. Met G gaat hij iets anders zoeken.', ledTile: 'Je lamp helt naar de dichtstbijzijnde tegel. Dat doet hij af en toe. Met G brengt hij je er helemaal heen.',
   across: 'Waar hij nu naartoe helt, dat is aan de andere kant van de muur. Hij brengt je naar de doorgang.',
 
-  caps: { space: 'Spatie', enter: 'Enter', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
+  caps: { space: 'Spatie', shift: 'Shift', pageUp: 'PgUp', pageDown: 'PgDn', tab: 'Tab' },
   lesson: { walk: 'op je toetsenbord: lopen en draaien', watch: 'of leun achterover en kijk', keys: 'alle toetsen', jump: 'springen', run: 'rennen', hints: 'aanwijzingen en alle plekken', mouse: 'Sleep met de muis om rond te kijken, scrol om achteruit te gaan en alles te zien' },
   board: { title: 'Wat de toetsen doen', forward: 'vooruit', back: 'achteruit', turnLeft: 'linksom', turnRight: 'rechtsom', stepLeft: 'stap links', stepRight: 'stap rechts', lookLeft: 'kijk links', lookRight: 'kijk rechts', lookUp: 'kijk op', lookDown: 'kijk neer', closer: 'dichterbij', further: 'verder weg', print: 'afdruk', lamp: 'de lamp', door: 'het begin', card: 'deze kaart', silence: 'stil', run: 'rennen', places: 'plekken, tips', jump: 'springen', jumpAgain: 'springen, en in de lucht nog eens', drag: 'Sleep om rond te kijken.', scroll: 'Scrol om alles van ver te zien.', tryThem: 'Probeer ze, ze lichten op. Een klik sluit deze kaart.' },
 

@@ -8,7 +8,7 @@ const onPage = (e: Event) => e.target instanceof Element && !!e.target.closest('
 export class Input {
   private down = new Set<string>();
   yaw = 0; pitch = 0; zoom = 0; /** How much of the yaw is a finger that looks round. The one that walks steers, so this one need not. */ glance = 0;
-  jump = false;
+  jump = false; /** Seconds that the walker still goes ahead without a key being held. */ ahead = 0;
   /** The walker goes by itself. Whoever watches can drag and scroll to look round, and keeps their pointer. */ quiet = false;
   private pressed: string[] = [];
   private drag = false;
@@ -54,8 +54,8 @@ export class Input {
   /** Whether somebody means to walk, with whatever they have. */
   get walks() { return this.held('ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD') || Math.hypot(...this.fingers.push) > .2; }
   /** Forget what was asked, but not which keys are held: whoever opens the folio with W down and closes it again walks on. */
-  rest() { this.drag = this.jump = false; this.yaw = this.pitch = this.zoom = this.glance = 0; }
-  held(...c: string[]) { return c.some((k) => this.down.has(k)); }
+  rest() { this.drag = this.jump = false; this.ahead = this.yaw = this.pitch = this.zoom = this.glance = 0; }
+  held(...c: string[]) { return c.some((k) => this.down.has(k) || k === 'ArrowUp' && this.ahead > 0); }
   /** Key codes pressed since the last call. */
   take() { const p = this.pressed; this.pressed = []; return p; }
   /** What A and D do: step aside, or turn. Unsaid they turn until somebody has looked round with the mouse, for with the keyboard alone there is no other way to. */

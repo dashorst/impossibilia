@@ -68,6 +68,8 @@ const GO = .7, HUSH = 20, STALE = 60;
 const KNOWS = 60, ANOTHER = 120;
 /** Whoever opens the game on a bench has so many seconds of it before anything is explained, unless they get up. */
 const FIRST = 12;
+/** Seconds that somebody who presses Enter to begin is walked ahead. */
+const BEGINS = .9;
 /** Two lines of fading type and one folio. There is nothing else on the screen. */
 export class Ui {
   /** All that is said in the picture stands here, close to the walker, for that is where whoever plays is looking. */ private word: HTMLElement; private y = LOWEST; private x = 0; /** Seconds that a line has been there, and how high it is. */ private up = 0; private tall = 0; private recent = { s: '', at: -1e9, found: false }; private cap: HTMLElement; private ttl: HTMLElement; private tape: HTMLElement; private keys: HTMLElement; /** Which keys are being shown: how to walk, or what else there is. */ private lesson: 0 | 1 | 2 = 0; private left = 0; private paced = 0; private was = 0; private clicks = 0; private stood = 0; private folio: HTMLElement; private t = 0; private queue: Line[] = []; private shown: Line = { s: '', wonder: false }; private busy = 0; private wet = 0; /** Whether the mouse was held when the folio opened. */ private held = false; private mat = Object.assign(document.createElement('div'), { id: 'mat' }); private matted = ''; /** Seconds since anything was said. */ private hush = 0; /** When somebody last tried to jump in the air and could not. Below nought they have been told what it takes. */ private tried = 0; private later: { in: number; a: string; b: string } | null = null; /** What was not said yet when somebody walked on into the next plate. */ private owed: { a: string; b: string } | null = null;
@@ -109,7 +111,7 @@ export class Ui {
     const cap = (text: string, ...codes: string[]) => { const e = document.createElement('u'); e.textContent = text; e.dataset.codes = codes.join(' '); return e; }, row = (...x: (Node | string)[]) => { const p = document.createElement('p'); p.append(...x); return p; }, set = document.createElement('span'), { caps: c, lesson: w } = words(); set.className = 'set'; this.keys.classList.toggle('glass', this.g.input.touch);
     if (this.g.input.touch) { this.keys.replaceChildren(...this.thumbs(n)); return; }
     set.append(cap('↑', 'ArrowUp', 'KeyW'), cap('←', 'ArrowLeft', 'KeyA'), cap('↓', 'ArrowDown', 'KeyS'), cap('→', 'ArrowRight', 'KeyD'));
-    this.keys.replaceChildren(...(n === 1 ? [row(set, w.walk), row(cap(c.enter, 'Enter'), w.watch, cap('?', 'Slash'), w.keys)] : [row(cap(c.space, 'Space'), w.jump, cap(c.shift, 'ShiftLeft', 'ShiftRight'), w.run, cap(c.tab, 'Tab'), w.hints, cap('?', 'Slash'), w.keys), row(w.mouse)]));
+    this.keys.replaceChildren(...(n === 1 ? [row(set, w.walk), row(cap('V', 'KeyV'), w.watch, cap('?', 'Slash'), w.keys)] : [row(cap(c.space, 'Space'), w.jump, cap(c.shift, 'ShiftLeft', 'ShiftRight'), w.run, cap(c.tab, 'Tab'), w.hints, cap('?', 'Slash'), w.keys), row(w.mouse)]));
   }
   /** The same for thumbs: where they go, and then what else there is. */
   private thumbs(n: 1 | 2) {
@@ -124,8 +126,8 @@ export class Ui {
     if (!g.save.walks) { if (this.paced > 6) { g.save.walks = true; g.persist(); this.show(2, g.input.touch ? 11 : 14); } else if (!(g.rest.settled && g.rest.since < FIRST)) this.show(1); } else if (this.clicks > 2 && this.stood > 8) { this.clicks = 0; if (this.paced < KNOWS && g.orbit.overview < .3) this.show(1, 9); } else if ((this.left -= dt) < 0) this.show(0);
     if (this.lesson) for (const e of this.keys.querySelectorAll('u')) e.classList.toggle('down', g.input.held(...(e.dataset.codes ?? '').split(' ')));
   }
-  /** A key that means something only while it is being shown. */
-  pressed(code: string) { if (code === 'Enter' && this.lesson === 1) this.sit(); }
+  /** V means something only while it is being shown. Enter is never shown, but whoever opens a game presses it to begin: it takes them the first few steps, and the key that does so lights up. */
+  pressed(code: string) { if (this.lesson !== 1) return; if (code === 'KeyV') this.sit(); if (code === 'Enter') this.g.input.ahead = BEGINS; }
   private sit() { this.g.watch.begin(); this.say(words().watch); }
   /** The tape is out as far as the place is loaded. While a place is being built the page stands still, so for that part it is sent on its way beforehand, slowly. */
   private measure(part: number) {
@@ -218,7 +220,7 @@ export class Ui {
     this.mat.replaceChildren(...(key ? [frame(g.world.tile, g.world.tileColor, Math.min(1920, innerWidth), innerHeight * Math.min(1, 1920 / innerWidth))] : []));
   }
   update(dt: number) {
-    const g = this.g; this.pad.update(); if (g.input.touch && g.print && g.input.jump) { g.input.jump = false; this.print(); } this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0 || g.rest.settled); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
+    const g = this.g; g.input.ahead = Math.max(0, g.input.ahead - dt); this.pad.update(); if (g.input.touch && g.print && g.input.jump) { g.input.jump = false; this.print(); } this.frame(); this.teach(dt); this.board.update(); this.tally.update(dt, this.pace, !this.lesson && !this.board.on && !g.rest.sits, this.t > 0 || g.rest.settled); document.body.classList.toggle('print', !!g.print);   // nothing is written across a print
     if (this.later && this.t <= 0 && (this.later.in -= dt) <= 0) { this.title(this.later.a, this.later.b); this.later = null; }
     if (g.stuck > 75 && g.save.plates.length === 0 && g.index < PLATES) this.once('folio', words().folio);
     if (g.lured && g.index < PLATES) { if (g.led) this.once('led', g.ahead && g.finished(g.world.key) ? words().ledGate : words().led); else this.once('tile way', words().ledTile); } if ((g.lured || g.asked) && g.across) { this.once('across', words().across); }

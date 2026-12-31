@@ -33,13 +33,13 @@ export const es: Words & { lines: Lines } = {
   sit: 'Siéntate cuanto quieras. Con cualquier paso te levantas.',
   near: (clue) => `Es aquí. ${clue}`,
   close: ['Diez láminas, sesenta imposibilidades.', 'Nada de esto se puede construir.'],
-  watch: 'Siéntate y mira. El caminante conoce el camino. Arrastra y usa la rueda para mirar alrededor; con cualquier tecla lo llevas tú.',
+  watch: 'Siéntate y mira. El caminante conoce el camino. Arrastra y usa la rueda para mirar alrededor. Con cualquier tecla caminas tú, desde el principio de este lugar.',
   dry: 'La compuerta está cerrada y, más abajo, el canal se seca. Mira hasta dónde llega.',
   folio: 'La carpeta, con Tab, dice algo sobre todo lo que aún queda por encontrar aquí.', more: '¿Sigues buscando? Pulsa Tab: allí las pistas son ahora más claras.',
   led: 'Tu lámpara se inclina hacia algo que aún no has encontrado. Lo hará de vez en cuando. Con G te lleva hasta allí.', ledGate: 'Tu lámpara se inclina hacia la puerta que lleva al siguiente lugar. Lo hará de vez en cuando. Con G busca otra cosa.', ledTile: 'Tu lámpara se inclina hacia la tesela más cercana. Lo hará de vez en cuando. Con G te lleva hasta allí.',
   across: 'Aquello hacia lo que se inclina ahora está al otro lado del muro. Te lleva hasta el paso.',
 
-  caps: { space: 'Espacio', enter: 'Intro', shift: 'Mayús', pageUp: 'RePág', pageDown: 'AvPág', tab: 'Tab' },
+  caps: { space: 'Espacio', shift: 'Mayús', pageUp: 'RePág', pageDown: 'AvPág', tab: 'Tab' },
   lesson: { walk: 'en tu teclado: caminar y girar', watch: 'o siéntate y mira', keys: 'todas las teclas', jump: 'saltar', run: 'correr', hints: 'pistas y todos los lugares', mouse: 'Arrastra el ratón para mirar alrededor, usa la rueda para alejarte y verlo entero' },
   board: { title: 'Qué hacen las teclas', forward: 'adelante', back: 'atrás', turnLeft: 'girar izq.', turnRight: 'girar der.', stepLeft: 'paso izq.', stepRight: 'paso der.', lookLeft: 'mirar izq.', lookRight: 'mirar der.', lookUp: 'ver arriba', lookDown: 'ver abajo', closer: 'acercar', further: 'alejar', print: 'imprimir', lamp: 'la lámpara', door: 'el inicio', card: 'esta ficha', silence: 'silencio', run: 'correr', places: 'lugares, pistas', jump: 'saltar', jumpAgain: 'saltar, y otra vez en el aire', drag: 'Arrastra para mirar.', scroll: 'Con la rueda te alejas y lo ves entero.', tryThem: 'Pruébalas, se iluminan. Un clic en esta ficha la guarda.' },
 

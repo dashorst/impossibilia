@@ -53,7 +53,7 @@ circle and one line of small type that fades; a tile is a chord and a count. `Ta
 
 What has to be kept up shows on the measuring tape: it pays out and glows as far as the walker has come, and reels in when the
 count breaks. On the screen it is drawn for whoever stands and waits, and for whoever walks only half way, at three quarters and at the very end. The folio has a hint about every wonder, and says outright what to do once somebody has come close to it or has
-found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. The lamp helps as well: whoever has found nothing for a minute and a half sees it drift, for a moment once a minute, to the
+found nothing for three minutes. There is no start menu: whoever opens the page stands in a place, and the folio does what a menu would. Enter, which people press to begin a game, takes them the first few steps and lights up the key that does so; it never begins anything over again. The lamp helps as well: whoever has found nothing for a minute and a half sees it drift, for a moment once a minute, to the
 side where the nearest wonder they lack begins, or to the nearest tile when no wonder begins anywhere. In a finished place it points to the
 gate that leads on, and for whoever stays three quarters of a minute longer to the tiles that are left. G has it lead all the way,
 to tiles, wonders or the gate, or stay at rest. A tile is drawn a little larger from afar, so that it stays something to be seen, and for whoever
