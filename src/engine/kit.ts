@@ -94,22 +94,25 @@ export function lantern(g: Geo, o: { post?: number; color?: THREE.ColorRepresent
   if (y) g.hullCyl(.1, y, 0, 5);
 }
 
-export interface TreeOpts { /** Moves a point of a bough out of the way of something, seen from the foot of the tree. */ around?: (p: THREE.Vector3) => void; h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number; /** Two-triangle leaves and no twigs, for trees that stand in numbers. */ lite?: boolean }
-/** Branching tree. Wood goes to `wood`, leaf clusters go to `leaves` (use a double-sided, translucent material). */
-export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}) {
-  const R = rng(o.seed ?? 5), H = o.h ?? 6, spread = o.spread ?? .62, gn = o.gnarl ?? .28, maxD = o.depth ?? 4, tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
+export interface TreeOpts { /** Moves a point of a bough out of the way of something, seen from the foot of the tree. */ around?: (p: THREE.Vector3) => void; h?: number; r?: number; seed?: number; bark?: THREE.ColorRepresentation; leaf?: THREE.ColorRepresentation[]; density?: number; spread?: number; leafSize?: number; gnarl?: number; droop?: number; depth?: number; /** Two-triangle leaves and no twigs, for trees that stand in numbers. */ lite?: boolean; /** One bough goes on upwards from the trunk to this height, as thick at its foot as `r`. */ leader?: { top: number; r: number } }
+/** Branching tree. Wood goes to `wood`, leaf clusters go to `leaves` (use a double-sided, translucent material). Gives back the middle of the trunk and its leader, upwards. */
+export function tree(wood: Geo, leaves: Geo, o: TreeOpts = {}): THREE.Vector3[] {
+  const R = rng(o.seed ?? 5), H = o.h ?? 6, spread = o.spread ?? .62, gn = o.gnarl ?? .28, maxD = o.depth ?? 4, stem: THREE.Vector3[] = [], tips: { p: THREE.Vector3; d: THREE.Vector3 }[] = [];
   const grow = (p: THREE.Vector3, d: THREE.Vector3, len: number, r: number, k: number) => {
     const n = 5, pts = [p.clone()], q = p.clone(), dir = d.clone();
     for (let i = 0; i < n; i++) { dir.add(new THREE.Vector3(R() - .5, (R() - .42) * .8 - (o.droop ?? 0) * k * .16, R() - .5).multiplyScalar(gn)).normalize(); q.addScaledVector(dir, len / n); o.around?.(q); pts.push(q.clone()); if (k >= maxD - 1 && i > 1) tips.push({ p: q.clone(), d: dir.clone() }); }
     const r1 = r * .62; if (!o.lite || k < maxD) wood.tube(o.lite && k ? [pts[0], pts[2], pts[n]] : pts, (t) => r + (r1 - r) * t + (k === 0 ? r * .75 * Math.pow(1 - t, 5) : 0), o.lite ? (k ? 4 : 7) : k < 2 ? 10 : 6);
+    if (!k) { stem.push(...pts); if (o.leader) { const { top, r: thick } = o.leader, L = [q.clone()], m = 9; for (let i = 1; i <= m; i++) { const t = i / m; L.push(new THREE.Vector3(q.x * (1 - t) + Math.sin(t * 5.5) * .22 * t, q.y + (top - q.y) * t, q.z * (1 - t) + Math.cos(t * 4.3 + 1) * .2 * t)); } wood.tube(L, (t) => thick * (1 - .38 * t), 10); stem.push(...L.slice(1)); } }
     if (k >= maxD) { tips.push({ p: q, d: dir }); return; }
     const c = k === 0 ? 4 : R() < .5 ? 3 : 2, a0 = R() * 6.28;
     for (let i = 0; i < c; i++) { const a = a0 + i / c * 6.283 + R() * .6, s = spread * (.75 + R() * .5); const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); const nd = dir.clone().multiplyScalar(Math.cos(s)).addScaledVector(side, Math.sin(s)).normalize(); grow(q, nd, len * (.62 + R() * .2), r1 * (.62 + R() * .16), k + 1); }
   };
-  wood.with({ color: o.bark ?? '#5b4636', rough: .95, flex: 1e-4, collide: false, vary: .04 }, () => grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), H * .34, o.r ?? H * .045, 0));
+  wood.with({ color: o.bark ?? '#5b4636', rough: .95, flex: 1e-4, collide: false, vary: .04 }, () => { grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), H * .34, o.r ?? H * .045, 0);
+    if (o.leader) for (let i = 0; i < 11; i++) { const p = stem[Math.min(stem.length - 1, stem.length - 6 + Math.floor(i / 2))], a = i * 2.4; grow(p.clone(), new THREE.Vector3(Math.cos(a), .75, Math.sin(a)).normalize(), 1.25, .07, maxD); } });
   wood.hullCyl((o.r ?? H * .045) * 1.5, H * .4, 0, 7);
   const pal = o.leaf ?? ['#7a8f45', '#93a24d', '#5f7a3c'], ls = o.leafSize ?? .34, per = Math.round((o.density ?? 1) * 9), cc = new THREE.Vector3(); tips.forEach((t) => cc.add(t.p)); cc.multiplyScalar(1 / Math.max(1, tips.length));
   for (const t of tips) for (let i = 0; i < per; i++) (o.lite ? leafFold : leafCard)(leaves, R, t.p.clone().add(new THREE.Vector3(R() - .5, R() - .5, R() - .5).multiplyScalar(ls * 4.2)), cc, ls * (.7 + R() * .7), R.pick(pal));
+  return stem;
 }
 /** Pointed oval leaf made of 4 triangles; its normal leans away from the crown centre so the crown shades as a volume. */
 export function leafCard(g: Geo, R: () => number, p: THREE.Vector3, centre: THREE.Vector3, s: number, color: THREE.ColorRepresentation, flex = 1) {

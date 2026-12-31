@@ -113,6 +113,9 @@ nothing bends out into the steps. Whoever heads for the doorway gets in, from th
 goes on round the corner does not. Off a bridge it lies straight ahead and the flights only half a quarter turn beside it, so whoever is still turning
 is led nowhere, and whoever turns away from it is let go at once. Once inside they go down until the view has come round.
 
+The stair in the lighthouse only goes down, and ends above where it began. The shaft rises while somebody is in it, and nobody inside sees that: each window looks out from where it would be if the stair stood still. From outside one sees them go up an ordinary
+stair. `tools/halves.mjs`, `tools/holes.mjs` and `tools/climbs.mjs` look after it.
+
 Into the lighthouse the eye goes after the walker, the way they went: nearer as they come up to the door, then through it. Who only brushes along its wall
 goes past the door. The shaft inside only starts to rise once that door is shut, or one would look out under the floor outside.
 
@@ -132,10 +135,11 @@ side somebody is on.
 
 ## A stair that closes
 
-The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. From below they go into a seam on the far side. From above, from an island or from afar, where the seam could be
-seen, the flights climb less and less until they are level and the ring closes by itself: every tread leans back a little and loses again what its riser has won, and the steps look as steep as they were. In the Canal the water climbs three and a half
+The four flights of the first place only go up, so between their ends there are eight metres and eighty that have to go somewhere. From near by they lie behind the tree in the well: the seam is always where the line from the
+eye through the tree meets the stair again, every piece there is there twice, high and low, and one bough divides the picture between the two. So nothing is ever seen to change place, however somebody walks or turns. A ring that is
+closed all the time was tried, and it took the height out of the stair. From above, from an island or from afar, where no bough would hide the seam, the flights climb less and less until they are level and the ring closes by itself: every tread leans back a little and loses again what its riser has won, and the steps look as steep as they were. In the Canal the water climbs three and a half
 centimetres in a metre between the weirs, and every weir still falls. Both were closed by making the sides longer and shorter for the eye once. Whoever only looked up or down then saw a whole stair or a whole canal get narrower, so nothing moves sideways any more.
-`tools/steady.mjs` and `tools/afar.mjs` hold it to that.
+`tools/steady.mjs`, `tools/afar.mjs` and `tools/bough.mjs` hold it to that.
 
 ## The gates
 
